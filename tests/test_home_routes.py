@@ -121,14 +121,16 @@ def test_home_shows_selected_league_indicator(ctx):
 
     assert response.status_code == 200
     body = response.text
-    # The template emits "✓ Selected" (HTML entity ✓) next to the active league
-    assert "Selected" in body
-    # Confirm the selected league key appears in a highlighted context
-    assert "419.l.11111" in body
+    # The selected league is marked and opens straight to the Leaderboard; the
+    # other league keeps a Select form carrying its key.
+    selected_row = body.split("Alpha League", 1)[1].split("</li>", 1)[0]
+    assert "✓ Selected" in selected_row
+    assert 'href="/overview"' in selected_row
+    assert 'value="419.l.22222"' in body
 
 
 # ---------------------------------------------------------------------------
-# TC4 — POST /leagues/select: updates DB row and redirects 302 to /
+# TC4 — POST /leagues/select: updates DB row and redirects 302 to /overview
 # ---------------------------------------------------------------------------
 
 def test_select_league_updates_db_and_redirects(ctx):
@@ -142,7 +144,7 @@ def test_select_league_updates_db_and_redirects(ctx):
     )
 
     assert response.status_code == 302
-    assert response.headers["location"] == "/"
+    assert response.headers["location"] == "/overview"
 
     row = conn.execute(
         "SELECT league_key FROM user_sessions WHERE session_id = 'sid-test'"
@@ -336,12 +338,10 @@ def test_home_unauthenticated_shows_login_cta(ctx):
     body = response.text
     assert 'href="/auth/login"' in body
     assert "Log in with Yahoo" in body
-    # The authenticated heading must not appear in the page body. Scoped past
-    # <body because home.html's {% block title %} is the fixed string
-    # "Your Leagues" regardless of branch, so a plain `not in body` check
-    # always fails against the <title> tag.
-    assert "Fantasy Hockey Waiver Wire" in body
-    assert "Your Leagues" not in body.split("<body", 1)[1]
+    # The authenticated heading must not appear in the page body (scoped past
+    # <body so the check ignores the <title> tag).
+    assert "Find the waiver pickup" in body
+    assert "Your leagues" not in body.split("<body", 1)[1]
 
 
 # ---------------------------------------------------------------------------
@@ -391,7 +391,7 @@ def test_home_authenticated_shows_league_list_not_cta(ctx):
 
     assert response.status_code == 200
     body = response.text
-    assert "Your Leagues" in body
+    assert "Your leagues" in body
     assert "Alpha League" in body
     assert "Beta League" in body
     # Login CTA must not appear when the user is authenticated
