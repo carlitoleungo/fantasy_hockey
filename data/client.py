@@ -2,7 +2,9 @@
 Raw Yahoo Fantasy API calls.
 
 All functions accept a requests.Session (from auth.oauth.get_session()) and
-return plain Python structures — no Streamlit, no pandas, no cache logic here.
+return plain Python structures — no Streamlit, no pandas, no disk cache here.
+The one exception is an in-process memo of each league's stat categories
+(see _categories_memo), which are fixed for a season.
 
 API base: https://fantasysports.yahooapis.com/fantasy/v2
 Responses: XML -> xmltodict -> dict. The single-item list gotcha (xmltodict
@@ -13,6 +15,7 @@ so callers never see it.
 from __future__ import annotations
 
 import json
+import time
 
 import xmltodict
 
@@ -116,9 +119,20 @@ def _parse_categories(league: dict) -> list[dict]:
     return categories
 
 
+# league_key -> (fetched_at, categories). Stat categories are set before the
+# season and don't change, so pages that need only them (Waiver Wire, the
+# last-30 player fetch) skip the /settings call. Weeks are never served from
+# here: current_week must stay live (docs/DECISIONS.md 2026-05-31). In memory
+# only, which is safe with one worker (CLAUDE.md rule 5).
+_CATEGORIES_TTL_SECONDS = 24 * 3600
+_categories_memo: dict[str, tuple[float, list[dict]]] = {}
+
+
 def _get_settings(session, league_key: str) -> dict:
     data = _get(session, f"{BASE_URL}/league/{league_key}/settings")
-    return data["fantasy_content"]["league"]
+    league = data["fantasy_content"]["league"]
+    _categories_memo[league_key] = (time.time(), _parse_categories(league))
+    return league
 
 
 def get_league_settings(session, league_key: str) -> dict:
@@ -137,7 +151,12 @@ def get_stat_categories(session, league_key: str) -> list[dict]:
     lower_is_better.
     Non-scoring display stats (is_only_display_stat == '1') are included with
     is_enabled=False so callers can filter them out explicitly.
+
+    Served from an in-process memo for up to a day after any /settings call.
     """
+    hit = _categories_memo.get(league_key)
+    if hit and time.time() - hit[0] < _CATEGORIES_TTL_SECONDS:
+        return [dict(c) for c in hit[1]]
     return _parse_categories(_get_settings(session, league_key))
 
 

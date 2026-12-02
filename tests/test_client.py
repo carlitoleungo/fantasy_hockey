@@ -251,3 +251,35 @@ def test_get_all_teams_week_stats_rate_stat_without_activity_is_nan():
     assert math.isnan(row["Goals Against Average"])
     assert math.isnan(row["Save Percentage"])
     assert row["Wins"] == 0.0
+
+
+# ---------------------------------------------------------------------------
+# Stat category memo
+# ---------------------------------------------------------------------------
+
+def test_stat_categories_served_from_memo_after_a_settings_call():
+    with patch("data.client._get", return_value=load("league_settings.json")) as mock_get:
+        client.get_league_settings(SESSION, LEAGUE_KEY)
+        cats = client.get_stat_categories(SESSION, LEAGUE_KEY)
+
+    assert mock_get.call_count == 1
+    assert cats and all("stat_name" in c for c in cats)
+
+
+def test_stat_categories_memo_expires(monkeypatch):
+    with patch("data.client._get", return_value=load("league_settings.json")) as mock_get:
+        client.get_stat_categories(SESSION, LEAGUE_KEY)
+        real_time = client.time.time
+        monkeypatch.setattr(client.time, "time", lambda: real_time() + 25 * 3600)
+        client.get_stat_categories(SESSION, LEAGUE_KEY)
+
+    assert mock_get.call_count == 2
+
+
+def test_league_settings_always_call_yahoo():
+    """current_week must stay live, so weeks are never served from the memo."""
+    with patch("data.client._get", return_value=load("league_settings.json")) as mock_get:
+        client.get_league_settings(SESSION, LEAGUE_KEY)
+        client.get_league_settings(SESSION, LEAGUE_KEY)
+
+    assert mock_get.call_count == 2
