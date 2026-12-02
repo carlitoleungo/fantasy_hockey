@@ -36,77 +36,13 @@ class CurrentUser:
     expires_at: float
 
 
-def require_user(
-    session_id: str | None = Cookie(default=None),
-    db=Depends(db_dep),
-) -> CurrentUser:
+def _resolve_user(session_id: str | None, db) -> CurrentUser | None:
     """
-    FastAPI dependency: validate session cookie, refresh token if needed,
-    and return a CurrentUser for the route handler.
-
-    Raises RequiresLogin (handled in main.py as a 302 to /auth/login) when:
+    Look up the session row, refreshing the access token if it is about to
+    expire. Returns None when the visitor cannot be authenticated:
     - session_id cookie is absent
     - session row does not exist in the DB
-    - token refresh fails (stale session row is deleted before raising)
-    """
-    if not session_id:
-        raise RequiresLogin()
-
-    row = db.execute(
-        "SELECT session_id, access_token, refresh_token, expires_at"
-        " FROM user_sessions WHERE session_id = ?",
-        (session_id,),
-    ).fetchone()
-
-    if row is None:
-        raise RequiresLogin()
-
-    tokens: dict = {
-        "access_token": row["access_token"],
-        "refresh_token": row["refresh_token"],
-        "expires_at": row["expires_at"],
-    }
-
-    if not _is_valid(tokens):
-        try:
-            new_tokens = _try_refresh(tokens)
-        except requests.RequestException:
-            new_tokens = None
-
-        if new_tokens is None:
-            db.execute("DELETE FROM user_sessions WHERE session_id = ?", (session_id,))
-            db.commit()
-            raise RequiresLogin()
-
-        db.execute(
-            "UPDATE user_sessions"
-            " SET access_token = ?, refresh_token = ?, expires_at = ?"
-            " WHERE session_id = ?",
-            (
-                new_tokens["access_token"],
-                new_tokens.get("refresh_token", tokens["refresh_token"]),
-                new_tokens["expires_at"],
-                session_id,
-            ),
-        )
-        db.commit()
-        tokens = new_tokens
-
-    return CurrentUser(
-        session_id=session_id,
-        access_token=tokens["access_token"],
-        expires_at=tokens["expires_at"],
-    )
-
-
-def optional_user(
-    session_id: str | None = Cookie(default=None),
-    db=Depends(db_dep),
-) -> CurrentUser | None:
-    """
-    FastAPI dependency: like require_user but returns None instead of raising
-    RequiresLogin on any failure.  Use for routes that serve both authenticated
-    and unauthenticated visitors.
+    - token refresh fails (the stale session row is deleted first)
     """
     if not session_id:
         return None
@@ -156,3 +92,32 @@ def optional_user(
         access_token=tokens["access_token"],
         expires_at=tokens["expires_at"],
     )
+
+
+def require_user(
+    session_id: str | None = Cookie(default=None),
+    db=Depends(db_dep),
+) -> CurrentUser:
+    """
+    FastAPI dependency: validate session cookie, refresh token if needed,
+    and return a CurrentUser for the route handler.
+
+    Raises RequiresLogin (handled in main.py as a 302 to /auth/login) whenever
+    _resolve_user cannot authenticate the request.
+    """
+    user = _resolve_user(session_id, db)
+    if user is None:
+        raise RequiresLogin()
+    return user
+
+
+def optional_user(
+    session_id: str | None = Cookie(default=None),
+    db=Depends(db_dep),
+) -> CurrentUser | None:
+    """
+    FastAPI dependency: like require_user but returns None instead of raising
+    RequiresLogin.  Use for routes that serve both authenticated and
+    unauthenticated visitors.
+    """
+    return _resolve_user(session_id, db)

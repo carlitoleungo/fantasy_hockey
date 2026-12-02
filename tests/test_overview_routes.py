@@ -92,7 +92,7 @@ def test_overview_returns_200_with_leaderboard(ctx):
 
     with (
         patch("web.routes.overview.make_session", return_value=MagicMock()),
-        patch("web.routes.overview.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.overview.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.overview.get_matchups", return_value=df),
     ):
         response = client.get("/overview", cookies={"session_id": "sid-test"})
@@ -120,7 +120,7 @@ def test_overview_table_returns_fragment(ctx):
 
     with (
         patch("web.routes.overview.make_session", return_value=MagicMock()),
-        patch("web.routes.overview.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.overview.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.overview.get_matchups", return_value=df),
     ):
         response = client.get(
@@ -134,6 +134,25 @@ def test_overview_table_returns_fragment(ctx):
     assert "<table" in body
 
 
+def test_overview_table_reads_cache_without_calling_yahoo(ctx):
+    """Switching weeks follows a full page load that refreshed the cache, so the
+    fragment reads the cache and makes no Yahoo call."""
+    conn, client = ctx
+    _insert_session(conn, league_key="419.l.11111")
+
+    with (
+        patch("web.routes.overview.get_cached_matchups", return_value=_make_matchups_df()),
+        patch("web.routes.overview.get_matchups") as mock_fetch,
+        patch("web.routes.overview.make_session") as mock_session,
+    ):
+        response = client.get("/overview/table?week=1", cookies={"session_id": "sid-test"})
+
+    assert response.status_code == 200
+    assert "<table" in response.text
+    mock_fetch.assert_not_called()
+    mock_session.assert_not_called()
+
+
 # ---------------------------------------------------------------------------
 # TC3 — Fragment shades cells by rank (s4 = best) and shows the legend
 # ---------------------------------------------------------------------------
@@ -145,7 +164,7 @@ def test_overview_table_has_color_classes(ctx):
 
     with (
         patch("web.routes.overview.make_session", return_value=MagicMock()),
-        patch("web.routes.overview.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.overview.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.overview.get_matchups", return_value=df),
     ):
         response = client.get(
@@ -195,7 +214,7 @@ def test_overview_empty_matchups_renders_shell(ctx):
 
     with (
         patch("web.routes.overview.make_session", return_value=MagicMock()),
-        patch("web.routes.overview.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.overview.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.overview.get_matchups", return_value=None),
     ):
         response = client.get("/overview", cookies={"session_id": "sid-test"})
@@ -216,7 +235,7 @@ def test_overview_compare_link_targets_authenticated_route(ctx):
 
     with (
         patch("web.routes.overview.make_session", return_value=MagicMock()),
-        patch("web.routes.overview.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.overview.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.overview.get_matchups", return_value=df),
     ):
         response = client.get("/overview", cookies={"session_id": "sid-test"})
@@ -238,7 +257,7 @@ def test_head_to_head_back_link_targets_authenticated_route(ctx):
 
     with (
         patch("web.routes.overview.make_session", return_value=MagicMock()),
-        patch("web.routes.overview.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.overview.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.overview.get_matchups", return_value=df),
     ):
         response = client.get(
@@ -272,7 +291,7 @@ def test_overview_renders_authenticated_nav(ctx):
 
     with (
         patch("web.routes.overview.make_session", return_value=MagicMock()),
-        patch("web.routes.overview.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.overview.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.overview.get_matchups", return_value=df),
     ):
         response = client.get("/overview", cookies={"session_id": "sid-test"})

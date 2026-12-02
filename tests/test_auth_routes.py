@@ -212,3 +212,21 @@ def test_logout_no_cookie_still_clears_set_cookie_header(db_and_client):
     set_cookie = response.headers.get("set-cookie", "")
     assert "session_id" in set_cookie
     assert "max-age=0" in set_cookie.lower()
+
+
+def test_callback_token_exchange_timeout_returns_400(db_and_client):
+    """A Yahoo token endpoint that times out fails the sign-in cleanly, not with a 500."""
+    import requests
+
+    conn, client = db_and_client
+    conn.execute(
+        "INSERT INTO oauth_states (state, expires_at) VALUES (?, ?)",
+        ("timeout-nonce", time.time() + 300),
+    )
+    conn.commit()
+
+    with patch("web.routes.auth.exchange_code", side_effect=requests.Timeout("slow")):
+        response = client.get("/auth/callback?code=X&state=timeout-nonce")
+
+    assert response.status_code == 400
+    assert conn.execute("SELECT COUNT(*) FROM user_sessions").fetchone()[0] == 0

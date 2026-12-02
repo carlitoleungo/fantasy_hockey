@@ -17,9 +17,9 @@ from analysis.waiver_ranking import (
 from auth.oauth import make_session
 from data import cache
 from data import demo as demo_module
-from data.client import get_stat_categories
-from data.leagues import get_user_hockey_leagues
-from data.matchups import get_matchups
+from data.client import get_league_settings, get_stat_categories
+from data.leagues import get_league_name
+from data.matchups import get_cached_matchups, get_matchups
 from data.players import fetch_lastmonth_batch, fetch_season_pool
 from data.schedule import get_remaining_games
 from data.scoreboard import get_current_matchup
@@ -52,10 +52,7 @@ def _current_week_dates(session, league_key: str) -> tuple[date, date] | None:
     hit = _week_dates_cache.get(league_key)
     if hit and hit[0] == today:
         return hit[1], hit[2]
-    matchups_df = get_matchups(session, league_key)
-    if matchups_df is None or matchups_df.empty:
-        return None
-    current_week = int(matchups_df["week"].max())
+    current_week = get_league_settings(session, league_key)["current_week"]
     matchup = get_current_matchup(session, league_key, current_week)
     start = date.fromisoformat(matchup["week_start"])
     end = date.fromisoformat(matchup["week_end"])
@@ -76,12 +73,11 @@ def waiver_shell(
     if not league_key:
         return RedirectResponse("/", status_code=302)
     session = make_session(current_user.access_token)
-    leagues = get_user_hockey_leagues(session)
-    selected_league_name = next(
-        (lg["league_name"] for lg in leagues if lg["league_key"] == league_key),
-        None,
-    )
-    df = get_matchups(session, league_key)
+    selected_league_name = get_league_name(session, league_key)
+    # Only the stat column names are needed here, so prefer the cache.
+    df = get_cached_matchups(league_key)
+    if df is None or df.empty:
+        df = get_matchups(session, league_key)
     stat_cols = stat_columns(df) if df is not None and not df.empty else []
     raw_cats = get_stat_categories(session, league_key)
     stat_abbrev = {

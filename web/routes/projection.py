@@ -23,7 +23,7 @@ from data.client import (
     get_settings_and_categories,
     get_teams,
 )
-from data.leagues import get_user_hockey_leagues
+from data.leagues import get_league_name
 from db.connection import db_dep
 from web.middleware.session import CurrentUser, require_user
 from web.routes.common import get_league_key, shell_context
@@ -43,11 +43,7 @@ def projection_shell(
     if not league_key:
         return RedirectResponse("/", status_code=302)
     session = make_session(current_user.access_token)
-    leagues = get_user_hockey_leagues(session)
-    selected_league_name = next(
-        (lg["league_name"] for lg in leagues if lg["league_key"] == league_key),
-        None,
-    )
+    selected_league_name = get_league_name(session, league_key)
     teams = get_teams(session, league_key)
     return templates.TemplateResponse(
         request,
@@ -152,7 +148,7 @@ def _matchup_impl(request: Request, session, league_key: str, my_team_key: str):
 
     # Bulk last-30-day stats for both rosters at once (batches of 25 internally).
     lastmonth_stats = players_module.get_players_lastmonth_stats(
-        session, league_key, all_player_keys
+        session, league_key, all_player_keys, stat_categories
     )
 
     week_end = date.fromisoformat(scoreboard_data["week_end"])

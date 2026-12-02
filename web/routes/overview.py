@@ -12,8 +12,8 @@ from analysis.team_scores import (
 )
 from auth.oauth import make_session
 from data import demo as demo_module
-from data.leagues import get_user_hockey_leagues
-from data.matchups import get_matchups
+from data.leagues import get_league_name
+from data.matchups import get_cached_matchups, get_matchups
 from db.connection import db_dep
 from web.middleware.session import CurrentUser, require_user
 from web.routes.common import STAT_FALLBACK_ABBREV, get_league_key, shell_context
@@ -136,9 +136,16 @@ def _render_head_to_head_table(
     return templates.TemplateResponse(request, "overview/_head_to_head_table.html", context)
 
 
-def _league_name(session, league_key: str) -> str | None:
-    leagues = get_user_hockey_leagues(session)
-    return next((lg["league_name"] for lg in leagues if lg["league_key"] == league_key), None)
+def _fragment_matchups(current_user: CurrentUser, league_key: str) -> pd.DataFrame | None:
+    """Matchups for a fragment swap (week or team change) after a page load.
+
+    The page load just refreshed the cache through get_matchups(), so read it
+    without calling Yahoo; fall back to a fetch only when the cache is empty.
+    """
+    df = get_cached_matchups(league_key)
+    if _has_data(df):
+        return df
+    return get_matchups(make_session(current_user.access_token), league_key)
 
 
 def _demo_shell() -> dict:
@@ -164,7 +171,7 @@ def overview(
         return RedirectResponse("/", status_code=302)
 
     session = make_session(current_user.access_token)
-    shell = shell_context(current_user, league_name=_league_name(session, league_key))
+    shell = shell_context(current_user, league_name=get_league_name(session, league_key))
     df = get_matchups(session, league_key)
     return _render_overview(request, df, prefix="", shell=shell)
 
@@ -180,8 +187,7 @@ def overview_table(
     if not league_key:
         return RedirectResponse("/", status_code=302)
 
-    session = make_session(current_user.access_token)
-    return _render_overview_table(request, get_matchups(session, league_key), week)
+    return _render_overview_table(request, _fragment_matchups(current_user, league_key), week)
 
 
 @router.get("/overview/head-to-head")
@@ -195,7 +201,7 @@ def head_to_head(
         return RedirectResponse("/", status_code=302)
 
     session = make_session(current_user.access_token)
-    shell = shell_context(current_user, league_name=_league_name(session, league_key))
+    shell = shell_context(current_user, league_name=get_league_name(session, league_key))
     df = get_matchups(session, league_key)
     return _render_head_to_head(request, df, prefix="", shell=shell)
 
@@ -214,8 +220,7 @@ def head_to_head_table(
     if not league_key:
         return RedirectResponse("/", status_code=302)
 
-    session = make_session(current_user.access_token)
-    df = get_matchups(session, league_key)
+    df = _fragment_matchups(current_user, league_key)
     return _render_head_to_head_table(request, df, team_a, team_b, from_week, to_week)
 
 

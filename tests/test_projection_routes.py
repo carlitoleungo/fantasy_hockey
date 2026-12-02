@@ -55,7 +55,7 @@ def ctx():
 def _patched_get(client, cookies):
     with (
         patch("web.routes.projection.make_session", return_value=MagicMock()),
-        patch("web.routes.projection.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.projection.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.projection.get_teams", return_value=TEAMS),
     ):
         return client.get("/projection", cookies=cookies)
@@ -143,7 +143,7 @@ def test_projection_empty_league_shows_empty_state(ctx):
     _insert_session(conn, league_key="419.l.11111")
     with (
         patch("web.routes.projection.make_session", return_value=MagicMock()),
-        patch("web.routes.projection.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.projection.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.projection.get_teams", return_value=[]),
     ):
         response = client.get("/projection", cookies={"session_id": "sid-test"})

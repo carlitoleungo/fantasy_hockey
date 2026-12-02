@@ -68,11 +68,6 @@ The previous trackers (`docs/ROADMAP.md`, `docs/backlog.md`, `docs/improvements.
       next to `tests/helpers.py`.
 - [ ] Rename the remaining `*_qa.py` test modules for the feature they cover.
 - [ ] Deduplicate projection route test scaffolding across three test files.
-- [ ] Add direct tests for `optional_user`, including its session-deleting refresh branch.
-- [ ] Code audit (2026-11-09) items that wait for a working Yahoo API key: cut Yahoo calls
-      per page (league name lookup, repeated `/settings` calls, previous-week re-fetch,
-      Overview week change), merge the three settings parsers in `data/client.py`,
-      de-duplicate `require_user`/`optional_user`, add timeouts to the token requests.
 
 ## Ideas (not planned)
 

@@ -60,7 +60,7 @@ def callback(request: Request, db=Depends(db_dep)):
     # Exchange the code for tokens.
     try:
         tokens = exchange_code(code)
-    except requests.HTTPError:
+    except requests.RequestException:
         return JSONResponse({"detail": "token exchange failed"}, status_code=400)
 
     # Write session.

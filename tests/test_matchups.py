@@ -67,8 +67,7 @@ def fake_all_teams_week_stats(session, league_key: str, week: int, stat_categori
 # ---------------------------------------------------------------------------
 
 def test_fetches_all_weeks_when_cache_empty(monkeypatch):
-    monkeypatch.setattr(client, "get_league_settings", lambda s, k: make_settings(current_week=3))
-    monkeypatch.setattr(client, "get_stat_categories", lambda s, k: STAT_CATEGORIES)
+    monkeypatch.setattr(client, "get_settings_and_categories", lambda s, k: (make_settings(current_week=3), STAT_CATEGORIES))
 
     monkeypatch.setattr(client, "get_all_teams_week_stats", fake_all_teams_week_stats)
 
@@ -81,8 +80,7 @@ def test_fetches_all_weeks_when_cache_empty(monkeypatch):
 
 
 def test_fetches_from_start_week_when_cache_empty(monkeypatch):
-    monkeypatch.setattr(client, "get_league_settings", lambda s, k: make_settings(current_week=3, start_week=2))
-    monkeypatch.setattr(client, "get_stat_categories", lambda s, k: STAT_CATEGORIES)
+    monkeypatch.setattr(client, "get_settings_and_categories", lambda s, k: (make_settings(current_week=3, start_week=2), STAT_CATEGORIES))
 
     monkeypatch.setattr(client, "get_all_teams_week_stats", fake_all_teams_week_stats)
 
@@ -113,8 +111,7 @@ def test_fetches_only_missing_weeks_when_cache_partial(monkeypatch):
         fetched_weeks.append(week)
         return fake_all_teams_week_stats(session, league_key, week, stat_categories)
 
-    monkeypatch.setattr(client, "get_league_settings", lambda s, k: make_settings(current_week=4))
-    monkeypatch.setattr(client, "get_stat_categories", lambda s, k: STAT_CATEGORIES)
+    monkeypatch.setattr(client, "get_settings_and_categories", lambda s, k: (make_settings(current_week=4), STAT_CATEGORIES))
     monkeypatch.setattr(client, "get_all_teams_week_stats", tracking_stats)
 
     result = matchups.get_matchups(None, LEAGUE_KEY)
@@ -144,8 +141,7 @@ def test_current_week_always_refetched_even_when_cached(monkeypatch):
         fetched_weeks.append(week)
         return fake_all_teams_week_stats(session, league_key, week, stat_categories)
 
-    monkeypatch.setattr(client, "get_league_settings", lambda s, k: make_settings(current_week=5))
-    monkeypatch.setattr(client, "get_stat_categories", lambda s, k: STAT_CATEGORIES)
+    monkeypatch.setattr(client, "get_settings_and_categories", lambda s, k: (make_settings(current_week=5), STAT_CATEGORIES))
     monkeypatch.setattr(client, "get_all_teams_week_stats", tracking_stats)
 
     result = matchups.get_matchups(None, LEAGUE_KEY)
@@ -160,8 +156,7 @@ def test_current_week_always_refetched_even_when_cached(monkeypatch):
 # ---------------------------------------------------------------------------
 
 def test_result_contains_team_name_column(monkeypatch):
-    monkeypatch.setattr(client, "get_league_settings", lambda s, k: make_settings(current_week=1))
-    monkeypatch.setattr(client, "get_stat_categories", lambda s, k: STAT_CATEGORIES)
+    monkeypatch.setattr(client, "get_settings_and_categories", lambda s, k: (make_settings(current_week=1), STAT_CATEGORIES))
 
     monkeypatch.setattr(client, "get_all_teams_week_stats", fake_all_teams_week_stats)
 
@@ -172,8 +167,7 @@ def test_result_contains_team_name_column(monkeypatch):
 
 
 def test_stat_values_are_numeric(monkeypatch):
-    monkeypatch.setattr(client, "get_league_settings", lambda s, k: make_settings(current_week=1))
-    monkeypatch.setattr(client, "get_stat_categories", lambda s, k: STAT_CATEGORIES)
+    monkeypatch.setattr(client, "get_settings_and_categories", lambda s, k: (make_settings(current_week=1), STAT_CATEGORIES))
 
     monkeypatch.setattr(client, "get_all_teams_week_stats", fake_all_teams_week_stats)
 
@@ -184,8 +178,7 @@ def test_stat_values_are_numeric(monkeypatch):
 
 
 def test_week_column_is_integer(monkeypatch):
-    monkeypatch.setattr(client, "get_league_settings", lambda s, k: make_settings(current_week=2))
-    monkeypatch.setattr(client, "get_stat_categories", lambda s, k: STAT_CATEGORIES)
+    monkeypatch.setattr(client, "get_settings_and_categories", lambda s, k: (make_settings(current_week=2), STAT_CATEGORIES))
 
     monkeypatch.setattr(client, "get_all_teams_week_stats", fake_all_teams_week_stats)
 
@@ -200,8 +193,7 @@ def test_week_column_is_integer(monkeypatch):
 
 def test_returns_none_when_season_not_started(monkeypatch):
     """current_week < start_week means no weeks to fetch and an empty cache."""
-    monkeypatch.setattr(client, "get_league_settings", lambda s, k: make_settings(current_week=0, start_week=1))
-    monkeypatch.setattr(client, "get_stat_categories", lambda s, k: STAT_CATEGORIES)
+    monkeypatch.setattr(client, "get_settings_and_categories", lambda s, k: (make_settings(current_week=0, start_week=1), STAT_CATEGORIES))
 
     monkeypatch.setattr(client, "get_all_teams_week_stats", fake_all_teams_week_stats)
 
@@ -214,9 +206,8 @@ def test_stat_categories_fetched_once_per_call(monkeypatch):
     """Expensive setup call (categories) happens once, not once per week."""
     categories_calls = []
 
-    monkeypatch.setattr(client, "get_league_settings", lambda s, k: make_settings(current_week=3))
-    monkeypatch.setattr(client, "get_stat_categories",
-                        lambda s, k: categories_calls.append(1) or STAT_CATEGORIES)
+    monkeypatch.setattr(client, "get_settings_and_categories",
+                        lambda s, k: categories_calls.append(1) or (make_settings(current_week=3), STAT_CATEGORIES))
     monkeypatch.setattr(client, "get_all_teams_week_stats", fake_all_teams_week_stats)
 
     matchups.get_matchups(None, LEAGUE_KEY)
@@ -232,8 +223,7 @@ def test_one_api_call_per_week(monkeypatch):
         api_calls.append(week)
         return fake_all_teams_week_stats(session, league_key, week, stat_categories)
 
-    monkeypatch.setattr(client, "get_league_settings", lambda s, k: make_settings(current_week=3))
-    monkeypatch.setattr(client, "get_stat_categories", lambda s, k: STAT_CATEGORIES)
+    monkeypatch.setattr(client, "get_settings_and_categories", lambda s, k: (make_settings(current_week=3), STAT_CATEGORIES))
     monkeypatch.setattr(client, "get_all_teams_week_stats", tracking_bulk)
 
     matchups.get_matchups(None, LEAGUE_KEY)
@@ -243,59 +233,92 @@ def test_one_api_call_per_week(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Prev-week re-fetch based on cache last_updated date
+# Prev-week re-fetch: at most once per calendar day
 # ---------------------------------------------------------------------------
 
-def test_prev_week_refetched_when_cache_updated_today(monkeypatch):
-    """When the cache was last written today, the most recently completed week is re-fetched."""
-    seed = pd.DataFrame([
+def _seed_week_4():
+    cache.write(LEAGUE_KEY, "matchups", pd.DataFrame([
         {"team_key": "nhl.l.99999.t.1", "team_name": "Team Alpha", "week": 4, "Goals": 8.0, "Assists": 12.0},
         {"team_key": "nhl.l.99999.t.2", "team_name": "Team Beta",  "week": 4, "Goals": 6.0, "Assists": 9.0},
-    ])
-    cache.write(LEAGUE_KEY, "matchups", seed)
-    today = datetime.now(timezone.utc)
-    monkeypatch.setattr(cache, "last_updated", lambda league, dtype: today)
+    ]))
 
+
+def _tracking(monkeypatch, current_week=5):
     fetched_weeks = []
 
     def tracking_stats(session, league_key, week, stat_categories):
         fetched_weeks.append(week)
         return fake_all_teams_week_stats(session, league_key, week, stat_categories)
 
-    monkeypatch.setattr(client, "get_league_settings", lambda s, k: make_settings(current_week=5))
-    monkeypatch.setattr(client, "get_stat_categories", lambda s, k: STAT_CATEGORIES)
+    monkeypatch.setattr(client, "get_settings_and_categories",
+                        lambda s, k: (make_settings(current_week=current_week), STAT_CATEGORIES))
     monkeypatch.setattr(client, "get_all_teams_week_stats", tracking_stats)
+    return fetched_weeks
+
+
+def test_prev_week_refetched_on_first_call_of_the_day(monkeypatch):
+    """Week 4 was cached while it was the current week; once week 5 starts it is
+    fetched again so its final games and stat corrections are picked up."""
+    _seed_week_4()
+    fetched_weeks = _tracking(monkeypatch)
 
     matchups.get_matchups(None, LEAGUE_KEY)
 
-    assert 4 in fetched_weeks   # prev_week re-fetched because cache was written today
-    assert 5 in fetched_weeks   # new current week also fetched
+    assert fetched_weeks == [4, 5]
 
 
-def test_prev_week_not_refetched_when_cache_updated_yesterday(monkeypatch):
-    """When the cache was last written yesterday, the most recently completed week is not re-fetched."""
-    seed = pd.DataFrame([
-        {"team_key": "nhl.l.99999.t.1", "team_name": "Team Alpha", "week": 4, "Goals": 8.0, "Assists": 12.0},
-        {"team_key": "nhl.l.99999.t.2", "team_name": "Team Beta",  "week": 4, "Goals": 6.0, "Assists": 9.0},
-    ])
-    cache.write(LEAGUE_KEY, "matchups", seed)
+def test_prev_week_not_refetched_again_the_same_day(monkeypatch):
+    _seed_week_4()
+    fetched_weeks = _tracking(monkeypatch)
+
+    matchups.get_matchups(None, LEAGUE_KEY)
+    fetched_weeks.clear()
+    matchups.get_matchups(None, LEAGUE_KEY)
+
+    assert fetched_weeks == [5]
+
+
+def test_prev_week_refetched_when_last_refetch_was_yesterday(monkeypatch):
+    _seed_week_4()
     yesterday = datetime.now(timezone.utc) - timedelta(days=1)
-    monkeypatch.setattr(cache, "last_updated", lambda league, dtype: yesterday)
-
-    fetched_weeks = []
-
-    def tracking_stats(session, league_key, week, stat_categories):
-        fetched_weeks.append(week)
-        return fake_all_teams_week_stats(session, league_key, week, stat_categories)
-
-    monkeypatch.setattr(client, "get_league_settings", lambda s, k: make_settings(current_week=5))
-    monkeypatch.setattr(client, "get_stat_categories", lambda s, k: STAT_CATEGORIES)
-    monkeypatch.setattr(client, "get_all_teams_week_stats", tracking_stats)
+    real_last_updated = cache.last_updated
+    monkeypatch.setattr(
+        cache, "last_updated",
+        lambda league, dtype: yesterday if dtype.startswith("matchups_refetch_week_")
+        else real_last_updated(league, dtype),
+    )
+    fetched_weeks = _tracking(monkeypatch)
 
     matchups.get_matchups(None, LEAGUE_KEY)
 
-    assert 4 not in fetched_weeks  # prev_week not re-fetched — cache was written yesterday
-    assert 5 in fetched_weeks      # new current week still fetched
+    assert fetched_weeks == [4, 5]
+
+
+def test_prev_week_marker_not_set_when_fetch_fails(monkeypatch):
+    _seed_week_4()
+
+    def failing(session, league_key, week, stat_categories):
+        raise RuntimeError("Yahoo down")
+
+    monkeypatch.setattr(client, "get_settings_and_categories",
+                        lambda s, k: (make_settings(current_week=5), STAT_CATEGORIES))
+    monkeypatch.setattr(client, "get_all_teams_week_stats", failing)
+
+    with pytest.raises(RuntimeError):
+        matchups.get_matchups(None, LEAGUE_KEY)
+
+    assert cache.last_updated(LEAGUE_KEY, "matchups_refetch_week_4") is None
+
+
+def test_get_cached_matchups_reads_without_calling_yahoo(monkeypatch):
+    _seed_week_4()
+    monkeypatch.setattr(client, "get_settings_and_categories",
+                        lambda s, k: pytest.fail("no Yahoo call expected"))
+
+    df = matchups.get_cached_matchups(LEAGUE_KEY)
+
+    assert sorted(df["week"].unique().tolist()) == [4]
+
 
 
 # ---------------------------------------------------------------------------
@@ -314,8 +337,7 @@ def test_repeated_same_day_calls_do_not_grow_parquet(tmp_path, monkeypatch):
     on-disk row count must stay at the number of distinct (team_key, week)
     pairs instead of growing by the re-fetched rows each time.
     """
-    monkeypatch.setattr(client, "get_league_settings", lambda s, k: make_settings(current_week=5))
-    monkeypatch.setattr(client, "get_stat_categories", lambda s, k: STAT_CATEGORIES)
+    monkeypatch.setattr(client, "get_settings_and_categories", lambda s, k: (make_settings(current_week=5), STAT_CATEGORIES))
     monkeypatch.setattr(client, "get_all_teams_week_stats", fake_all_teams_week_stats)
 
     matchups.get_matchups(None, LEAGUE_KEY)
@@ -331,8 +353,7 @@ def test_repeated_same_day_calls_do_not_grow_parquet(tmp_path, monkeypatch):
 
 def test_no_duplicate_rows_on_disk_after_repeated_calls(tmp_path, monkeypatch):
     """AC4: assert the file itself is clean, not merely the deduped read."""
-    monkeypatch.setattr(client, "get_league_settings", lambda s, k: make_settings(current_week=5))
-    monkeypatch.setattr(client, "get_stat_categories", lambda s, k: STAT_CATEGORIES)
+    monkeypatch.setattr(client, "get_settings_and_categories", lambda s, k: (make_settings(current_week=5), STAT_CATEGORIES))
     monkeypatch.setattr(client, "get_all_teams_week_stats", fake_all_teams_week_stats)
 
     for _ in range(3):
@@ -363,8 +384,7 @@ def test_current_week_updates_are_reflected_and_overwrite_cached_rows(tmp_path, 
             for t in TEAMS
         ]
 
-    monkeypatch.setattr(client, "get_league_settings", lambda s, k: make_settings(current_week=2))
-    monkeypatch.setattr(client, "get_stat_categories", lambda s, k: STAT_CATEGORIES)
+    monkeypatch.setattr(client, "get_settings_and_categories", lambda s, k: (make_settings(current_week=2), STAT_CATEGORIES))
     monkeypatch.setattr(client, "get_all_teams_week_stats", changing_stats)
 
     first = matchups.get_matchups(None, LEAGUE_KEY)
@@ -391,8 +411,7 @@ def test_pre_existing_bloated_parquet_self_heals_on_next_write(tmp_path, monkeyp
     cache.write(LEAGUE_KEY, "matchups", bloated)
     assert len(read_parquet_from_disk(tmp_path)) == 10
 
-    monkeypatch.setattr(client, "get_league_settings", lambda s, k: make_settings(current_week=2))
-    monkeypatch.setattr(client, "get_stat_categories", lambda s, k: STAT_CATEGORIES)
+    monkeypatch.setattr(client, "get_settings_and_categories", lambda s, k: (make_settings(current_week=2), STAT_CATEGORIES))
     monkeypatch.setattr(client, "get_all_teams_week_stats", fake_all_teams_week_stats)
 
     result = matchups.get_matchups(None, LEAGUE_KEY)
