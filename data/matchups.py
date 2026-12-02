@@ -106,13 +106,16 @@ def _merge_into_cache(league_key: str, fetched: pd.DataFrame) -> None:
     keep="last" lets the fresh fetch win while keeping the file bounded to the
     distinct (team_key, week) pairs.
     """
-    existing = cache.read(league_key, "matchups")
-    if existing is not None and not existing.empty:
-        fetched = pd.concat([existing, fetched], ignore_index=True)
-    merged = fetched.drop_duplicates(
-        subset=["team_key", "week"], keep="last"
-    ).reset_index(drop=True)
-    cache.write(league_key, "matchups", merged)
+    def merge(existing: pd.DataFrame | None) -> pd.DataFrame:
+        combined = fetched
+        if existing is not None and not existing.empty:
+            combined = pd.concat([existing, fetched], ignore_index=True)
+        return combined.drop_duplicates(
+            subset=["team_key", "week"], keep="last"
+        ).reset_index(drop=True)
+
+    # Under the league lock, so two concurrent refreshes can't drop a week.
+    cache.update(league_key, "matchups", merge)
 
 
 def _last_cached_week(league_key: str) -> int | None:

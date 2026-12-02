@@ -22,13 +22,13 @@ from fastapi import APIRouter, Cookie, Depends, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from auth.oauth import exchange_code, get_auth_url
-from db.connection import db_dep
+from db.connection import SESSION_MAX_AGE_SECONDS, db_dep
 from web.routes.common import forget_my_teams
 
 router = APIRouter()
 
 _NONCE_TTL_SECONDS = 300
-_SESSION_COOKIE_MAX_AGE = 2592000  # 30 days
+_SESSION_COOKIE_MAX_AGE = SESSION_MAX_AGE_SECONDS  # 30 days
 
 
 @router.get("/auth/login")

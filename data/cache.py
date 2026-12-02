@@ -92,6 +92,10 @@ def _atomic_write(path: Path, write_to) -> None:
     tmp = Path(tmp_name)
     try:
         write_to(tmp)
+        # Flush the bytes to disk before the rename: otherwise a machine restart
+        # can leave the renamed file present but truncated.
+        with open(tmp, "rb") as f:
+            os.fsync(f.fileno())
         os.replace(tmp, path)
     except BaseException:
         tmp.unlink(missing_ok=True)
@@ -183,6 +187,39 @@ def last_updated(league_key: str | None, data_type: str) -> datetime | None:
     if data_type not in meta:
         return None
     return datetime.fromisoformat(meta[data_type])
+
+
+def update(league_key: str | None, data_type: str, merge) -> pd.DataFrame:
+    """
+    Read-modify-write a parquet under the league's lock: merge(existing) gets the
+    cached frame (or None) and returns the frame to write. Two concurrent
+    updates are serialised, so neither can drop the other's rows.
+    """
+    with _lock_for(league_key):
+        df = merge(read(league_key, data_type))
+        _write_unlocked(league_key, data_type, df)
+        return df
+
+
+def sweep_stale_temp_files(max_age_seconds: float = 3600) -> int:
+    """
+    Delete leftover `.tmp` files from writes interrupted by a crash or restart.
+    Only files older than max_age_seconds go, so a write in flight is never
+    touched. Returns how many were removed. Run once at startup.
+    """
+    root = Path(CACHE_DIR)
+    if not root.exists():
+        return 0
+    cutoff = _now().timestamp() - max_age_seconds
+    removed = 0
+    for tmp in root.glob("*/.*.tmp"):
+        try:
+            if tmp.stat().st_mtime < cutoff:
+                tmp.unlink()
+                removed += 1
+        except FileNotFoundError:
+            pass
+    return removed
 
 
 def mark(league_key: str | None, name: str) -> None:
