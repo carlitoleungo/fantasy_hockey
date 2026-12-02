@@ -92,6 +92,12 @@ and, if it needs more than a few sentences, a full entry in the history file.
   category on one shaded line (`.pg-xtight` drops numbers to 10 px at 13+ categories).
 - **The selected league is stored in the session (`user_sessions.league_key`); routes stay
   bare (`/overview`, `/waiver`, `/projection`)** (2026-04-19).
+- **Selecting a league goes straight to the Leaderboard** (2026-12-02). `POST /leagues/select`
+  redirects to `/overview` rather than back to the picker: picking is a means to an end, and
+  the app bar's league chip (signed in only) is the way back to switch.
+- **The landing page previews real demo data, not a picture** (2026-12-02).
+  `web.routes.home.landing_preview()` ranks the demo last-30 pool on G + A + PPP and is
+  memoised (the snapshot is static), so logged-out visits cost no Yahoo calls.
 
 ## Analysis
 

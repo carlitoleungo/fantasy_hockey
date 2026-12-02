@@ -7,5 +7,6 @@
   "start_date": "2025-10-07",
   "end_date": "2026-04-05",
   "season": "2025",
-  "snapshot_week": 14
+  "snapshot_week": 14,
+  "num_teams": 12
 }

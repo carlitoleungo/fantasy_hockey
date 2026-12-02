@@ -38,6 +38,13 @@ Values like `"C,LW"` — split on comma before filtering by position.
 
 `""` (healthy), `"DTD"`, `"O"`, `"IR"`.
 
+### `num_teams` and `current_week` ride along on the leagues call
+
+The `users;use_login=1/games;game_keys=…/leagues` response carries each league's `num_teams`
+and `current_week` with the rest of its metadata, so the league picker shows them for free.
+Our fixtures predate them; `get_leagues()` reads both with `.get()` and stores `None` (shown
+as an em dash) if Yahoo leaves one out. Not yet checked against a live response (2026-12-02).
+
 ### Bulk endpoints over per-entity loops
 
 Never make N per-entity Yahoo API calls when a collection endpoint exists. Example:
