@@ -249,6 +249,8 @@
     .pj-vb { flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px; }
     .pj-n { min-width: 44px; height: 40px; font-size: 32px; }
     .pj-w { font-size: 12.5px; max-width: 100%; }
+    /* stretch the label column so a long team name truncates inside the block */
+    .pj-vb > .min-w-0 { align-self: stretch; }
   }
 
   /* CLOSE tag and the centred "who leads" bar */
