@@ -8,6 +8,7 @@ from analysis.matchup_sim import tally
 from analysis.projection import (
     CLOSE_MARGIN,
     compare_projections,
+    is_out,
     is_rate_stat,
     project_team_stats,
 )
@@ -66,6 +67,7 @@ def _player_breakdown(roster, lastmonth_stats, games_remaining, enabled_stats):
 
     Counting stat → lastmonth / games_played * remaining_games.
     Rate stat (GAA, SV%) → the lastmonth rate directly (never summed).
+    Players ruled out (is_out) project nothing and sort to the bottom.
     Ports pages/04_week_projection.py:504-527.
     """
     rows = []
@@ -73,9 +75,12 @@ def _player_breakdown(roster, lastmonth_stats, games_remaining, enabled_stats):
         remaining = games_remaining.get(player["team_abbr"], 0)
         lm = lastmonth_stats.get(player["player_key"], {})
         gp = lm.get("games_played", 0)
+        out = is_out(player)
         stats = {}
         for stat in enabled_stats:
-            if is_rate_stat(stat):
+            if out:
+                stats[stat] = 0.0
+            elif is_rate_stat(stat):
                 stats[stat] = lm.get(stat, 0.0)
             else:
                 stats[stat] = (lm.get(stat, 0.0) / gp * remaining) if gp > 0 else 0.0
@@ -87,8 +92,10 @@ def _player_breakdown(roster, lastmonth_stats, games_remaining, enabled_stats):
             "games_left": remaining,
             "stats": stats,
             "is_goalie": "G" in position.split(","),
+            "status": player.get("status") or "",
+            "out": out,
         })
-    rows.sort(key=lambda r: r["games_left"], reverse=True)
+    rows.sort(key=lambda r: (not r["out"], r["games_left"]), reverse=True)
     return rows
 
 

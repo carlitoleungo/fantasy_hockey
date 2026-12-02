@@ -36,7 +36,10 @@ Values like `"C,LW"` — split on comma before filtering by position.
 
 ### Player `status` values
 
-`""` (healthy), `"DTD"`, `"O"`, `"IR"`.
+`""` (healthy), `"DTD"`, `"GTD"`, `"O"`, `"IR"`, `"IR-LT"`, `"IR-NR"`, `"NA"`, `"SUSP"`.
+A player's status and his roster slot are independent: managers often leave an injured
+player in an active or bench slot, so excluding IR *slots* alone still projects injured
+players. `analysis/projection.is_out()` checks the status (2026-12-02).
 
 ### Bulk endpoints over per-entity loops
 
