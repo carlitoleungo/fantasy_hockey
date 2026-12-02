@@ -187,6 +187,8 @@ def _matchup_impl(request: Request, session, league_key: str, my_team_key: str):
 def _fmt_stat(name: str, value) -> str:
     """Projected totals: counting stats one decimal, GAA-style rates two, SV% three."""
     v = float(value) + 0.0  # + 0.0 turns -0.0 into 0.0
+    if v != v:
+        return "—"  # NaN: a rate stat (GAA, SV%) with no games behind it
     if not is_rate_stat(name):
         if round(v, 1) == 0:
             v = 0.0  # a tiny negative projection would print as "-0.0"

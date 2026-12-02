@@ -18,6 +18,13 @@ per-week stat lists.
 `stat['value']` can be `'-'` (player didn't play) or `None`, not just a number. Coerce
 to `0.0` via `_coerce()` from `data/client.py` before any arithmetic or DataFrame load.
 
+### Team-week GAA / SV% is `'-'` before a team's goalies play, and it is not 0
+
+`_coerce()` turned it into 0.00, which ranked a goalie-less team *best* in GAA on the
+in-progress week (seen live 2026-12-02). `get_all_teams_week_stats` now maps `'-'` to NaN for
+rate stats; NaN is unranked and renders as a dash. Also: real league team stats did not include
+`stat_id == '0'` (games played) at all, so the `games_played` column can be absent.
+
 ### `stat_id == '0'` is games played, not a scoring category
 
 Don't let it leak into ranking calculations; handle it specially in per-game maths.

@@ -79,6 +79,7 @@ def test_compare_projections_wide_margin_is_not_close():
     ("Goals Against Average", 2.456, "2.46"),
     ("Save Percentage", 0.9184, "0.918"),
     ("SV%", 0.9184, "0.918"),
+    ("Goals Against Average", float("nan"), "—"),  # no goalie games yet
 ])
 def test_fmt_stat(name, value, expected):
     assert _fmt_stat(name, value) == expected
