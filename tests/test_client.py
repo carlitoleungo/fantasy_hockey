@@ -94,6 +94,9 @@ def test_get_stat_categories_multi_position_type():
 
     assists = next(c for c in result if c["stat_name"] == "Assists")
     assert assists["is_enabled"] is True
+    assert assists["position_types"] == ["P", "G"]
+    goals = next(c for c in result if c["stat_name"] == "Goals")
+    assert goals["position_types"] == ["P"]
 
 
 def test_get_stat_categories_calls_correct_url():

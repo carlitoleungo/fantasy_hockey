@@ -108,6 +108,10 @@ def _parse_categories(league: dict) -> list[dict]:
         )
         name = stat["name"]
         abbr = stat["display_name"]
+        # "P" (skaters) and/or "G" (goalies): Assists, for one, counts for both.
+        position_types = [
+            p.get("stat_position_type") for p in pos_types if p.get("stat_position_type")
+        ]
         categories.append({
             "stat_id": stat["stat_id"],
             "stat_name": name,
@@ -115,6 +119,7 @@ def _parse_categories(league: dict) -> list[dict]:
             "stat_group": stat["group"],
             "is_enabled": not is_display,
             "lower_is_better": _is_lower_better(name, abbr),
+            "position_types": position_types,
         })
     return categories
 

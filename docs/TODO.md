@@ -44,10 +44,7 @@ The previous trackers (`docs/ROADMAP.md`, `docs/backlog.md`, `docs/improvements.
 
 - [ ] `ww_lastmonth` and the NHL schedule are cached per league (or not at all) though they
       are league-independent. A shared cache tier is planned for wider launch.
-- [ ] Waiver ranking: mixing a skater-only and a goalie-only stat buries one position group,
-      because NaN composites sink to the bottom (`analysis/waiver_ranking.py`).
 - [ ] Leaderboard: weeks with no activity still list every team with all-zero rows (now unshaded).
-- [ ] Goalie breakdown table on the projection page omits shared categories like Assists.
 - [ ] Error page "Back to home" link doesn't look clickable.
 - [ ] Yahoo tokens are stored unencrypted in SQLite. Acceptable for friends; revisit before
       opening to strangers (needs a key env var and a crypto dependency). Sessions past the
