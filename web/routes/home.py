@@ -1,7 +1,11 @@
+from functools import lru_cache
+
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 
+from analysis.waiver_ranking import rank_players, shade_levels
 from auth.oauth import make_session
+from data import demo as demo_module
 from data.leagues import get_user_hockey_leagues
 from db.connection import db_dep
 from web.middleware.session import CurrentUser, optional_user, require_user
@@ -9,6 +13,38 @@ from web.routes.common import get_league_key, shell_context
 from web.templates import templates
 
 router = APIRouter()
+
+# The landing page shows a slice of the demo Waiver Wire so visitors see the product
+# before handing over their Yahoo account. Demo data is a static snapshot: no Yahoo calls.
+PREVIEW_STATS = ("Goals", "Assists", "Powerplay Points")
+PREVIEW_ABBREV = {"Goals": "G", "Assists": "A", "Powerplay Points": "PPP"}
+PREVIEW_ROWS = 5
+
+
+@lru_cache(maxsize=1)
+def landing_preview() -> dict:
+    """Top demo waiver pickups over the last 30 days, ranked and shaded on PREVIEW_STATS."""
+    season = demo_module.load_season_pool()
+    last30 = demo_module.load_lastmonth_pool()
+    meta = season[["player_key", "player_name", "team_abbr", "display_position", "status"]]
+    pool = meta.merge(last30, on="player_key", how="inner")
+    pool = pool[pool["display_position"] != "G"]
+    stats = [s for s in PREVIEW_STATS if s in pool.columns]
+    ranked = rank_players(pool, stats).reset_index(drop=True)
+    shades = shade_levels(ranked, stats)
+    rows = []
+    for i, row in ranked.head(PREVIEW_ROWS).iterrows():
+        rows.append({
+            "name": row["player_name"],
+            "team": row["team_abbr"],
+            "positions": row["display_position"],
+            "cells": [(int(row[s]), int(shades.at[i, s])) for s in stats],
+        })
+    return {
+        "stats": [PREVIEW_ABBREV[s] for s in stats],
+        "rows": rows,
+        "pool_size": len(ranked),
+    }
 
 
 @router.get("/")
@@ -21,7 +57,7 @@ def home(
         return templates.TemplateResponse(
             request,
             "home.html",
-            {"leagues": None, **shell_context(None)},
+            {"leagues": None, "preview": landing_preview(), **shell_context(None)},
         )
 
     session = make_session(current_user.access_token)
@@ -61,4 +97,5 @@ def select_league(
         (league_key, current_user.session_id),
     )
     db.commit()
-    return RedirectResponse("/", status_code=302)
+    # Picking a league is a means to an end: go straight to the Leaderboard.
+    return RedirectResponse("/overview", status_code=302)
