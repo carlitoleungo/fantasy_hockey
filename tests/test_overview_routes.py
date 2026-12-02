@@ -302,3 +302,22 @@ def test_overview_renders_authenticated_nav(ctx):
     assert positions == sorted(positions)
     assert 'href="/auth/logout"' in nav
     assert 'href="/auth/login"' not in nav
+
+
+def test_week_with_no_games_shows_empty_state_not_zero_rows(ctx):
+    conn, client = ctx
+    _insert_session(conn, league_key="419.l.11111")
+    df = _make_matchups_df()
+    stats = ["Goals", "Assists", "Shots"]
+    df.loc[df["week"] == 2, stats] = 0.0
+
+    with (
+        patch("web.routes.overview.make_session", return_value=MagicMock()),
+        patch("web.routes.overview.get_league_name", return_value=LEAGUE_A["league_name"]),
+        patch("web.routes.overview.get_matchups", return_value=df),
+    ):
+        response = client.get("/overview", cookies={"session_id": "sid-test"})
+
+    assert response.status_code == 200
+    assert "No games played in week 2 yet." in response.text
+    assert "dt-lb" not in response.text  # no leaderboard table of zeros
