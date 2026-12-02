@@ -252,3 +252,31 @@ def test_project_rest_of_week_ruled_out_players_project_nothing():
     assert out.loc[1, "Goals"] == 0
     assert out.loc[2, "Goals"] == pytest.approx(2.0)
     assert pd.isna(out.loc[3, "Goals Against Average"])
+
+
+def test_mixed_skater_and_goalie_stats_interleave():
+    """Ranking on Goals and Wins: the best skater and the best goalie both reach the
+    top; neither group is buried for lacking the other group's stat."""
+    from analysis.waiver_ranking import rank_players
+
+    df = pd.DataFrame({
+        "player_key": ["s1", "s2", "s3", "g1", "g2"],
+        "Goals": [9.0, 5.0, 1.0, float("nan"), float("nan")],
+        "Wins": [float("nan"), float("nan"), float("nan"), 6.0, 1.0],
+    })
+    order = rank_players(df, ["Goals", "Wins"])["player_key"].tolist()
+
+    assert set(order[:2]) == {"s1", "g1"}
+    assert set(order[-2:]) == {"s3", "g2"}
+
+
+def test_player_with_no_applicable_category_ranks_last():
+    from analysis.waiver_ranking import rank_players
+
+    df = pd.DataFrame({
+        "player_key": ["skater", "goalie"],
+        "Goals Against Average": [0.0, 2.5],
+    })
+    out = rank_players(df, ["Goals Against Average"])
+    assert out["player_key"].tolist() == ["goalie", "skater"]
+    assert pd.isna(out.loc[1, "composite_rank"])
