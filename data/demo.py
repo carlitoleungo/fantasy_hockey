@@ -140,6 +140,14 @@ def get_projection_pair_data() -> dict:
     return _load_json("projection_pair_data.json")
 
 
+def get_my_team_key() -> str | None:
+    """The demo visitor's own team: the "my team" side of the projection pair.
+
+    Demo counterpart of data.leagues.get_my_team_keys().
+    """
+    return get_projection_pair_data().get("my_team_key")
+
+
 # ---------------------------------------------------------------------------
 # Private helpers
 # ---------------------------------------------------------------------------

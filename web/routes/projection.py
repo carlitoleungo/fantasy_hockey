@@ -26,7 +26,7 @@ from data.client import (
 from data.leagues import get_league_name
 from db.connection import db_dep
 from web.middleware.session import CurrentUser, require_user
-from web.routes.common import get_league_key, shell_context
+from web.routes.common import get_league_key, my_team_key, shell_context
 from web.templates import templates
 
 router = APIRouter()
@@ -50,6 +50,7 @@ def projection_shell(
         "projection/index.html",
         {
             "teams": teams,
+            "my_team_key": my_team_key(current_user, league_key),
             "matchup_url": "/projection/matchup",
             **shell_context(current_user, league_name=selected_league_name),
         },
@@ -327,6 +328,7 @@ def demo_projection_shell(request: Request):
         "projection/index.html",
         {
             "teams": ctx.get("teams", []),
+            "my_team_key": demo_module.get_my_team_key(),
             "matchup_url": "/demo/projection/matchup",
             **shell_context(None, demo=True, league_name="Demo League"),
         },

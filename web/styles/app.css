@@ -134,6 +134,11 @@
          font: 700 11px/16px theme("fontFamily.cond"); letter-spacing: .08em; }
   .tag-dtd { color: var(--dtd); }
   .tag-out { background: var(--inj); border-color: var(--inj); color: var(--panel); }
+  .tag-you { color: var(--accent); }
+
+  /* the signed-in user's own team: accent-soft name cells, accent position block */
+  .dt tr.me td.l, .dt tbody tr.me:hover td.l { background: var(--accent-soft); }
+  .pg-row.me { background: var(--accent-soft); }
 
   /* buttons: secondary by default, .btn-primary for the accent fill */
   .btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--line);

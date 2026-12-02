@@ -53,6 +53,10 @@ and, if it needs more than a few sentences, a full entry in the history file.
 - **League names for the nav come from a process-wide memo in `data/leagues.py`**, filled by
   the league picker, with one `/league/{key}` call on a miss (2026-12-02). Previously every
   page re-listed all the user's leagues (2+ calls) to find one name.
+- **The user's own team comes from `/users;use_login=1/games;game_codes=nhl/teams`, fetched
+  once per session and kept in memory** (`web/routes/common.my_team_key`, 2026-12-02). Not
+  stored in SQLite so the session schema stays unchanged; a restart costs one call per active
+  session. Pages match it by team name via the matchups frame.
 - **One `/settings` call per page**: `get_settings_and_categories()` when both the weeks and
   the categories are needed, and pass the categories down instead of re-fetching
   (2026-12-02).
