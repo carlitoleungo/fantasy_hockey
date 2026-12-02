@@ -59,4 +59,4 @@ def test_500_handler_contains_error_message(client):
 
 def test_500_handler_content_container_has_horizontal_padding(client):
     resp = client.get("/test/unhandled")
-    assert '<div class="max-w-xl mx-auto mt-16 px-4 text-center">' in resp.text
+    assert '<main class="max-w-xl mx-auto px-4 pt-16 pb-10">' in resp.text

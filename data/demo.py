@@ -44,6 +44,8 @@ def get_demo_league_context() -> dict:
         "start_week": meta.get("start_week", 1),
         "start_date": meta.get("start_date", "2024-10-08"),
         "end_date": meta.get("end_date", "2025-04-13"),
+        "num_teams": meta.get("num_teams"),
+        "current_week": int(meta.get("snapshot_week", 14)),
     }
 
 

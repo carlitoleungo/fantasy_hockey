@@ -141,7 +141,7 @@
   .pg-row.me { background: var(--accent-soft); }
 
   /* buttons: secondary by default, .btn-primary for the accent fill */
-  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--line);
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--line);
          border-radius: 4px; background: var(--panel); color: var(--fg); white-space: nowrap;
          font: 600 13.5px theme("fontFamily.sans"); }
   .btn:hover { border-color: var(--muted); color: var(--strong); }
@@ -275,4 +275,18 @@
   .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .tab-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tab-n { flex: none; font: 500 11px theme("fontFamily.mono"); letter-spacing: 0; color: var(--dim); }
+
+  /* landing + league picker */
+  .btn-lg { justify-content: center; padding: 9px 18px; font-size: 14.5px; }
+  .btn-primary:hover { background: var(--accent); border-color: var(--strong); color: #fff; }
+  .feature { display: block; height: 100%; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+  .feature:hover { border-color: var(--muted); }
+  .league-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 12px;
+    border-top: 1px solid var(--line-2); }
+  .league-row:first-child { border-top-color: var(--line); }
+  .league-sel { background: var(--accent-soft); }
+  .notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 12px;
+    background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 6px; color: var(--strong); font-size: 13.5px; }
+  .notice-x { width: 28px; height: 28px; border-radius: 4px; color: var(--muted); font-size: 18px; line-height: 1; }
+  .notice-x:hover { color: var(--strong); background: var(--panel); }
 }
