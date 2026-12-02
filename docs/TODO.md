@@ -28,8 +28,8 @@ The previous trackers (`docs/ROADMAP.md`, `docs/backlog.md`, `docs/improvements.
 - [ ] Add CI: a GitHub Action that runs `pytest` and deploys to Fly on push to `main`.
 - [ ] UI redesign, one page at a time, per `docs/ui-brief.md` (what each page does) and
       `docs/design-system.md` (how it looks). Waiver Wire, the app shell and the built
-      stylesheet are done, plus Leaderboard, Head-to-Head and Projection (2026-11-15); next
-      landing and league picker. Then drop the `data-theme="light"` default from `base.html`.
+      stylesheet are done, plus Leaderboard, Head-to-Head and Projection (2026-11-15), and the
+      landing page and league picker (2026-12-02). Every page now follows the system theme.
 
 ## Next features
 
@@ -39,7 +39,6 @@ The previous trackers (`docs/ROADMAP.md`, `docs/backlog.md`, `docs/improvements.
 - [ ] **Rank waivers on projected stats** (schedule-aware) instead of raw recent production.
       Intended to surface "hidden gems": a 4-game journeyman outranking a 1-game star is the
       point. Likely supersedes a simpler "games this week" ranking weight.
-- [ ] **Landing page** for logged-out visitors that explains the app and links to the demo.
 
 ## Known issues
 

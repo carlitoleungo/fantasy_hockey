@@ -124,6 +124,9 @@ copied from `@fontsource` by `web/styles/copy-fonts.mjs`.
 | **Week stepper** | `‹ [Week 14] ›` inside a `.seg`: `.seg-btn` arrows step, the `.seg-select` in the middle (accent fill) jumps. Arrows disable at the ends (Alpine). |
 | **Leaderboard** | Position block (blue for #1), team, one shaded cell per category, bold Avg Rk after a divider. Rows 32 px. Shading by league position (`team_scores.rank_shade_levels`). Phone uses the two-line phone grid, every category on one line. |
 | **Scoreboard** (H2H) | `.vs` bar: A's wins in an accent block, ties and week range in the middle, B's wins in a position-colour block. Names truncate. |
+| **Landing** (logged out, `/`) | Two columns on desktop, stacked on phone: accent condensed eyebrow, 28/34 px headline, Log in with Yahoo (primary) and Try the demo, a mono "read-only" line. Beside it, a real slice of the demo Waiver Wire (top 5 skaters, last 30 days, G + A + PPP, shaded) that links to `/demo/waiver`. Below, three `.feature` cards (Leaderboard, Waiver Wire, Projection), each linking to its demo page. |
+| **League picker** (signed in, `/`) | A grid panel listing this season's leagues as `.league-row`s: name (sans 600 15 px), then a mono meta line `12 teams · week 9 · H2H` (em dash when Yahoo leaves a value out). Selected row = `--accent-soft` fill, "✓ Selected" in accent condensed caps and an **Open →** primary button to `/overview`; other rows get a secondary **Select**, which saves the league and goes to `/overview`. A single league gets a primary **Open →**. No leagues = panel with a sentence, **Log out and switch account** and **Try the demo**. The app bar's league chip links back here (signed in only). |
+| **Notice** | `.notice`: `--accent-soft` panel with an accent border and a × to dismiss (Alpine). Used for "You have been logged out." |
 | **Empty / loading** | Plain sentence in `--muted` inside the grid panel; loading uses the same panel with a mono "Loading…" status bar. |
 
 ## Wiring
@@ -135,9 +138,9 @@ Decided with the owner on 2026-11-05: built Tailwind, self-hosted fonts, follow 
   the tokens, e.g. `bg-panel`, `text-muted`, `font-cond`) and `package.json`.
 - **Output:** `npm run build` writes `web/static/app.css`, which is committed. `base.html` links
   it with a content-hash `?v=` so browsers pick up changes. See `RUNNING.md`.
-- **Theme:** dark by default, light under `prefers-color-scheme: light`. A page opts in to that by
-  overriding `{% block theme_attr %}{% endblock %}`; pages not yet redesigned keep the default
-  `data-theme="light"`.
+- **Theme:** dark by default, light under `prefers-color-scheme: light`, on every page since the
+  landing page and league picker were redesigned (2026-12-02). A page can still pin one by
+  overriding `{% block theme_attr %}` with `data-theme="light"` or `"dark"`.
 - **Shading:** `analysis.waiver_ranking.shade_levels` returns a 0–4 level per cell, computed across
   the whole ranked pool (not the page) so shades don't shift when paging; templates add `s{level}`.
 - **Order:** redesign page by page, Waiver Wire first (done); check live and `/demo/*` for each.
