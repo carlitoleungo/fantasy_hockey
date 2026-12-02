@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from analysis.projection import is_rate_stat
+from analysis.projection import OUT_STATUSES, is_rate_stat
 from analysis.team_scores import LOWER_IS_BETTER
 
 # Metadata columns that are never stat categories.
@@ -168,14 +168,21 @@ def project_rest_of_week(
 
     Expects a last-30 frame (with games_played). Adds a games_remaining column.
     A team missing from games_remaining is unknown: its projections are NaN and
-    the player ranks last. A player with 0 games played projects to 0.
+    the player ranks last. A player with 0 games played projects to 0, and so
+    does a player ruled out by his status (OUT_STATUSES: IR, OUT, NA, SUSP),
+    whose rate stats become NaN so he can't rank on a GAA he won't post.
     """
     out = df.copy()
     gr = out["team_abbr"].map(games_remaining).astype(float)
     gp = pd.to_numeric(out.get("games_played", pd.Series(0, index=out.index)), errors="coerce").fillna(0)
+    ruled_out = out.get("status", pd.Series("", index=out.index)).fillna("").isin(OUT_STATUSES)
     per_game_scale = (gr / gp.where(gp > 0)).fillna(0).where(gr.notna())
+    per_game_scale = per_game_scale.mask(ruled_out & gr.notna(), 0.0)
     for col in categories:
-        if col not in out.columns or is_rate_stat(col):
+        if col not in out.columns:
+            continue
+        if is_rate_stat(col):
+            out[col] = pd.to_numeric(out[col], errors="coerce").mask(ruled_out)
             continue
         # NaN means the stat doesn't apply (a goalie's Hits); keep it NaN so it shows a dash.
         out[col] = pd.to_numeric(out[col], errors="coerce") * per_game_scale
