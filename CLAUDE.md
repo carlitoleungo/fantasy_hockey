@@ -7,7 +7,7 @@ static snapshot to logged-out visitors. Audience today: the owner and a handful 
 ## Commands
 
 ```bash
-uv venv .venv --python 3.11 && uv pip install -r requirements-web.txt   # first time
+uv venv .venv --python 3.11 && uv pip install -r requirements-dev.txt   # first time (locked versions)
 .venv/bin/python -m uvicorn web.main:app --reload                        # run (needs .env, see RUNNING.md)
 .venv/bin/python -m pytest tests/                                        # test (bare python has no pytest)
 fly deploy                                                               # ship (fly.toml in repo)

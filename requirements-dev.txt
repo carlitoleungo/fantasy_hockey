@@ -1,0 +1,5 @@
+# Test tools, pinned to the versions the suite runs on. Installs the locked app
+# dependencies too.
+-r requirements-web.txt
+pytest==9.0.3
+httpx==0.28.1
