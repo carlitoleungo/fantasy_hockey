@@ -286,3 +286,19 @@ def test_league_settings_always_call_yahoo():
         client.get_league_settings(SESSION, LEAGUE_KEY)
 
     assert mock_get.call_count == 2
+
+
+def test_stat_categories_read_live_position_type_field():
+    """Live Yahoo responses use <position_type> inside <stat_position_type>."""
+    import copy
+
+    data = copy.deepcopy(load("league_settings.json"))
+    for stat in data["fantasy_content"]["league"]["settings"]["stat_categories"]["stats"]["stat"]:
+        types = stat["stat_position_types"]["stat_position_type"]
+        for t in (types if isinstance(types, list) else [types]):
+            t["position_type"] = t.pop("stat_position_type")
+
+    with patch("data.client._get", return_value=data):
+        result = client.get_stat_categories(SESSION, LEAGUE_KEY)
+
+    assert next(c for c in result if c["stat_name"] == "Assists")["position_types"] == ["P", "G"]

@@ -109,8 +109,11 @@ def _parse_categories(league: dict) -> list[dict]:
         name = stat["name"]
         abbr = stat["display_name"]
         # "P" (skaters) and/or "G" (goalies): Assists, for one, counts for both.
+        # Live responses name the field "position_type"; older fixtures used
+        # "stat_position_type". Accept either.
         position_types = [
-            p.get("stat_position_type") for p in pos_types if p.get("stat_position_type")
+            t for p in pos_types
+            if (t := p.get("position_type") or p.get("stat_position_type"))
         ]
         categories.append({
             "stat_id": stat["stat_id"],
