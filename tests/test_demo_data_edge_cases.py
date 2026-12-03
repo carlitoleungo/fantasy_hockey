@@ -42,7 +42,16 @@ def test_games_remaining_covers_all_teams_and_extremes():
     games = demo.get_games_remaining()
     teams = set(demo.load_season_pool()["team_abbr"])
     assert teams <= set(games)
-    assert {0, 4} <= set(games.values())
+    assert {1, 3} <= set(games.values())
+
+
+def test_demo_games_remaining_match_the_nightly_slate():
+    """games_remaining.json is the demo slate counted from DEMO_TODAY."""
+    from data.schedule import count_games
+
+    games = demo.get_games_remaining()
+    remaining = demo.load_week_slates()["remaining"]
+    assert count_games(list(games), remaining) == games
 
 
 def test_demo_waiver_last30_renders_defence_goalies_and_accented_name():

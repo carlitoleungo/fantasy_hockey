@@ -33,9 +33,6 @@ The previous trackers (`docs/ROADMAP.md`, `docs/backlog.md`, `docs/improvements.
 
 ## Next features
 
-- [ ] **Off-night pickups**: show which nights a waiver player's team plays and flag off-night
-      games. Ready specs, in order: `docs/specs/047-nhl-nightly-slate.md`,
-      `048-off-night-analysis.md`, `049-waiver-off-night-column.md`.
 - [ ] **Rank waivers on projected stats** (schedule-aware) instead of raw recent production.
       Intended to surface "hidden gems": a 4-game journeyman outranking a 1-game star is the
       point. Likely supersedes a simpler "games this week" ranking weight.

@@ -14,6 +14,7 @@ needed because the demo snapshot is fixed.
 from __future__ import annotations
 
 import json
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -109,6 +110,29 @@ def get_games_remaining() -> dict[str, int]:
     """
     data = _load_json("games_remaining.json")
     return {k: int(v) for k, v in data.items()}
+
+
+# The demo week is Mon 2026-01-05 to Sun 2026-01-11, viewed as of Wednesday:
+# games on and after this date are "remaining" (games_remaining.json matches).
+DEMO_TODAY = date(2026, 1, 7)
+DEMO_WEEK = (date(2026, 1, 5), date(2026, 1, 11))
+
+
+def load_nightly_slate() -> dict[str, list[str]]:
+    """
+    The demo week's whole-league slate, {"YYYY-MM-DD": [nhl_abbr, ...]}, from the
+    real NHL schedule (demo/data/nightly_slate.json). Demo counterpart of
+    data.schedule.get_nightly_slate(include_finished=True).
+    """
+    data = _load_json("nightly_slate.json")
+    return {d: list(teams) for d, teams in data.items()}
+
+
+def load_week_slates() -> dict[str, dict[str, list[str]]]:
+    """Demo counterpart of data.schedule.get_week_slates()."""
+    full = load_nightly_slate()
+    today = DEMO_TODAY.isoformat()
+    return {"full": full, "remaining": {d: t for d, t in full.items() if d >= today}}
 
 
 # ---------------------------------------------------------------------------

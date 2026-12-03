@@ -6,6 +6,7 @@ import requests
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 
+from analysis.off_nights import off_night_games, off_nights
 from analysis.projection import is_rate_stat
 from analysis.team_scores import stat_columns
 from analysis.waiver_ranking import (
@@ -21,7 +22,7 @@ from data.client import get_league_settings, get_stat_categories
 from data.leagues import get_league_name
 from data.matchups import get_cached_matchups, get_matchups
 from data.players import fetch_lastmonth_batch, fetch_season_pool
-from data.schedule import get_remaining_games
+from data.schedule import count_games, get_week_slates, to_nhl_abbr
 from data.scoreboard import get_current_matchup
 from db.connection import db_dep
 from web.middleware.session import CurrentUser, require_user
@@ -248,20 +249,31 @@ def _waiver_post_impl(
     else:
         base_df = season_pool
 
-    # Games remaining this week, shown in every period. If Yahoo's scoreboard or
-    # the NHL schedule fails or returns something unexpected, fall back to an
-    # empty map (em dashes in the GR column) rather than failing the whole table.
+    # Games remaining this week, and how many land on off-nights, shown in every
+    # period. One NHL schedule fetch gives both. If Yahoo's scoreboard or the NHL
+    # schedule fails or returns something unexpected, fall back to empty maps
+    # (em dashes in GR and OFF) rather than failing the whole table.
+    team_abbrs = base_df["team_abbr"].unique().tolist() if "team_abbr" in base_df.columns else []
+    slates = None
+    week = None
     if demo:
-        games_remaining_map = demo_module.get_games_remaining()
+        slates, week = demo_module.load_week_slates(), demo_module.DEMO_WEEK
     else:
         try:
             week = _current_week_dates(session, league_key)
-            team_abbrs = base_df["team_abbr"].unique().tolist() if not base_df.empty else []
             if week and team_abbrs:
-                games_remaining_map = get_remaining_games(team_abbrs, week[0], week[1])
+                slates = get_week_slates(week[0], week[1])
         except (requests.RequestException, ValueError, KeyError):
             logger.warning("games remaining unavailable for %s", league_key, exc_info=True)
-            games_remaining_map = {}
+            slates = None
+    off_night_map: dict = {}
+    if slates is not None and team_abbrs:
+        games_remaining_map = count_games(team_abbrs, slates["remaining"])
+        nights = off_nights(slates["full"], week[0], week[1])
+        off_night_map = {
+            abbr: off_night_games(to_nhl_abbr(abbr), slates["remaining"], nights)
+            for abbr in team_abbrs
+        }
 
     # Rest of week: last-30 per-game pace x games left. Without last-30 data or games
     # remaining there is nothing to project from, so show last-30 (or season) values
@@ -299,6 +311,8 @@ def _waiver_post_impl(
     if games_remaining_map and "team_abbr" in ranked_df.columns and "games_remaining" not in ranked_df.columns:
         # A team missing from the map is unknown (em dash), not 0.
         ranked_df["games_remaining"] = ranked_df["team_abbr"].map(games_remaining_map)
+    if off_night_map and "team_abbr" in ranked_df.columns:
+        ranked_df["off_night_games"] = ranked_df["team_abbr"].map(off_night_map)
 
     shades = shade_levels(ranked_df, safe_cats) if safe_cats and not ranked_df.empty else None
 

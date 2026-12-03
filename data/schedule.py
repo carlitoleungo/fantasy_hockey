@@ -34,44 +34,28 @@ def _nhl_get(url: str) -> dict:
     return response.json()
 
 
-def get_remaining_games(
-    team_abbrs: list[str],
-    from_date: date,
-    to_date: date,
-) -> dict[str, int]:
+def to_nhl_abbr(yahoo_abbr: str) -> str:
+    """Map a Yahoo team abbr to the NHL API's 3-letter code; unknown abbrs pass through."""
+    return _YAHOO_TO_NHL.get(yahoo_abbr, yahoo_abbr)
+
+
+def _fetch_games(from_date: date, to_date: date) -> list[dict]:
     """
-    Count remaining NHL games for each team within [from_date, to_date].
+    Every regular-season and playoff game dated within [from_date, to_date].
 
-    A game counts as "remaining" if:
-    - Its date falls within the range (inclusive)
-    - Its gameState is NOT in _FINAL_STATES (not yet finished)
-    - It is a regular season or playoff game (not preseason)
-    - LIVE games are counted (in progress, stats not yet final)
+    One NHL call covers ~7 days from the requested date; a range of 7+ days
+    adds a second call starting 7 days later. Games are de-duplicated by id.
 
-    The NHL schedule endpoint returns ~7 days from the requested date. If the
-    date range spans more than 6 days, a second call is made starting 7 days
-    after from_date to cover the full range.
-
-    Args:
-        team_abbrs: NHL team abbreviations to track (e.g. ["EDM", "BOS"])
-        from_date:  First date to include, typically today
-        to_date:    Last date to include, typically the fantasy week end date
-
-    Returns:
-        {team_abbr: count} — every input abbr is present; value is 0 if no games
+    Returns [{"date": "YYYY-MM-DD", "teams": (away, home), "finished": bool}],
+    with NHL 3-letter abbrs. "finished" means the game is in _FINAL_STATES;
+    LIVE games are not finished.
     """
-    # Normalise Yahoo 2-letter abbrs to NHL API 3-letter abbrs.
-    # yahoo_to_nhl maps each input abbr to the abbr used in the API response.
-    yahoo_to_nhl = {a: _YAHOO_TO_NHL.get(a, a) for a in team_abbrs}
-    nhl_abbr_set = set(yahoo_to_nhl.values())
-    nhl_counts: dict[str, int] = {nhl: 0 for nhl in nhl_abbr_set}
-
     fetch_dates = [from_date]
     if (to_date - from_date).days >= 7:
         fetch_dates.append(from_date + timedelta(days=7))
 
     seen_game_ids: set[int] = set()
-
+    games: list[dict] = []
     for fetch_date in fetch_dates:
         data = _nhl_get(f"{NHL_SCHEDULE_BASE}/{fetch_date.isoformat()}")
         for day in data.get("gameWeek", []):
@@ -89,12 +73,79 @@ def get_remaining_games(
                     seen_game_ids.add(game_id)
                 if game.get("gameType") not in _COUNTED_GAME_TYPES:
                     continue
-                if game.get("gameState") in _FINAL_STATES:
-                    continue
-                for side in ("awayTeam", "homeTeam"):
-                    nhl_abbr = game.get(side, {}).get("abbrev", "")
-                    if nhl_abbr in nhl_abbr_set:
-                        nhl_counts[nhl_abbr] += 1
+                teams = tuple(
+                    game.get(side, {}).get("abbrev", "") for side in ("awayTeam", "homeTeam")
+                )
+                games.append({
+                    "date": game_date_str,
+                    "teams": teams,
+                    "finished": game.get("gameState") in _FINAL_STATES,
+                })
+    return games
 
-    # Return results keyed by the original input abbrs (Yahoo format).
-    return {yahoo: nhl_counts[yahoo_to_nhl[yahoo]] for yahoo in team_abbrs}
+
+def slate_from_games(games: list[dict], include_finished: bool = False) -> dict[str, list[str]]:
+    """{date: sorted NHL abbrs playing that night}; dates with no games are absent."""
+    slate: dict[str, set[str]] = {}
+    for game in games:
+        if game["finished"] and not include_finished:
+            continue
+        slate.setdefault(game["date"], set()).update(t for t in game["teams"] if t)
+    return {d: sorted(teams) for d, teams in sorted(slate.items())}
+
+
+def get_nightly_slate(
+    from_date: date, to_date: date, include_finished: bool = False
+) -> dict[str, list[str]]:
+    """
+    The whole league's slate, {"YYYY-MM-DD": [nhl_abbr, ...]}, for each date in
+    range with at least one game. By default only games not yet finished count,
+    the same filter as get_remaining_games; include_finished=True gives the full
+    week, which is what deciding whether a night is busy needs.
+    """
+    return slate_from_games(_fetch_games(from_date, to_date), include_finished)
+
+
+def get_week_slates(from_date: date, to_date: date) -> dict[str, dict[str, list[str]]]:
+    """
+    Both slates from one fetch: {"full": every game, "remaining": not yet finished}.
+    For pages that need off-nights (judged on the full week) and games left.
+    """
+    games = _fetch_games(from_date, to_date)
+    return {
+        "full": slate_from_games(games, include_finished=True),
+        "remaining": slate_from_games(games),
+    }
+
+
+def get_remaining_games(
+    team_abbrs: list[str],
+    from_date: date,
+    to_date: date,
+) -> dict[str, int]:
+    """
+    Count remaining NHL games for each team within [from_date, to_date].
+
+    A game counts as "remaining" if:
+    - Its date falls within the range (inclusive)
+    - Its gameState is NOT in _FINAL_STATES (not yet finished)
+    - It is a regular season or playoff game (not preseason)
+    - LIVE games are counted (in progress, stats not yet final)
+
+    Args:
+        team_abbrs: team abbreviations to track, Yahoo or NHL style (e.g. ["EDM", "NJ"])
+        from_date:  First date to include, typically today
+        to_date:    Last date to include, typically the fantasy week end date
+
+    Returns:
+        {team_abbr: count} — every input abbr is present; value is 0 if no games
+    """
+    return count_games(team_abbrs, get_nightly_slate(from_date, to_date))
+
+
+def count_games(team_abbrs: list[str], slate: dict[str, list[str]]) -> dict[str, int]:
+    """{abbr: number of slate nights the team plays}, keyed by the input (Yahoo) abbrs."""
+    return {
+        abbr: sum(1 for teams in slate.values() if to_nhl_abbr(abbr) in teams)
+        for abbr in team_abbrs
+    }
