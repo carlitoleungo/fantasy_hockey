@@ -94,6 +94,8 @@ def _player_breakdown(roster, lastmonth_stats, games_remaining, enabled_stats):
             "stats": stats,
             "is_goalie": "G" in position.split(","),
             "status": player.get("status") or "",
+            # Sits in an IR slot: shows an IR tag even when healthy or only DTD.
+            "on_ir": bool(player.get("on_ir")),
             "out": out,
             "dtd": is_day_to_day(player) and not out,
         })

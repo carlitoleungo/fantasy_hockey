@@ -42,8 +42,11 @@ DAY_TO_DAY_STATUSES = frozenset({"DTD", "GTD"})
 def is_out(player: dict, skip_day_to_day: bool = False) -> bool:
     """True if the player's Yahoo status rules them out of this week's projection.
 
+    Players in an IR roster slot (on_ir) score nothing whatever their status.
     With skip_day_to_day, DTD/GTD players are left out too.
     """
+    if player.get("on_ir"):
+        return True
     status = player.get("status") or ""
     return status in OUT_STATUSES or (skip_day_to_day and status in DAY_TO_DAY_STATUSES)
 

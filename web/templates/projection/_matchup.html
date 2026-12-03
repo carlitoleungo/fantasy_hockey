@@ -127,6 +127,7 @@
                   <span class="font-sans font-semibold text-sm text-strong">{{ short_name(p.player_name) }}</span>
                   <span class="label-cond text-[13px] text-muted ml-1.5">{{ p.team_abbr }}</span>
                   <span class="ml-1.5">{{ pos_chips(p.position) }}</span>
+                  {% if p.on_ir and not p.status.startswith("IR") %}<span class="ml-1.5" title="In an IR roster slot: scores nothing">{{ status_tag("IR", false) }}</span>{% endif %}
                   {% if p.status %}<span class="ml-1.5">{{ status_tag(p.status, false) }}</span>{% endif %}
                 </td>
                 <td>{{ p.games_left }}</td>
@@ -151,6 +152,7 @@
               <span class="pg-name font-semibold text-[13.5px] text-strong" title="{{ p.player_name }}">{{ short_name(p.player_name) }}</span>
               <span class="label-cond text-[12px] text-muted flex-none">{{ p.team_abbr }}</span>
               <span class="flex-none">{{ pos_chips(p.position) }}</span>
+              {% if p.on_ir and not p.status.startswith("IR") %}<span class="flex-none" title="In an IR roster slot: scores nothing">{{ status_tag("IR", false) }}</span>{% endif %}
               {% if p.status %}<span class="flex-none">{{ status_tag(p.status, false) }}</span>{% endif %}
               <span class="ml-auto flex-none font-mono text-[11px] whitespace-nowrap" title="Games remaining this week">{{ p.games_left }} left</span>
             </div>
