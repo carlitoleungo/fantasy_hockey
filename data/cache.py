@@ -21,6 +21,7 @@ app runs a single uvicorn worker (docs/DECISIONS.md 2026-04-10 and 2026-07-23).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import tempfile
@@ -32,8 +33,8 @@ import pandas as pd
 
 CACHE_DIR = os.environ.get("CACHE_DIR", ".cache")
 
-# Directory for league-independent data. Path affordance only — no call site
-# passes league_key=None at M1 (docs/DECISIONS.md 2026-07-23 shared-tier entry).
+# Directory for league-independent data (passed as league_key=None): last-30-day
+# player stats, keyed by category set. See the lastmonth functions below.
 SHARED_DIR = "_shared"
 
 
@@ -273,25 +274,40 @@ def is_player_pool_stale(
     return is_stale(league_key, _pool_key(position, stat_name), max_age_hours)
 
 
-def read_lastmonth_cache(league_key: str) -> "pd.DataFrame | None":
-    """Load the cumulative lastmonth stats cache. Returns None if absent."""
-    return read(league_key, "ww_lastmonth")
+# Last-30-day player stats are the same in every league that scores the same
+# categories, so they live in the shared tier (CACHE_DIR/_shared/), one file per
+# category set: "ww_lastmonth__<scope>". Leagues with identical categories share
+# one file and one round of Yahoo calls (owner's call, 2026-12-02).
+
+def lastmonth_scope(stat_ids) -> str:
+    """Short, stable key for a league's set of scoring stat ids."""
+    joined = ",".join(sorted(str(s) for s in stat_ids))
+    return hashlib.sha1(joined.encode()).hexdigest()[:12]
 
 
-def upsert_lastmonth_cache(league_key: str, df: "pd.DataFrame") -> None:
+def _lastmonth_type(scope: str) -> str:
+    return f"ww_lastmonth__{scope}"
+
+
+def read_lastmonth_cache(scope: str) -> "pd.DataFrame | None":
+    """Load the shared lastmonth stats for a category set. Returns None if absent."""
+    return read(None, _lastmonth_type(scope))
+
+
+def upsert_lastmonth_cache(scope: str, df: "pd.DataFrame") -> None:
     """
-    Merge new lastmonth rows into the cache, replacing existing player_key rows.
-
-    Newer rows (from df) win over existing rows for the same player_key.
+    Merge new lastmonth rows into the shared cache, replacing existing
+    player_key rows. Newer rows (from df) win over existing rows.
     """
-    with _lock_for(league_key):
-        existing = read(league_key, "ww_lastmonth")
-        if existing is not None and not existing.empty:
-            existing = existing[~existing["player_key"].isin(df["player_key"])]
-            df = pd.concat([existing, df], ignore_index=True)
-        _write_unlocked(league_key, "ww_lastmonth", df)
+    def merge(existing: "pd.DataFrame | None") -> "pd.DataFrame":
+        if existing is None or existing.empty:
+            return df
+        kept = existing[~existing["player_key"].isin(df["player_key"])]
+        return pd.concat([kept, df], ignore_index=True)
+
+    update(None, _lastmonth_type(scope), merge)
 
 
-def is_lastmonth_stale(league_key: str, max_age_hours: float = 24) -> bool:
-    """True if the lastmonth cache is older than max_age_hours or doesn't exist."""
-    return is_stale(league_key, "ww_lastmonth", max_age_hours)
+def is_lastmonth_stale(scope: str, max_age_hours: float = 24) -> bool:
+    """True if the shared lastmonth cache is older than max_age_hours or absent."""
+    return is_stale(None, _lastmonth_type(scope), max_age_hours)

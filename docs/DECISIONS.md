@@ -31,8 +31,12 @@ and, if it needs more than a few sentences, a full entry in the history file.
 - **The parquet cache stays keyed by league, not user** (2026-07-23). It holds no user-private
   data, and per-user keys would multiply Yahoo calls. Writes use temp-file + `os.replace()`,
   and read-modify-write paths take a per-league `threading.Lock`.
-- **League-independent data (`ww_lastmonth`, NHL schedule) should move to a shared tier
-  (`CACHE_DIR/_shared/`) before wider launch** (2026-07-23). Not built yet.
+- **League-independent data is shared across leagues** (2026-07-23 plan, built 2026-12-02 on
+  the owner's go-ahead). Last-30-day player stats live in `CACHE_DIR/_shared/` as
+  `ww_lastmonth__<scope>.parquet`, one file per scoring-category set (`cache.lastmonth_scope`),
+  so leagues with the same categories share one file. The NHL schedule is a 10-minute
+  in-process memo shared by every league. Season pools stay per league: "available" depends on
+  the league's rosters.
 - **Matchups: the current week is always re-fetched; earlier weeks are delta-fetched using
   `max(week)` in the cached data** (2026-05-31, 2026-03-03). The previous week is re-fetched
   once per calendar day (marker `matchups_refetch_week_{n}` in `last_updated.json`) to pick up

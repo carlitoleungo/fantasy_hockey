@@ -39,11 +39,13 @@ The previous trackers (`docs/ROADMAP.md`, `docs/backlog.md`, `docs/improvements.
 
 ## Known issues
 
-- [ ] `ww_lastmonth` and the NHL schedule are cached per league (or not at all) though they
-      are league-independent. A shared cache tier is planned for wider launch.
-- [ ] Yahoo tokens are stored unencrypted in SQLite. Acceptable for friends; revisit before
-      opening to strangers (needs a key env var and a crypto dependency). Sessions past the
-      30-day cookie are pruned at startup.
+- None open. Add new ones here.
+
+## Backlog
+
+- [ ] Encrypt the Yahoo tokens stored in SQLite (owner: backlog, 2026-12-02). Fine for friends;
+      do before opening to strangers. Needs a key env var and a crypto dependency, so check with
+      the owner on both. Sessions past the 30-day cookie are already pruned at startup.
 
 ## Test and code tidy-ups
 

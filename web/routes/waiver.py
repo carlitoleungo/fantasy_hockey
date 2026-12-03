@@ -221,8 +221,10 @@ def _waiver_post_impl(
 
             # Read from cache if fresh; otherwise start with empty
             lm_pool = pd.DataFrame()
-            if not cache.is_lastmonth_stale(league_key):
-                cached_lm = cache.read_lastmonth_cache(league_key)
+            # Shared across leagues that score the same categories.
+            lm_scope = cache.lastmonth_scope(id_to_name)
+            if not cache.is_lastmonth_stale(lm_scope):
+                cached_lm = cache.read_lastmonth_cache(lm_scope)
                 if cached_lm is not None and not cached_lm.empty:
                     lm_pool = cached_lm[cached_lm["player_key"].isin(pool_keys)].copy()
 
@@ -232,7 +234,7 @@ def _waiver_post_impl(
             if missing_keys:
                 new_lm = fetch_lastmonth_batch(session, list(missing_keys), id_to_name)
                 if not new_lm.empty:
-                    cache.upsert_lastmonth_cache(league_key, new_lm)
+                    cache.upsert_lastmonth_cache(lm_scope, new_lm)
                     lm_pool = _merge_pool(lm_pool, new_lm)
 
         if lm_pool.empty:
