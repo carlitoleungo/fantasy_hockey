@@ -43,6 +43,10 @@ The previous trackers (`docs/ROADMAP.md`, `docs/backlog.md`, `docs/improvements.
 
 ## Backlog
 
+- [ ] Waiver "Rest of week": show how each number was reached (owner idea, 2026-12-02), e.g.
+      on hover or tap, "0.4 goals/game (last 30) × 3 games left = 1.2". Today only the result
+      shows, so a high number can't be told apart from a hot streak or a heavy schedule.
+
 - [ ] Rethink the Projection CLOSE tag (owner considering, 2026-12-02). Today it marks gaps under
       10% of the larger total. Checked against weeks 1 to 9: one waiver pickup moves G, A, P,
       PPP, SOG and BLK by about 4 to 8% of a team-week (10% fits), FW, Hits and PIM by 12 to 18%
