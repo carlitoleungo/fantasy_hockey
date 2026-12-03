@@ -7,189 +7,216 @@
       "player_name": "Robert Thomas",
       "team_abbr": "STL",
       "display_position": "C",
-      "roster_slot": "C"
+      "roster_slot": "C",
+      "status": ""
     },
     {
       "player_key": "465.p.6083",
       "player_name": "Andrew Copp",
       "team_abbr": "DET",
       "display_position": "C,LW",
-      "roster_slot": "C"
+      "roster_slot": "C",
+      "status": ""
     },
     {
       "player_key": "465.p.6777",
       "player_name": "Sebastian Aho",
       "team_abbr": "CAR",
       "display_position": "C",
-      "roster_slot": "C"
+      "roster_slot": "C",
+      "status": ""
     },
     {
       "player_key": "465.p.32763",
       "player_name": "Macklin Celebrini",
       "team_abbr": "SJ",
       "display_position": "C",
-      "roster_slot": "C"
+      "roster_slot": "C",
+      "status": ""
     },
     {
       "player_key": "465.p.30227",
       "player_name": "Matthew Knies",
       "team_abbr": "TOR",
       "display_position": "LW",
-      "roster_slot": "LW"
+      "roster_slot": "LW",
+      "status": "DTD"
     },
     {
       "player_key": "465.p.9264",
       "player_name": "Pavol Regenda",
       "team_abbr": "SJ",
       "display_position": "LW",
-      "roster_slot": "LW"
+      "roster_slot": "LW",
+      "status": ""
     },
     {
       "player_key": "465.p.3638",
       "player_name": "Evgeni Malkin",
       "team_abbr": "PIT",
       "display_position": "C,LW,RW",
-      "roster_slot": "LW"
+      "roster_slot": "LW",
+      "status": ""
     },
     {
       "player_key": "465.p.7961",
       "player_name": "Jack McBain",
       "team_abbr": "UTA",
       "display_position": "C,LW",
-      "roster_slot": "LW"
+      "roster_slot": "LW",
+      "status": ""
     },
     {
       "player_key": "465.p.4351",
       "player_name": "Brad Marchand",
       "team_abbr": "FLA",
       "display_position": "LW,RW",
-      "roster_slot": "RW"
+      "roster_slot": "RW",
+      "status": ""
     },
     {
       "player_key": "465.p.30139",
       "player_name": "Alex Laferriere",
       "team_abbr": "LA",
       "display_position": "C,LW,RW",
-      "roster_slot": "RW"
+      "roster_slot": "RW",
+      "status": ""
     },
     {
       "player_key": "465.p.7527",
       "player_name": "Martin Necas",
       "team_abbr": "COL",
       "display_position": "RW",
-      "roster_slot": "RW"
+      "roster_slot": "RW",
+      "status": ""
     },
     {
       "player_key": "465.p.4988",
       "player_name": "Charlie Coyle",
       "team_abbr": "CBJ",
       "display_position": "C,RW",
-      "roster_slot": "RW"
+      "roster_slot": "RW",
+      "status": ""
     },
     {
       "player_key": "465.p.5769",
       "player_name": "Shayne Gostisbehere",
       "team_abbr": "CAR",
       "display_position": "D",
-      "roster_slot": "D"
+      "roster_slot": "D",
+      "status": ""
     },
     {
       "player_key": "465.p.8296",
       "player_name": "Thomas Harley",
       "team_abbr": "DAL",
       "display_position": "D",
-      "roster_slot": "D"
+      "roster_slot": "D",
+      "status": ""
     },
     {
       "player_key": "465.p.4064",
       "player_name": "Kris Letang",
       "team_abbr": "PIT",
       "display_position": "D",
-      "roster_slot": "D"
+      "roster_slot": "D",
+      "status": ""
     },
     {
       "player_key": "465.p.5010",
       "player_name": "Justin Faulk",
       "team_abbr": "DET",
       "display_position": "D",
-      "roster_slot": "D"
+      "roster_slot": "D",
+      "status": ""
     },
     {
       "player_key": "465.p.7920",
       "player_name": "K'Andre Miller",
       "team_abbr": "CAR",
       "display_position": "D",
-      "roster_slot": "D"
+      "roster_slot": "D",
+      "status": ""
     },
     {
       "player_key": "465.p.7124",
       "player_name": "Jakob Chychrun",
       "team_abbr": "WSH",
       "display_position": "D",
-      "roster_slot": "D"
+      "roster_slot": "D",
+      "status": ""
     },
     {
       "player_key": "465.p.5362",
       "player_name": "Ryan Nugent-Hopkins",
       "team_abbr": "EDM",
       "display_position": "C,LW",
-      "roster_slot": "BN"
+      "roster_slot": "BN",
+      "status": ""
     },
     {
       "player_key": "465.p.6374",
       "player_name": "William Nylander",
       "team_abbr": "TOR",
       "display_position": "C,RW",
-      "roster_slot": "BN"
+      "roster_slot": "BN",
+      "status": ""
     },
     {
       "player_key": "465.p.31161",
       "player_name": "Sam Malinski",
       "team_abbr": "COL",
       "display_position": "D",
-      "roster_slot": null
+      "roster_slot": null,
+      "status": ""
     },
     {
       "player_key": "465.p.8887",
       "player_name": "Cole Sillinger",
       "team_abbr": "CBJ",
       "display_position": "C,RW",
-      "roster_slot": null
+      "roster_slot": null,
+      "status": ""
     },
     {
       "player_key": "465.p.7557",
       "player_name": "Eetu Luostarinen",
       "team_abbr": "FLA",
       "display_position": "LW",
-      "roster_slot": null
+      "roster_slot": null,
+      "status": ""
     },
     {
       "player_key": "465.p.8291",
       "player_name": "Spencer Knight",
       "team_abbr": "CHI",
       "display_position": "G",
-      "roster_slot": "G"
+      "roster_slot": "G",
+      "status": ""
     },
     {
       "player_key": "465.p.4589",
       "player_name": "Jake Allen",
       "team_abbr": "NJ",
       "display_position": "G",
-      "roster_slot": "G"
+      "roster_slot": "G",
+      "status": ""
     },
     {
       "player_key": "465.p.5085",
       "player_name": "Philipp Grubauer",
       "team_abbr": "SEA",
       "display_position": "G",
-      "roster_slot": "BN"
+      "roster_slot": "BN",
+      "status": ""
     },
     {
       "player_key": "465.p.5699",
       "player_name": "Andrei Vasilevskiy",
       "team_abbr": "TB",
       "display_position": "G",
-      "roster_slot": "BN"
+      "roster_slot": "BN",
+      "status": ""
     }
   ],
   "opp_roster": [
@@ -198,182 +225,208 @@
       "player_name": "Blake Coleman",
       "team_abbr": "CGY",
       "display_position": "C,LW,RW",
-      "roster_slot": "C"
+      "roster_slot": "C",
+      "status": ""
     },
     {
       "player_key": "465.p.5405",
       "player_name": "Boone Jenner",
       "team_abbr": "CBJ",
       "display_position": "C,LW",
-      "roster_slot": "C"
+      "roster_slot": "C",
+      "status": ""
     },
     {
       "player_key": "465.p.6744",
       "player_name": "Jack Eichel",
       "team_abbr": "VGK",
       "display_position": "C",
-      "roster_slot": "C"
+      "roster_slot": "C",
+      "status": "GTD"
     },
     {
       "player_key": "465.p.9306",
       "player_name": "Fraser Minten",
       "team_abbr": "BOS",
       "display_position": "C",
-      "roster_slot": "C"
+      "roster_slot": "C",
+      "status": ""
     },
     {
       "player_key": "465.p.30109",
       "player_name": "Josh Doan",
       "team_abbr": "BUF",
       "display_position": "LW,RW",
-      "roster_slot": "LW"
+      "roster_slot": "LW",
+      "status": ""
     },
     {
       "player_key": "465.p.5096",
       "player_name": "Zach Hyman",
       "team_abbr": "EDM",
       "display_position": "LW,RW",
-      "roster_slot": "LW"
+      "roster_slot": "LW",
+      "status": "O"
     },
     {
       "player_key": "465.p.6377",
       "player_name": "Kevin Fiala",
       "team_abbr": "LA",
       "display_position": "LW",
-      "roster_slot": "LW"
+      "roster_slot": "LW",
+      "status": ""
     },
     {
       "player_key": "465.p.8885",
       "player_name": "Dylan Guenther",
       "team_abbr": "UTA",
       "display_position": "LW,RW",
-      "roster_slot": "LW"
+      "roster_slot": "LW",
+      "status": ""
     },
     {
       "player_key": "465.p.5425",
       "player_name": "Nikita Kucherov",
       "team_abbr": "TB",
       "display_position": "RW",
-      "roster_slot": "RW"
+      "roster_slot": "RW",
+      "status": ""
     },
     {
       "player_key": "465.p.7947",
       "player_name": "Kirill Marchenko",
       "team_abbr": "CBJ",
       "display_position": "RW",
-      "roster_slot": "RW"
+      "roster_slot": "RW",
+      "status": ""
     },
     {
       "player_key": "465.p.4240",
       "player_name": "Patrick Kane",
       "team_abbr": "DET",
       "display_position": "RW",
-      "roster_slot": "RW"
+      "roster_slot": "RW",
+      "status": ""
     },
     {
       "player_key": "465.p.8290",
       "player_name": "Matt Boldy",
       "team_abbr": "MIN",
       "display_position": "LW,RW",
-      "roster_slot": "RW"
+      "roster_slot": "RW",
+      "status": ""
     },
     {
       "player_key": "465.p.6005",
       "player_name": "Shea Theodore",
       "team_abbr": "VGK",
       "display_position": "D",
-      "roster_slot": "D"
+      "roster_slot": "D",
+      "status": ""
     },
     {
       "player_key": "465.p.6367",
       "player_name": "Aaron Ekblad",
       "team_abbr": "FLA",
       "display_position": "D",
-      "roster_slot": "D"
+      "roster_slot": "D",
+      "status": ""
     },
     {
       "player_key": "465.p.7930",
       "player_name": "Mattias Samuelsson",
       "team_abbr": "BUF",
       "display_position": "D",
-      "roster_slot": "D"
+      "roster_slot": "D",
+      "status": ""
     },
     {
       "player_key": "465.p.8882",
       "player_name": "Simon Edvinsson",
       "team_abbr": "DET",
       "display_position": "D",
-      "roster_slot": "D"
+      "roster_slot": "D",
+      "status": ""
     },
     {
       "player_key": "465.p.4475",
       "player_name": "Luke Schenn",
       "team_abbr": "BUF",
       "display_position": "D",
-      "roster_slot": "D"
+      "roster_slot": "D",
+      "status": ""
     },
     {
       "player_key": "465.p.7851",
       "player_name": "Zach Whitecloud",
       "team_abbr": "CGY",
       "display_position": "D",
-      "roster_slot": "D"
+      "roster_slot": "D",
+      "status": ""
     },
     {
       "player_key": "465.p.5765",
       "player_name": "Esa Lindell",
       "team_abbr": "DAL",
       "display_position": "D",
-      "roster_slot": "BN"
+      "roster_slot": "BN",
+      "status": ""
     },
     {
       "player_key": "465.p.31759",
       "player_name": "Cutter Gauthier",
       "team_abbr": "ANA",
       "display_position": "C,LW,RW",
-      "roster_slot": "BN"
+      "roster_slot": "BN",
+      "status": ""
     },
     {
       "player_key": "465.p.8656",
       "player_name": "Kaiden Guhle",
       "team_abbr": "MTL",
       "display_position": "D",
-      "roster_slot": "BN"
+      "roster_slot": "BN",
+      "status": ""
     },
     {
       "player_key": "465.p.30145",
       "player_name": "Matt Coronato",
       "team_abbr": "CGY",
       "display_position": "RW",
-      "roster_slot": null
+      "roster_slot": null,
+      "status": ""
     },
     {
       "player_key": "465.p.5407",
       "player_name": "John Gibson",
       "team_abbr": "DET",
       "display_position": "G",
-      "roster_slot": "G"
+      "roster_slot": "G",
+      "status": ""
     },
     {
       "player_key": "465.p.6818",
       "player_name": "Adin Hill",
       "team_abbr": "VGK",
       "display_position": "G",
-      "roster_slot": "G"
+      "roster_slot": "G",
+      "status": ""
     },
     {
       "player_key": "465.p.8895",
       "player_name": "Jesper Wallstedt",
       "team_abbr": "MIN",
       "display_position": "G",
-      "roster_slot": "BN"
+      "roster_slot": "BN",
+      "status": ""
     },
     {
       "player_key": "465.p.8709",
       "player_name": "Leevi Merilainen",
       "team_abbr": "OTT",
       "display_position": "G",
-      "roster_slot": null
+      "roster_slot": null,
+      "status": ""
     }
   ],
   "lastmonth_stats": {

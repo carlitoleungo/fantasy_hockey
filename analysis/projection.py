@@ -34,9 +34,22 @@ CLOSE_MARGIN = 0.10
 OUT_STATUSES = frozenset({"IR", "IR-LT", "IR-NR", "O", "NA", "SUSP"})
 
 
-def is_out(player: dict) -> bool:
-    """True if the player's Yahoo status rules him out of this week's projection."""
-    return (player.get("status") or "") in OUT_STATUSES
+# Day-to-day and game-time-decision players may or may not play. The Projection
+# page lets the manager count them or leave them out, for both teams at once.
+DAY_TO_DAY_STATUSES = frozenset({"DTD", "GTD"})
+
+
+def is_out(player: dict, skip_day_to_day: bool = False) -> bool:
+    """True if the player's Yahoo status rules them out of this week's projection.
+
+    With skip_day_to_day, DTD/GTD players are left out too.
+    """
+    status = player.get("status") or ""
+    return status in OUT_STATUSES or (skip_day_to_day and status in DAY_TO_DAY_STATUSES)
+
+
+def is_day_to_day(player: dict) -> bool:
+    return (player.get("status") or "") in DAY_TO_DAY_STATUSES
 
 
 def lead_margin(a: float, b: float) -> float:
@@ -56,6 +69,7 @@ def project_team_stats(
     lastmonth_stats: dict[str, dict],
     games_remaining: dict[str, int],
     stat_categories: list[dict],
+    skip_day_to_day: bool = False,
 ) -> dict[str, float]:
     """
     Compute projected final stats for a team for the current week.
@@ -72,6 +86,7 @@ def project_team_stats(
         lastmonth_stats:  {player_key: {stat_name: float, games_played: int}}
         games_remaining:  {team_abbr: remaining_game_count} from get_remaining_games()
         stat_categories:  list of {stat_id, stat_name, is_enabled, ...}
+        skip_day_to_day:  also leave out DTD/GTD players
 
     Returns:
         {stat_name: projected_total} for each enabled category
@@ -85,7 +100,7 @@ def project_team_stats(
     rate_weight: dict[str, float] = {s: 0.0 for s in enabled if is_rate_stat(s)}
 
     for player in roster:
-        if is_out(player):
+        if is_out(player, skip_day_to_day):
             continue
         remaining = games_remaining.get(player["team_abbr"], 0)
         if remaining == 0:
@@ -127,6 +142,7 @@ def compare_projections(
     Args:
         team_a, team_b:   projected stat dicts from project_team_stats()
         stat_categories:  list of {stat_id, stat_name, is_enabled, ...}
+        skip_day_to_day:  also leave out DTD/GTD players
         lower_is_better:  stat names where lower value wins; defaults to LOWER_IS_BETTER
 
     Returns:

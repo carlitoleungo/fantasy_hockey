@@ -11,27 +11,28 @@
     {%- if days_left %} · <span class="pj-pill">{{ today_label }} · {{ days_left }} day{{ "" if days_left == 1 else "s" }} left</span>{% endif %}
   </p>
 
+  {% macro outcome_view(v, key) %}
   {# Verdict: the largest numbers in the app. Mine in accent, ties outlined, theirs in
      position-block colours. #}
   <div class="pj-verdict" aria-label="Projected category result">
     <div class="pj-vb pj-me">
-      <span class="pj-n">{{ my_wins }}</span>
+      <span class="pj-n">{{ v.my_wins }}</span>
       <div class="min-w-0"><div class="pj-t">My wins</div><div class="pj-w" title="{{ my_team_name }}">{{ my_team_name }}</div></div>
     </div>
     <div class="pj-vb pj-tie">
-      <span class="pj-n">{{ ties }}</span>
+      <span class="pj-n">{{ v.ties }}</span>
       <div class="min-w-0"><div class="pj-t">Tied</div><div class="pj-w">categories</div></div>
     </div>
     <div class="pj-vb pj-opp">
-      <span class="pj-n">{{ opp_wins }}</span>
+      <span class="pj-n">{{ v.opp_wins }}</span>
       <div class="min-w-0"><div class="pj-t">Their wins</div><div class="pj-w" title="{{ opponent_name }}">{{ opponent_name }}</div></div>
     </div>
   </div>
 
   {# Category comparison: winner shaded + bold, loser dimmed, CLOSE on margins under 10 %. #}
-  <div class="grid-panel" id="pj-categories">
+  <div class="grid-panel" data-categories="{{ key }}"{% if key == "count" %} id="pj-categories"{% endif %}>
     <div class="grid-bar border-b border-line">
-      <span><b>{{ comparison | length }}</b> categories · projected week totals</span>
+      <span><b>{{ v.comparison | length }}</b> categories · projected week totals</span>
       <span><span class="pj-close">CLOSE</span> = within {{ close_pct }}%, worth a roster move</span>
     </div>
     <table class="dt pj-cmp">
@@ -44,7 +45,7 @@
         </tr>
       </thead>
       <tbody>
-        {% for r in comparison %}
+        {% for r in v.comparison %}
           {% set a_cls = "win" if r.winner == "team_a" else ("lose" if r.winner == "team_b" else "") %}
           {% set b_cls = "win" if r.winner == "team_b" else ("lose" if r.winner == "team_a" else "") %}
           {% set width = [50, r.margin * 160] | min %}
@@ -72,6 +73,25 @@
       <span class="hidden md:inline">Bar: ◀ {{ my_team_name }} leads · {{ opponent_name }} leads ▶</span>
     </div>
   </div>
+  {% endmacro %}
+
+  {# Day-to-day toggle: one switch for both teams. Both outcomes are rendered and
+     Alpine shows one, so flipping it needs no new request. #}
+  <div class="flex flex-col gap-4" x-data="{ skipDtd: false }" :class="skipDtd && 'skip-dtd'">
+    {% if outcomes.skip %}
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span class="label-cond text-xs text-dim">Day-to-day ({{ dtd_count }})</span>
+        <div class="seg" role="radiogroup" aria-label="Day-to-day and game-time-decision players">
+          <label><input type="radio" class="sr-only peer" name="pj-dtd" value="count" checked @change="skipDtd = false"><span class="seg-opt">Count them</span></label>
+          <label><input type="radio" class="sr-only peer" name="pj-dtd" value="skip" @change="skipDtd = true"><span class="seg-opt">Leave out</span></label>
+        </div>
+        <span class="text-[12.5px] text-muted">Applies to both teams.</span>
+      </div>
+      <div class="flex flex-col gap-4" x-show="!skipDtd">{{ outcome_view(outcomes.count, "count") }}</div>
+      <div class="flex flex-col gap-4" x-show="skipDtd" x-cloak>{{ outcome_view(outcomes.skip, "skip") }}</div>
+    {% else %}
+      {{ outcome_view(outcomes.count, "count") }}
+    {% endif %}
 
   {# ------------------------------------------------------------------ #}
   {# Roster breakdowns: one tab per team, skaters and goalies split so   #}
@@ -102,7 +122,7 @@
           </thead>
           <tbody>
             {% for p in rows %}
-              <tr{% if p.out or not p.games_left %} class="pj-idle"{% endif %}>
+              <tr class="{% if p.out or not p.games_left %}pj-idle{% endif %}{% if p.dtd %} pj-dtd{% endif %}">
                 <td class="l sticky-col" title="{{ p.player_name }}">
                   <span class="font-sans font-semibold text-sm text-strong">{{ short_name(p.player_name) }}</span>
                   <span class="label-cond text-[13px] text-muted ml-1.5">{{ p.team_abbr }}</span>
@@ -126,7 +146,7 @@
           </div>
         {% endif %}
         {% for p in rows %}
-          <div class="pg-row{% if p.out or not p.games_left %} pj-idle{% endif %}">
+          <div class="pg-row{% if p.out or not p.games_left %} pj-idle{% endif %}{% if p.dtd %} pj-dtd{% endif %}">
             <div class="pg-top">
               <span class="pg-name font-semibold text-[13.5px] text-strong" title="{{ p.player_name }}">{{ short_name(p.player_name) }}</span>
               <span class="label-cond text-[12px] text-muted flex-none">{{ p.team_abbr }}</span>
@@ -172,4 +192,5 @@
       {{ team_breakdown(opp_breakdown) }}
     </div>
   </section>
+  </div>
 {% endif %}

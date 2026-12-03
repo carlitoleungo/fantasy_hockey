@@ -89,6 +89,10 @@ and, if it needs more than a few sentences, a full entry in the history file.
   remaining games on those nights** (2026-07-23 rule, built 2026-12-02 from specs 047 to 049).
   One NHL schedule fetch (`get_week_slates`) feeds both GR and OFF; display only, not a ranking
   input. OFF shows in every period, like GR (the spec predates GR showing in Season).
+- **Projection: injured (IR, OUT, NA, SUSP) players count 0; day-to-day (DTD, GTD) players
+  have a toggle, "Count them" (default) or "Leave out", applied to both teams at once**
+  (owner, 2026-12-02). Both outcomes render server-side and Alpine switches them, so the
+  toggle costs no Yahoo calls.
 - **The visual design system is `docs/design-system.md`** (2026-11-05). Tailwind is a built
   stylesheet, not the CDN: sources in `web/styles/`, output committed to `web/static/app.css`
   so the Docker image needs no Node. Fonts are self-hosted from `web/static/fonts/` (no Google

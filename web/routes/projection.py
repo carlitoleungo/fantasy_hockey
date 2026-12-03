@@ -8,6 +8,7 @@ from analysis.matchup_sim import tally
 from analysis.projection import (
     CLOSE_MARGIN,
     compare_projections,
+    is_day_to_day,
     is_out,
     is_rate_stat,
     project_team_stats,
@@ -94,6 +95,7 @@ def _player_breakdown(roster, lastmonth_stats, games_remaining, enabled_stats):
             "is_goalie": "G" in position.split(","),
             "status": player.get("status") or "",
             "out": out,
+            "dtd": is_day_to_day(player) and not out,
         })
     rows.sort(key=lambda r: (not r["out"], r["games_left"]), reverse=True)
     return rows
@@ -239,30 +241,46 @@ def _render_matchup(
     the same resolved inputs (rosters, last-30 stats, games remaining, live
     week-to-date) and hand them here for identical compute + render.
     """
-    my_projected = project_team_stats(
-        my_current, my_roster, lastmonth_stats, games_remaining, stat_categories
-    )
-    opp_projected = project_team_stats(
-        opp_current, opp_roster, lastmonth_stats, games_remaining, stat_categories
-    )
+    lower = lower_is_better_from_categories(stat_categories)
 
-    comparison = compare_projections(
-        my_projected, opp_projected, stat_categories,
-        lower_is_better=lower_is_better_from_categories(stat_categories),
-    )
-
-    # Tally: map "team_a"/"team_b"/"Tie" to names (04_week_projection:457-469).
-    sim_rows = [
-        {
-            "category": r["category"],
-            "team_a": r["team_a"],
-            "team_b": r["team_b"],
-            "winner": my_team_name if r["winner"] == "team_a"
-                      else (opponent_name if r["winner"] == "team_b" else "Tie"),
+    def outcome(skip_day_to_day: bool) -> dict:
+        """Projected comparison and tally, counting or leaving out DTD/GTD players."""
+        my_projected = project_team_stats(
+            my_current, my_roster, lastmonth_stats, games_remaining, stat_categories,
+            skip_day_to_day=skip_day_to_day,
+        )
+        opp_projected = project_team_stats(
+            opp_current, opp_roster, lastmonth_stats, games_remaining, stat_categories,
+            skip_day_to_day=skip_day_to_day,
+        )
+        comparison = compare_projections(
+            my_projected, opp_projected, stat_categories, lower_is_better=lower
+        )
+        # Tally: map "team_a"/"team_b"/"Tie" to names (04_week_projection:457-469).
+        sim_rows = [
+            {
+                "category": r["category"],
+                "team_a": r["team_a"],
+                "team_b": r["team_b"],
+                "winner": my_team_name if r["winner"] == "team_a"
+                          else (opponent_name if r["winner"] == "team_b" else "Tie"),
+            }
+            for r in comparison
+        ]
+        counts = tally(pd.DataFrame(sim_rows), my_team_name, opponent_name)
+        return {
+            "comparison": comparison,
+            "my_wins": counts[my_team_name],
+            "ties": counts["Tie"],
+            "opp_wins": counts[opponent_name],
         }
-        for r in comparison
-    ]
-    counts = tally(pd.DataFrame(sim_rows), my_team_name, opponent_name)
+
+    # Both versions are rendered and the DTD toggle switches between them in the
+    # browser, so flipping it costs no Yahoo calls. One toggle, both teams.
+    dtd_count = sum(1 for p in my_roster + opp_roster if is_day_to_day(p) and not is_out(p))
+    outcomes = {"count": outcome(False)}
+    if dtd_count:
+        outcomes["skip"] = outcome(True)
 
     my_breakdown = _player_breakdown(my_roster, lastmonth_stats, games_remaining, enabled_stats)
     opp_breakdown = _player_breakdown(opp_roster, lastmonth_stats, games_remaining, enabled_stats)
@@ -302,10 +320,8 @@ def _render_matchup(
             "close_pct": round(CLOSE_MARGIN * 100),
             "my_team_name": my_team_name,
             "opponent_name": opponent_name,
-            "my_wins": counts[my_team_name],
-            "ties": counts["Tie"],
-            "opp_wins": counts[opponent_name],
-            "comparison": comparison,
+            "outcomes": outcomes,
+            "dtd_count": dtd_count,
             "skater_columns": skater_columns,
             "goalie_columns": goalie_columns,
             "my_breakdown": my_breakdown,
