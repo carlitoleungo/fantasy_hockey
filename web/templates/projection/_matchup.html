@@ -1,4 +1,4 @@
-{% from "_components.html" import pos_chips, status_tag, card_bar %}
+{% from "_components.html" import pos_chips, status_tag, card_bar, icon %}
 {# Swapped into #projection-matchup (a flex column) by htmx, so every top-level element
    here is one block of the page. #}
 {% if not has_matchup %}
@@ -6,78 +6,123 @@
     <p class="px-4 py-8 text-sm text-muted text-center">{{ my_team_name }} has no matchup this week (bye week).</p>
   </div>
 {% else %}
-  <p class="pj-matchline">
-    Week {{ current_week }} vs <b>{{ opponent_name }}</b> · {{ week_range }}
-    {%- if days_left %} · <span class="pj-pill">{{ today_label }} · {{ days_left }} day{{ "" if days_left == 1 else "s" }} left</span>{% endif %}
-  </p>
+  {% macro short_name(name) -%}
+    {%- set parts = name.split(' ', 1) -%}
+    {%- if parts | length > 1 -%}{{ parts[0][0] }}. {{ parts[1] }}{%- else -%}{{ name }}{%- endif -%}
+  {%- endmacro %}
+  {% set cat_n = outcomes.count.comparison | length %}
+  {% macro rank_shade(r) -%}
+    {%- set f = (r - 1) / ([n_teams - 1, 1] | max) -%}
+    {{- "s4" if f < 0.25 else ("s3" if f < 0.5 else ("s2" if f < 0.75 else "s1")) -}}
+  {%- endmacro %}
+  {% macro level_icon(lv) -%}
+    {%- if lv %}<span class="lv lv-{{ lv.key }}">{{ icon(lv.icon, lv.label) }}</span>{% endif -%}
+  {%- endmacro %}
 
   {% macro outcome_view(v, key) %}
-  {# Verdict: the largest numbers in the app. Mine in accent, ties outlined, theirs in
-     position-block colours. #}
-  <div class="pj-verdict" aria-label="Projected category result">
-    <div class="pj-vb pj-me">
-      <span class="pj-n">{{ v.my_wins }}</span>
-      <div class="min-w-0"><div class="pj-t">My wins</div><div class="pj-w" title="{{ my_team_name }}">{{ my_team_name }}</div></div>
+  {# Scoreboard: projected category wins each side, and the chance to win the week. #}
+  <section class="grid-panel" aria-label="Projected result" data-outcome="{{ key }}">
+    {{ card_bar("Week " ~ current_week ~ " · " ~ week_range, (today_label ~ " · " ~ days_left ~ (" day left" if days_left == 1 else " days left")) if days_left else none, numbered=false) }}
+    <div class="pj-score">
+      <div class="pj-side">
+        <span class="pj-big" data-side="me">{{ v.my_wins }}</span>
+        <span class="pj-tn" title="{{ my_team_name }}">{{ my_team_name }}</span>
+      </div>
+      <div class="pj-meter">
+        {% if v.week_chance is not none %}
+          {% set wc = (v.week_chance * 100) | round | int %}
+          <span class="pj-pct" data-week-chance="{{ wc }}">{{ wc }}%</span>
+          <span class="pj-mbar" aria-hidden="true"><i style="width: {{ wc }}%"></i></span>
+          <span class="pj-ml">chance to win</span>
+        {% endif %}
+        {% if v.ties %}<span class="pj-ml">{{ v.ties }} tied</span>{% endif %}
+      </div>
+      <div class="pj-side pj-side-r">
+        <span class="pj-big pj-big-opp" data-side="opp">{{ v.opp_wins }}</span>
+        <span class="pj-tn" title="{{ opponent_name }}">{{ opponent_name }}</span>
+      </div>
     </div>
-    <div class="pj-vb pj-tie">
-      <span class="pj-n">{{ v.ties }}</span>
-      <div class="min-w-0"><div class="pj-t">Tied</div><div class="pj-w">categories</div></div>
-    </div>
-    <div class="pj-vb pj-opp">
-      <span class="pj-n">{{ v.opp_wins }}</span>
-      <div class="min-w-0"><div class="pj-t">Their wins</div><div class="pj-w" title="{{ opponent_name }}">{{ opponent_name }}</div></div>
-    </div>
-  </div>
+  </section>
 
-  {# Category comparison: winner shaded + bold, loser dimmed, CLOSE on margins under 10 %. #}
-  <div class="grid-panel" data-categories="{{ key }}"{% if key == "count" %} id="pj-categories"{% endif %}>
-    {{ card_bar("Categories", v.comparison | length) }}
-    <div class="grid-bar border-b border-line">
-      <span><b>{{ v.comparison | length }}</b> categories · projected week totals</span>
-      <span><span class="pj-close">CLOSE</span> = within {{ close_pct }}%, worth a roster move</span>
+  {# Your categories: season rank (puck) x this week's level (icon). Targets = weak over
+     the season and still in play this week; they feed Find pickups. #}
+  {% if ranks %}
+  <section class="grid-panel" aria-label="Your categories">
+    {{ card_bar("Your categories", (v.targets | length ~ (" target" if v.targets | length == 1 else " targets")) if v.targets else none, numbered=false) }}
+    <div class="pj-strip" style="--n: {{ cat_n }}">
+      {% for r in v.comparison %}
+        {% set rk = ranks.get(r.category) %}
+        <div class="pj-tile{% if r.category in v.targets %} pj-tg{% endif %}" title="{{ r.category }}: {{ rk }} of {{ n_teams }} this season{% if r.level %}, {{ r.level.label | lower }} this week{% endif %}">
+          <span class="pj-tc">{{ abbr.get(r.category, r.category) }}</span>
+          {% if rk %}<span class="pj-rk {{ rank_shade(rk) }}">{{ rk }}</span>{% endif %}
+          {{ level_icon(r.level) }}
+        </div>
+      {% endfor %}
     </div>
+    {% if v.targets %}
+      <div class="grid-bar border-t border-line pj-foot">
+        <a class="btn btn-primary" href="{{ waiver_url }}?period=Rest+of+week{% for c in v.targets %}&amp;stats={{ c | urlencode }}{% endfor %}">Find pickups for {% for c in v.targets %}{{ abbr.get(c, c) }}{{ " · " if not loop.last }}{% endfor %} →</a>
+        <span class="pj-key">{% for lv in levels %}<span class="lv lv-{{ lv.key }}">{{ icon(lv.icon) }}</span>{{ lv.label }}{% endfor %}</span>
+      </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {# Range table: projected totals, the likely gap by Sunday (dot = projected margin,
+     band = the likely range), the chance to win it, and its level. Tap a row for the working. #}
+  <div class="grid-panel" data-categories="{{ key }}"{% if key == "count" %} id="pj-categories"{% endif %} x-data="{ open: null }">
+    {{ card_bar("Categories", cat_n) }}
     <table class="dt pj-cmp">
       <thead>
         <tr>
-          <th class="l" scope="col">Category</th>
-          <th scope="col" title="{{ my_team_name }}"><span class="md:hidden">Me</span><span class="hidden md:inline">{{ my_team_name }}</span></th>
-          <th scope="col" title="{{ opponent_name }}"><span class="md:hidden">Opp</span><span class="hidden md:inline">{{ opponent_name }}</span></th>
-          <th class="l hidden md:table-cell" scope="col">Who leads</th>
+          <th class="l" scope="col">Cat</th>
+          <th scope="col" title="{{ my_team_name }}">You</th>
+          <th scope="col" title="{{ opponent_name }}">Them</th>
+          <th class="pj-gap-h" scope="col">Likely gap</th>
+          <th scope="col">Win</th>
+          <th scope="col"><span class="sr-only">Level</span></th>
         </tr>
       </thead>
       <tbody>
         {% for r in v.comparison %}
           {% set a_cls = "win" if r.winner == "team_a" else ("lose" if r.winner == "team_b" else "") %}
           {% set b_cls = "win" if r.winner == "team_b" else ("lose" if r.winner == "team_a" else "") %}
-          {% set width = [50, r.margin * 160] | min %}
-          <tr data-category="{{ r.category }}">
-            <td class="l">
-              <span class="label-cond text-[12.5px] text-strong" title="{{ r.category }}">{{ abbr.get(r.category, r.category) }}</span>
-              {%- if abbr.get(r.category, r.category) != r.category %}<span class="hidden sm:inline font-sans text-[12.5px] text-muted ml-2">{{ r.category }}</span>{% endif %}
-              {%- if r.close %} <span class="pj-close ml-1.5">CLOSE</span>{% endif %}
-            </td>
-            <td class="{{ a_cls }}">{{ fmt(r.category, r.team_a) }}</td>
+          {% set w = working.get(r.category) %}
+          <tr data-category="{{ r.category }}"{% if w %} class="pj-tap" tabindex="0" role="button" :aria-expanded="(open === '{{ r.category }}').toString()" @click="open = open === '{{ r.category }}' ? null : '{{ r.category }}'" @keydown.enter.prevent="$el.click()" :class="open === '{{ r.category }}' && 'pj-open'"{% endif %}>
+            <td class="l"><span class="label-cond text-[12.5px] text-strong" title="{{ r.category }}">{{ abbr.get(r.category, r.category) }}</span></td>
+            <td class="{{ a_cls }}">{{ fmt(r.category, r.team_a) }}{% if w %} <span class="pj-i">{{ icon("info") }}</span>{% endif %}</td>
             <td class="{{ b_cls }}">{{ fmt(r.category, r.team_b) }}</td>
-            <td class="l hidden md:table-cell">
-              <span class="pj-bar" aria-hidden="true">
-                {%- if r.winner == "team_a" %}<i class="pj-bar-me" style="right:50%;width:{{ '%.1f' | format(width) }}%"></i>
-                {%- elif r.winner == "team_b" %}<i class="pj-bar-opp" style="left:50%;width:{{ '%.1f' | format(width) }}%"></i>{% endif -%}
-              </span>
-              <span class="sr-only">{% if r.winner == "team_a" %}{{ my_team_name }} leads{% elif r.winner == "team_b" %}{{ opponent_name }} leads{% else %}Tied{% endif %}</span>
+            <td class="pj-gap-c">
+              {% if r.gap %}
+                <span class="pj-rng" aria-hidden="true">
+                  <span class="pj-band" style="left: {{ '%.1f' | format(r.gap.lo) }}%; width: {{ '%.1f' | format(r.gap.hi - r.gap.lo) }}%"></span>
+                  <span class="pj-dot{% if r.gap.mid > 50 %} pj-dot-me{% endif %}" style="left: {{ '%.1f' | format(r.gap.mid) }}%"></span>
+                </span>
+              {% else %}<span class="dash">—</span>{% endif %}
             </td>
+            <td class="pj-win">{% if r.chance is not none %}{{ (r.chance * 100) | round | int }}%{% else %}<span class="dash">—</span>{% endif %}</td>
+            <td class="pj-lv">{{ level_icon(r.level) }}</td>
           </tr>
+          {% if w %}
+            <tr class="pj-work" x-show="open === '{{ r.category }}'" x-cloak data-working="{{ r.category }}">
+              <td colspan="6">
+                <div class="pj-wg">
+                  <span class="h l">Player</span><span class="h">Pace</span><span class="h">Games</span><span class="h">=</span>
+                  {% for p in w.lead %}
+                    <span class="n">{{ short_name(p.name) }}</span><span>{{ "%.1f" | format(p.pace) }}</span><span>× {{ p.games }}</span><span>{{ "%.1f" | format(p.total) }}</span>
+                  {% endfor %}
+                  {% if w.more %}<span class="n m">+ {{ w.more }} more</span><span></span><span></span><span>{{ "%.1f" | format(w.rest) }}</span>{% endif %}
+                </div>
+                <p class="pj-wf">{{ "%.1f" | format(w.banked) }} so far + {{ "%.1f" | format(w.to_come) }} to come = {{ fmt(r.category, w.banked + w.to_come) }}. Pace = per game over the last 30 days.</p>
+              </td>
+            </tr>
+          {% endif %}
         {% endfor %}
-        <tr class="tot" data-row="cats-won">
-          <td class="l">Cats won</td>
-          <td>{{ v.my_wins }}</td>
-          <td>{{ v.opp_wins }}</td>
-          <td class="l hidden md:table-cell font-mono text-[12px] text-muted" style="font-weight:400">{{ v.ties }} tied</td>
-        </tr>
       </tbody>
     </table>
     <div class="grid-bar border-t border-line">
-      <span>Shaded = projected winner · dimmed = trailing</span>
-      <span class="hidden md:inline">Bar: ◀ {{ my_team_name }} leads · {{ opponent_name }} leads ▶</span>
+      <span>◀ they lead · you lead ▶</span>
+      <span>Tap a row for the working</span>
     </div>
   </div>
   {% endmacro %}
@@ -104,10 +149,7 @@
   {# Roster breakdowns: one tab per team, skaters and goalies split so   #}
   {# neither shows the other's columns.                                   #}
   {# ------------------------------------------------------------------ #}
-  {% macro short_name(name) -%}
-    {%- set parts = name.split(' ', 1) -%}
-    {%- if parts | length > 1 -%}{{ parts[0][0] }}. {{ parts[1] }}{%- else -%}{{ name }}{%- endif -%}
-  {%- endmacro %}
+
 
   {% macro roster_grid(label, rows, columns) %}
     <div class="grid-panel pj-roster" data-section="{{ label }}">

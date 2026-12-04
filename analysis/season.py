@@ -167,3 +167,21 @@ def all_play_position(table: pd.DataFrame, team: str) -> int:
     pct = (table["ap_w"] + 0.5 * table["ap_t"]) / games.where(games > 0, 1)
     mine = pct[table["team_name"] == team].iloc[0]
     return int((pct > mine).sum()) + 1
+
+
+def category_ranks(
+    table: pd.DataFrame,
+    team: str,
+    cols: list[str],
+    lower_is_better: frozenset[str] | None = None,
+) -> dict[str, int]:
+    """`team`'s league rank (1 = best, ties share the best rank) in each column of a
+    season_table. Missing values rank last."""
+    if lower_is_better is None:
+        lower_is_better = LOWER_IS_BETTER
+    vals = table.set_index("team_name")
+    out: dict[str, int] = {}
+    for col in cols:
+        r = vals[col].rank(method="min", ascending=col in lower_is_better, na_option="bottom")
+        out[col] = int(r[team])
+    return out

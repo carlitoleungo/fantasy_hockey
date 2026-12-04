@@ -150,8 +150,8 @@ def test_demo_projection_matchup_returns_fragment(client):
     # Bare fragment, not a full page.
     assert "<html" not in body
     assert "<!DOCTYPE" not in body
-    # Tally cards
-    assert "My wins" in body
+    # Scoreboard
+    assert 'data-side="me"' in body
     # Category comparison table headers
     assert f'title="{MY_NAME}"' in body
     assert f'title="{OPP_NAME}"' in body
@@ -197,8 +197,7 @@ def test_demo_projection_matchup_shows_projected_numbers(client):
     assert "1.5" in body
     # A projected win count of 0 for a shut-out category would still render,
     # so assert the tally cards carry the win/tie counts (all three present).
-    assert "My wins" in body and "Their wins" in body  # my + opponent card
-    assert "Tied" in body and "categories" in body
+    assert 'data-side="me"' in body and 'data-side="opp"' in body
 
 
 def test_demo_projection_matchup_swaps_orderings(client):

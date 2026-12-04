@@ -7,6 +7,8 @@ Reads the committed demo snapshot (demo/data/); no mocks, no network.
 
 from __future__ import annotations
 
+import re
+
 from fastapi.testclient import TestClient
 
 from web.main import app
@@ -40,13 +42,13 @@ def test_projection_has_category_and_roster_totals():
     body = resp.text
     assert 'lang="fr"' not in body
     assert "Skaters" in body and "Goalies" in body
-    assert 'data-row="cats-won"' in body
+    assert 'data-side="me"' in body and 'data-side="opp"' in body
     assert 'data-row="totals"' in body
 
 
-def test_cats_won_row_matches_tally():
+def test_scoreboard_matches_tally():
     body = client.get(f"/demo/projection/matchup?team_key={MY_KEY}").text
-    row = body.split('data-row="cats-won"', 1)[1].split("</tr>", 1)[0]
-    cells = [c.split("</td>", 1)[0].rsplit(">", 1)[-1] for c in row.split("<td")[1:]]
     # Demo week 14: AHO-V-O Crew projects to win 10 categories, lose 4, tie none.
-    assert cells == ["Cats won", "10", "4", "0 tied"]
+    assert re.search(r'data-side="me">10<', body)
+    assert re.search(r'data-side="opp">4<', body)
+    assert " tied<" not in body

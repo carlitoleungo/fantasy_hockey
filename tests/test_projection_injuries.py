@@ -92,15 +92,17 @@ def test_skip_day_to_day_leaves_them_out(status):
 
 
 def _verdicts(body: str) -> dict[str, list[str]]:
-    """{"count"|"skip": [my wins, ties, their wins]} from each rendered outcome."""
+    """{"count"|"skip": [my wins, ties, their wins]} from each rendered scoreboard."""
     out = {}
     for key in ("count", "skip"):
-        m = re.search(rf'data-categories="{key}"', body)
+        m = re.search(rf'data-outcome="{key}"', body)
         if not m:
             continue
-        head = body[: m.start()]
-        verdict = head[head.rfind('class="pj-verdict"'):]
-        out[key] = re.findall(r'<span class="pj-n">(\d+)</span>', verdict)
+        section = body[m.start():body.index(f'data-categories="{key}"')]
+        me = re.search(r'data-side="me">(\d+)<', section).group(1)
+        opp = re.search(r'data-side="opp">(\d+)<', section).group(1)
+        ties = re.search(r'>(\d+) tied<', section)
+        out[key] = [me, ties.group(1) if ties else "0", opp]
     return out
 
 
