@@ -149,3 +149,35 @@ def _inv_phi(p: float) -> float:
         else:
             hi = mid
     return (lo + hi) / 2
+
+
+# A pickup "moves" a category when it lifts it a level from Protect or below and
+# raises the win chance by at least this much (a hair over a line doesn't count).
+MOVE_MIN_GAIN = 0.05
+_ORDER = {key: i for i, (key, *_rest) in enumerate(LEVELS)}  # 0 = safe (best)
+
+
+def move_level(
+    mine: float,
+    theirs: float,
+    add: float,
+    swing: float,
+    days_left: int,
+    lower_is_better: bool = False,
+) -> dict | None:
+    """The level a category reaches if `add` is added to my projected total, when that
+    is a move up from Protect or below by at least MOVE_MIN_GAIN; otherwise None.
+
+    Lower-is-better stats (GAA) are rates, not sums, so a pickup can't simply be added:
+    they never move.
+    """
+    if lower_is_better or add is None or add != add or add <= 0:
+        return None
+    p0 = category_chance(mine, theirs, swing, days_left)
+    p1 = category_chance(mine + add, theirs, swing, days_left)
+    if p0 is None or p1 is None or p0 >= LEVELS[1][1] or p1 - p0 < MOVE_MIN_GAIN:
+        return None
+    lv0, lv1 = level(p0), level(p1)
+    if _ORDER[lv1["key"]] < _ORDER[lv0["key"]]:
+        return lv1
+    return None

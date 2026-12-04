@@ -143,6 +143,11 @@ the fallback is captured fixtures, listed as an idea in `docs/TODO.md`.
 - **Class names built in templates are invisible to Tailwind.** `pchip-{{ pos }}` or
   `s{{ level }}` never appear literally, so the build purges them unless they are in the
   `safelist` in `web/styles/tailwind.config.js`.
+- **A dict key named like a dict method shadows nothing in Jinja: the method wins.**
+  `you.values[col]` resolves `dict.values` (a method), not the `"values"` key, and fails with
+  "'builtin_function_or_method object' has no attribute …". Avoid keys such as `values`,
+  `items`, `keys`, `get` in template contexts. Likewise a macro named like a context variable
+  (`chart`) hides that variable inside the template.
 - **New Tailwind classes need a rebuild.** The committed `web/static/app.css` only contains
   classes Tailwind found in `web/templates/**`; a class added without `npm run build` silently
   does nothing.
