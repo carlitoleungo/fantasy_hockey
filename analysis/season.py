@@ -1,0 +1,169 @@
+"""
+Season standing by category, all-play records and league percentiles.
+
+Pure pandas over the matchups DataFrame (see analysis/team_scores.py for its schema).
+No API calls: everything is derived from the weekly team totals already cached.
+
+Definitions (docs/DECISIONS.md, "Season leaderboard"):
+- Season value: a team's mean weekly total per category over completed weeks.
+- Season rank: rank of those means per category (1 = best); Avg = mean of the ranks.
+- Movement: the team's position with the latest completed week included, compared with
+  its position without it. Positive = moved up.
+- All-play: every week, every team plays every other team on all categories. More
+  category wins = a W, fewer = an L, equal = a T. Removes schedule luck.
+- Percentile: the share of the other teams a team beats on its season value (ties count
+  half), 0-100.
+"""
+
+from __future__ import annotations
+
+import pandas as pd
+
+from analysis.team_scores import LOWER_IS_BETTER, category_winner, stat_columns
+
+
+def completed_weeks(df: pd.DataFrame) -> list[int]:
+    """Weeks that count for the season: every week but the latest, which is in progress.
+
+    The matchups cache always includes the current week (re-fetched as games are
+    played), so its partial totals would drag down every mean. With a single week
+    in the data, that week is all there is, so it is used.
+    """
+    weeks = sorted(int(w) for w in df["week"].unique())
+    return weeks[:-1] if len(weeks) > 1 else weeks
+
+
+def _season_means(df: pd.DataFrame, weeks: list[int]) -> pd.DataFrame:
+    cols = stat_columns(df)
+    part = df[df["week"].isin(weeks)]
+    return part.groupby("team_name")[cols].mean()
+
+
+def _rank_table(means: pd.DataFrame, lower_is_better: frozenset[str]) -> pd.DataFrame:
+    ranks = pd.DataFrame(index=means.index)
+    for col in means.columns:
+        ranks[col] = means[col].rank(method="min", ascending=col in lower_is_better)
+    return ranks
+
+
+def _positions(avg_rank: pd.Series) -> pd.Series:
+    """League position from avg rank (1 = best); ties broken by team name for stability."""
+    order = sorted(avg_rank.index, key=lambda t: (avg_rank[t], t))
+    return pd.Series({t: i + 1 for i, t in enumerate(order)})
+
+
+def season_table(
+    df: pd.DataFrame,
+    weeks: list[int] | None = None,
+    lower_is_better: frozenset[str] | None = None,
+) -> pd.DataFrame:
+    """One row per team over `weeks` (default: completed weeks), best first.
+
+    Columns: team_name, {stat...} (mean weekly totals), avg_rank, position, move,
+    ap_w, ap_l, ap_t (season all-play record). `move` is 0 when there is only one week.
+    """
+    if lower_is_better is None:
+        lower_is_better = LOWER_IS_BETTER
+    if weeks is None:
+        weeks = completed_weeks(df)
+    cols = stat_columns(df)
+
+    means = _season_means(df, weeks)
+    ranks = _rank_table(means, lower_is_better)
+    avg = ranks.mean(axis=1)
+    pos = _positions(avg)
+
+    if len(weeks) > 1:
+        prev_means = _season_means(df, weeks[:-1])
+        prev_pos = _positions(_rank_table(prev_means, lower_is_better).mean(axis=1))
+        move = pos.index.map(lambda t: int(prev_pos.get(t, pos[t]) - pos[t]))
+        move = pd.Series(list(move), index=pos.index)
+    else:
+        move = pd.Series(0, index=pos.index)
+
+    ap = all_play(df, weeks, lower_is_better).groupby("team_name")[["w", "l", "t"]].sum()
+
+    out = means.copy()
+    out["avg_rank"] = avg
+    out["position"] = pos
+    out["move"] = move
+    for k in ("w", "l", "t"):
+        out[f"ap_{k}"] = ap[k].reindex(out.index).fillna(0).astype(int)
+    out = out.reset_index().sort_values("position").reset_index(drop=True)
+    return out[["team_name", *cols, "avg_rank", "position", "move", "ap_w", "ap_l", "ap_t"]]
+
+
+def all_play(
+    df: pd.DataFrame,
+    weeks: list[int] | None = None,
+    lower_is_better: frozenset[str] | None = None,
+) -> pd.DataFrame:
+    """Weekly all-play results: one row per (team, week) with columns w, l, t.
+
+    A team's w + l + t in a week is the number of other teams that week.
+    """
+    if lower_is_better is None:
+        lower_is_better = LOWER_IS_BETTER
+    if weeks is None:
+        weeks = completed_weeks(df)
+    cols = stat_columns(df)
+    rows = []
+    for week in weeks:
+        wk = df[df["week"] == week].set_index("team_name")
+        teams = list(wk.index)
+        for a in teams:
+            w = l = t = 0
+            for b in teams:
+                if a == b:
+                    continue
+                a_cats = b_cats = 0
+                for col in cols:
+                    res = category_winner(wk.at[a, col], wk.at[b, col], col in lower_is_better)
+                    if res == "a":
+                        a_cats += 1
+                    elif res == "b":
+                        b_cats += 1
+                if a_cats > b_cats:
+                    w += 1
+                elif a_cats < b_cats:
+                    l += 1
+                else:
+                    t += 1
+            rows.append({"team_name": a, "week": int(week), "w": w, "l": l, "t": t})
+    return pd.DataFrame(rows, columns=["team_name", "week", "w", "l", "t"])
+
+
+def percentiles(
+    table: pd.DataFrame,
+    team: str,
+    cols: list[str],
+    lower_is_better: frozenset[str] | None = None,
+) -> dict[str, float]:
+    """Percentile (0-100) of `team` in each column of a season_table, among all teams.
+
+    The share of the other teams it beats, ties counting half. NaN values are skipped.
+    """
+    if lower_is_better is None:
+        lower_is_better = LOWER_IS_BETTER
+    vals = table.set_index("team_name")
+    out: dict[str, float] = {}
+    for col in cols:
+        mine = vals.at[team, col]
+        others = vals[col].drop(team).dropna()
+        if pd.isna(mine) or others.empty:
+            out[col] = float("nan")
+            continue
+        if col in lower_is_better:
+            beats, ties = (others > mine).sum(), (others == mine).sum()
+        else:
+            beats, ties = (others < mine).sum(), (others == mine).sum()
+        out[col] = float((beats + 0.5 * ties) / len(others) * 100)
+    return out
+
+
+def all_play_position(table: pd.DataFrame, team: str) -> int:
+    """`team`'s place (1 = best) by all-play win percentage, ties counting half a win."""
+    games = table["ap_w"] + table["ap_l"] + table["ap_t"]
+    pct = (table["ap_w"] + 0.5 * table["ap_t"]) / games.where(games > 0, 1)
+    mine = pct[table["team_name"] == team].iloc[0]
+    return int((pct > mine).sum()) + 1

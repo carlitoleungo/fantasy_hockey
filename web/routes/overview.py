@@ -4,6 +4,13 @@ from fastapi.responses import RedirectResponse
 
 from analysis.matchup_sim import simulate, tally
 from analysis.projection import is_rate_stat
+from analysis.season import (
+    all_play,
+    all_play_position,
+    completed_weeks,
+    percentiles,
+    season_table,
+)
 from analysis.team_scores import (
     LOWER_IS_BETTER,
     rank_shade_levels,
@@ -71,23 +78,72 @@ def _week_table_context(df: pd.DataFrame, week: int, my_team: str | None) -> dic
     }
 
 
+def _ordinal(n: int) -> str:
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def _season_context(df: pd.DataFrame, my_team: str | None) -> dict:
+    """Season leaderboard and the You card, from completed weeks only."""
+    weeks = completed_weeks(df)
+    cols = stat_columns(df)
+    season = season_table(df, weeks)
+    you = None
+    if my_team and my_team in set(season["team_name"]):
+        mine = season[season["team_name"] == my_team].iloc[0]
+        weekly = all_play(df, weeks)
+        weekly = weekly[weekly["team_name"] == my_team].sort_values("week")
+        you = {
+            "team": my_team,
+            "position": int(mine["position"]),
+            "pct": percentiles(season, my_team, cols),
+            "vals": {c: mine[c] for c in cols},
+            "ap_w": int(mine["ap_w"]), "ap_l": int(mine["ap_l"]), "ap_t": int(mine["ap_t"]),
+            "ap_position_label": _ordinal(all_play_position(season, my_team)),
+            "weeks": weekly[["week", "w", "l", "t"]].to_dict("records"),
+        }
+    return {
+        "season": season,
+        "shades": rank_shade_levels(season[cols]).to_dict("index"),
+        "stat_cols": cols,
+        "first_week": weeks[0],
+        "last_week": weeks[-1],
+        "you": you,
+        "my_team": my_team,
+        **_format_helpers(),
+    }
+
+
 def _render_overview(
-    request: Request, df: pd.DataFrame | None, *, prefix: str, shell: dict, my_team: str | None
+    request: Request,
+    df: pd.DataFrame | None,
+    *,
+    prefix: str,
+    shell: dict,
+    my_team: str | None,
+    view: str = "season",
 ):
+    """Leaderboard page. `view` is "season" (default: You card + season table) or "week"."""
+    view = "week" if view == "week" else "season"
     context = {
         "table_url": f"{prefix}/overview/table",
         "head_to_head_url": f"{prefix}/overview/head-to-head",
+        "season_url": f"{prefix}/overview",
+        "week_url": f"{prefix}/overview?view=week",
+        "view": view,
         **shell,
     }
     if not _has_data(df):
-        context.update({"weeks": [], "selected_week": None, "ranked": None, "stat_cols": []})
+        context.update({"weeks": [], "selected_week": None, "ranked": None, "stat_cols": [], "you": None})
     else:
         weeks = sorted(df["week"].unique().tolist())
-        context.update({
-            "weeks": weeks,
-            "selected_week": weeks[-1],
-            **_week_table_context(df, weeks[-1], my_team),
-        })
+        context.update({"weeks": weeks, "selected_week": weeks[-1]})
+        season_ctx = _season_context(df, my_team)
+        context["you"] = season_ctx["you"]
+        if view == "season":
+            context.update(season_ctx)
+        else:
+            context.update(_week_table_context(df, weeks[-1], my_team))
     return templates.TemplateResponse(request, "overview/index.html", context)
 
 
@@ -194,6 +250,7 @@ def _my_team(current_user: CurrentUser, league_key: str, df: pd.DataFrame | None
 @router.get("/overview")
 def overview(
     request: Request,
+    view: str = "season",
     current_user: CurrentUser = Depends(require_user),
     db=Depends(db_dep),
 ):
@@ -205,7 +262,8 @@ def overview(
     shell = shell_context(current_user, league_name=get_league_name(session, league_key))
     df = get_matchups(session, league_key)
     return _render_overview(
-        request, df, prefix="", shell=shell, my_team=_my_team(current_user, league_key, df)
+        request, df, prefix="", shell=shell, my_team=_my_team(current_user, league_key, df),
+        view=view,
     )
 
 
@@ -265,10 +323,11 @@ def head_to_head_table(
 # ---------------------------------------------------------------------------
 
 @public_router.get("/demo/overview")
-def demo_overview(request: Request):
+def demo_overview(request: Request, view: str = "season"):
     df = _demo_matchups()
     return _render_overview(
-        request, df, prefix=_DEMO_PREFIX, shell=_demo_shell(), my_team=_demo_my_team(df)
+        request, df, prefix=_DEMO_PREFIX, shell=_demo_shell(), my_team=_demo_my_team(df),
+        view=view,
     )
 
 

@@ -1,16 +1,18 @@
 {% extends "base.html" %}
 
-{% block title %}Weekly Leaderboard{% endblock %}
+{% block title %}Leaderboard{% endblock %}
 
 {% block content %}
 <main class="max-w-6xl mx-auto px-4 pt-5 pb-10 flex flex-col gap-4">
   <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-    <div>
-      <h1 class="page-title">Weekly Leaderboard</h1>
-      <p class="mt-1 text-[13.5px] text-muted max-w-3xl">Every team against every category for one week. Darker cells rank higher in the league; pale cells are weak spots.</p>
-    </div>
+    <h1 class="page-title">Leaderboard</h1>
     {% if weeks %}
       <div class="flex flex-wrap items-center gap-3">
+        <nav class="seg" aria-label="Leaderboard view">
+          <a href="{{ season_url }}" class="seg-opt{% if view == 'season' %} on{% endif %}"{% if view == 'season' %} aria-current="page"{% endif %}>Season</a>
+          <a href="{{ week_url }}" class="seg-opt{% if view == 'week' %} on{% endif %}"{% if view == 'week' %} aria-current="page"{% endif %}>Week</a>
+        </nav>
+        {% if view == "week" %}
         {# ‹ › step through weeks; the select jumps straight to one. All three fire the
            select's change event, which htmx turns into the fragment swap. #}
         <div class="flex items-center gap-2"
@@ -35,12 +37,17 @@
               @click="$refs.week.selectedIndex = ++i; $refs.week.dispatchEvent(new Event('change'))">›</button>
           </div>
         </div>
+        {% endif %}
         <a href="{{ head_to_head_url }}" class="btn">Head-to-Head →</a>
       </div>
     {% endif %}
   </div>
 
-  {% if weeks %}
+  {% if you and view == "season" %}{% include "overview/_you_card.html" %}{% endif %}
+
+  {% if weeks and view == "season" %}
+    {% include "overview/_season_table.html" %}
+  {% elif weeks %}
     <div id="leaderboard-table" class="[&.htmx-request]:opacity-60 transition-opacity">
       {% include "overview/_table.html" %}
     </div>

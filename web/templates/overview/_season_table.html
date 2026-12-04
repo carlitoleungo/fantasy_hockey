@@ -1,0 +1,70 @@
+{# Season leaderboard: mean weekly totals per category over completed weeks, shaded by
+   league rank; Avg = mean category rank; ▲▼ = position change since last week. #}
+{% from "overview/_macros.html" import season_value, stat_label, move %}
+{% from "_components.html" import card_bar, icon %}
+{% set n = stat_cols | length %}
+<div class="grid-panel">
+  {{ card_bar("Leaderboard", "Season") }}
+  {# Desktop: one row per team. Phones get the two-line layout below, so no sideways scrolling. #}
+  <div class="hidden md:block overflow-x-auto">
+    <table class="dt dt-lb">
+      <thead>
+        <tr>
+          <th class="l" scope="col">Pos</th>
+          <th class="l sticky-col" scope="col">Team</th>
+          <th class="l" scope="col"><span class="sr-only">Change</span></th>
+          {% for col in stat_cols %}
+            <th scope="col">{{ stat_label(col, stat_abbrev) }}</th>
+          {% endfor %}
+          <th class="avg sep" scope="col" title="Average category rank, lower is better">Avg</th>
+          <th scope="col" title="All-play record: every week against every team (W–L–T)">All-play</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for idx, row in season.iterrows() %}
+          {% set row_shades = shades.get(idx, {}) %}
+          {% set is_me = my_team and row["team_name"] == my_team %}
+          <tr{% if is_me %} class="me"{% endif %}>
+            <td class="l"><span class="pos{% if loop.first or is_me %} pos-top{% endif %}">{{ row["position"] }}</span></td>
+            <td class="l sticky-col"><span class="lb-team">{{ row["team_name"] }}</span>{% if is_me %} {{ icon("you", "You", "ico-you") }}{% endif %}</td>
+            <td class="l">{{ move(row["move"]) }}</td>
+            {% for col in stat_cols %}
+              {% set lvl = row_shades.get(col, 0) %}
+              <td{% if lvl %} class="s{{ lvl }}"{% endif %}>{{ season_value(col, row[col], is_rate_stat) }}</td>
+            {% endfor %}
+            <td class="avg sep">{{ "%.2f" | format(row["avg_rank"]) }}</td>
+            <td>{{ row["ap_w"] }}–{{ row["ap_l"] }}–{{ row["ap_t"] }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="md:hidden{% if n >= 13 %} pg-xtight{% elif n >= 9 %} pg-tight{% endif %}" style="--n: {{ n }}">
+    <div class="pg-head">
+      {% for col in stat_cols %}{{ stat_label(col, stat_abbrev) }}{% endfor %}
+    </div>
+    {% for idx, row in season.iterrows() %}
+      {% set row_shades = shades.get(idx, {}) %}
+      {% set is_me = my_team and row["team_name"] == my_team %}
+      <div class="pg-row{% if is_me %} me{% endif %}">
+        <div class="pg-top">
+          <span class="pos{% if loop.first or is_me %} pos-top{% endif %}">{{ row["position"] }}</span>
+          <span class="pg-name font-semibold text-[13.5px] text-strong">{{ row["team_name"] }}</span>
+          {% if is_me %}{{ icon("you", "You", "ico-you") }}{% endif %}
+          {{ move(row["move"]) }}
+          <span class="ml-auto flex-none font-mono text-[11px] text-muted whitespace-nowrap" title="Average category rank, lower is better"><span class="text-strong font-semibold">{{ "%.2f" | format(row["avg_rank"]) }}</span></span>
+        </div>
+        <div class="pg-cells">
+          {% for col in stat_cols %}
+            {% set lvl = row_shades.get(col, 0) %}
+            <span{% if lvl %} class="s{{ lvl }}"{% endif %}>{{ season_value(col, row[col], is_rate_stat) }}</span>
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  <div class="grid-bar border-t border-line">
+    <span class="legend" aria-label="Cell shading: darker ranks higher in the league">worse <i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i> better</span>
+    <span>Weekly averages, weeks {{ first_week }}–{{ last_week }} · Avg = mean category rank</span>
+  </div>
+</div>

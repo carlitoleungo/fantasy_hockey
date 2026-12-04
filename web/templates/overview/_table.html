@@ -1,5 +1,5 @@
 {% from "overview/_macros.html" import stat_value, stat_label %}
-{% from "_components.html" import card_bar %}
+{% from "_components.html" import card_bar, icon %}
 {% if ranked is not none and not ranked.empty %}
 {% set n = stat_cols | length %}
 {% set flipped = [] %}
@@ -7,7 +7,7 @@
 <div class="grid-panel">
   {{ card_bar("Leaderboard", "Wk " ~ week) }}
   <div class="grid-bar border-b border-line">
-    <span><b>{{ team_count }}</b> teams · week <b>{{ week }}</b> totals</span>
+    <span></span>
     <span class="legend" aria-label="Cell shading: darker ranks higher in the league">worse <i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i> better</span>
   </div>
   {# Desktop: one row per team. Phones get the two-line layout below, so no sideways scrolling. #}
@@ -29,7 +29,7 @@
           {% set is_me = my_team and row["team_name"] == my_team %}
           <tr{% if is_me %} class="me"{% endif %}>
             <td class="l"><span class="pos{% if loop.first or is_me %} pos-top{% endif %}">{{ loop.index }}</span></td>
-            <td class="l sticky-col"><span class="lb-team">{{ row["team_name"] }}</span>{% if is_me %} <span class="tag tag-you">You</span>{% endif %}</td>
+            <td class="l sticky-col"><span class="lb-team">{{ row["team_name"] }}</span>{% if is_me %} {{ icon("you", "You", "ico-you") }}{% endif %}</td>
             {% for col in stat_cols %}
               {% set lvl = row_shades.get(col, 0) %}
               <td{% if lvl %} class="s{{ lvl }}"{% endif %}>{{ stat_value(col, row[col], is_rate_stat) }}</td>
@@ -51,7 +51,7 @@
         <div class="pg-top">
           <span class="pos{% if loop.first or is_me %} pos-top{% endif %}">{{ loop.index }}</span>
           <span class="pg-name font-semibold text-[13.5px] text-strong">{{ row["team_name"] }}</span>
-          {% if is_me %}<span class="tag tag-you flex-none">You</span>{% endif %}
+          {% if is_me %}{{ icon("you", "You", "ico-you") }}{% endif %}
           <span class="ml-auto flex-none font-mono text-[11px] text-muted whitespace-nowrap" title="Average category rank, lower is better">avg rk <span class="text-strong font-semibold">{{ "%.2f" | format(row["avg_rank"]) }}</span></span>
         </div>
         <div class="pg-cells">

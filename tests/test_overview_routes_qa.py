@@ -184,7 +184,7 @@ def test_shell_has_htmx_attributes(ctx):
         patch("web.routes.overview.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.overview.get_matchups", return_value=df),
     ):
-        response = client.get("/overview", cookies={"session_id": "sid-qa"})
+        response = client.get("/overview?view=week", cookies={"session_id": "sid-qa"})
 
     body = response.text
     assert 'hx-get="/overview/table"' in body, "Week selector must have hx-get targeting fragment"

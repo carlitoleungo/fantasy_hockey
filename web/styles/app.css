@@ -360,3 +360,58 @@
     .wf-open .seg-opt { padding: 7px 12px; font-size: 13px; }
   }
 }
+
+/* ---------- icons and the season leaderboard ----------
+   docs/design-system.md "Icons", "You card", "Season leaderboard". */
+@layer components {
+  .ico { display: inline-block; width: 15px; height: 15px; flex: none; vertical-align: -3px; fill: none;
+    stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .ico .ico-f { fill: currentColor; stroke: none; }
+  .ico-you { color: var(--accent); width: 14px; height: 14px; }
+
+  /* links styled as a segmented toggle (Season | Week) */
+  .seg a.seg-opt + a.seg-opt { border-left: 1px solid var(--line); }
+  .seg a.seg-opt.on { background: var(--accent); color: var(--accent-fg); }
+  .seg a.seg-opt:not(.on):hover { color: var(--strong); }
+
+  /* rank movement since last week */
+  .mv { font: 500 11px/1 theme("fontFamily.mono"); white-space: nowrap; }
+  .mv-up { color: var(--up); } .mv-dn { color: var(--down); }
+  .dt td.sep, .dt th.sep { border-left: 1px solid var(--line); }
+
+  /* You card */
+  .you-g { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+  .you-g > div { padding: 12px 14px 14px; min-width: 0; }
+  .you-g > div + div { border-left: 1px dashed var(--line); }
+  .you-lab { display: block; margin-bottom: 6px; font: 500 11px theme("fontFamily.cond"); letter-spacing: .08em;
+    text-transform: uppercase; color: var(--muted); }
+  .pct-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; }
+  .pct-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) 40px; gap: 8px; align-items: center; height: 26px; }
+  .pct-row .c { font: 500 11.5px theme("fontFamily.mono"); color: var(--strong); }
+  .pct-row .v { font: 12px theme("fontFamily.mono"); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  .pct-ax { display: flex; justify-content: space-between; font: 10px theme("fontFamily.mono"); color: var(--dim); }
+  .pct-t { position: relative; height: 6px; border-radius: 3px; background: var(--line-2); }
+  .pct-t::before { content: ""; position: absolute; left: 50%; top: -5px; bottom: -5px; width: 1px; background: var(--dim); }
+  .pct-t i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--h3); }
+  .pct-t b { position: absolute; top: 50%; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%;
+    border: 2px solid var(--panel); background: var(--accent); }
+  .pct-t.lo b { background: var(--down); }
+  .ap-big { font: 800 34px/1 theme("fontFamily.sans"); letter-spacing: -.02em; color: var(--strong); }
+  .ap-g, .ap-wk { display: grid; grid-template-columns: repeat(var(--w), minmax(0, 1fr)); gap: 3px; }
+  .ap-c { display: flex; flex-direction: column-reverse; gap: 2px; }
+  .ap-c i { display: block; height: 7px; border-radius: 1px; border: 1px solid var(--muted); opacity: .55; }
+  .ap-c i.w, .ap-key .w { background: var(--accent); border-color: var(--accent); opacity: 1; }
+  .ap-c i.t, .ap-key .t { border-color: var(--accent); background: linear-gradient(135deg, var(--accent) 50%, transparent 50%); opacity: 1; }
+  .ap-wk { margin-top: 4px; font: 10px theme("fontFamily.mono"); color: var(--muted); text-align: center; }
+  .ap-key { display: flex; align-items: center; gap: 5px; font: 11px theme("fontFamily.mono"); color: var(--muted); }
+  .ap-key i { display: inline-block; width: 10px; height: 8px; border: 1px solid var(--muted); border-radius: 1px; }
+  .ap-key i.l { opacity: .55; }
+  .ap-key i + span { margin-right: 6px; }
+  @media (max-width: 767px) {
+    .you-g { grid-template-columns: 1fr; }
+    .you-g > div + div { border-left: 0; border-top: 1px dashed var(--line); }
+    .pct-cols { gap: 0 14px; }
+    .pct-row { grid-template-columns: 30px minmax(0, 1fr) 34px; gap: 6px; }
+    .ap-wk span:nth-child(even) { visibility: hidden; }
+  }
+}
