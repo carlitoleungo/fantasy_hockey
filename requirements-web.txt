@@ -1,10 +1,109 @@
-fastapi
-uvicorn[standard]
-jinja2
-itsdangerous
-python-multipart
-xmltodict
-python-dotenv
-pandas
-pyarrow
-requests
+# Locked runtime dependencies: exact versions the app is tested with. Generated
+# from requirements-web.in (the direct dependencies) by:
+#   uv pip compile requirements-web.in --universal --python-version 3.11 -o requirements-web.txt
+# To upgrade, change requirements-web.in (or add --upgrade-package NAME), recompile,
+# run the tests, and commit both files. The Dockerfile installs this file.
+annotated-doc==0.0.4
+    # via
+    #   fastapi
+annotated-types==0.7.0
+    # via
+    #   pydantic
+anyio==4.13.0
+    # via
+    #   starlette
+    #   watchfiles
+certifi==2026.5.20
+    # via
+    #   requests
+charset-normalizer==3.4.7
+    # via
+    #   requests
+click==8.4.1
+    # via
+    #   uvicorn
+colorama==0.4.6 ; sys_platform == 'win32'
+    # via
+    #   click
+    #   uvicorn
+fastapi==0.136.3
+    # via -r requirements-web.in
+h11==0.16.0
+    # via
+    #   uvicorn
+httptools==0.8.0
+    # via
+    #   uvicorn
+idna==3.17
+    # via
+    #   anyio
+    #   requests
+itsdangerous==2.2.0
+    # via -r requirements-web.in
+jinja2==3.1.6
+    # via -r requirements-web.in
+markupsafe==3.0.3
+    # via
+    #   jinja2
+numpy==2.4.6
+    # via
+    #   pandas
+pandas==3.0.3
+    # via -r requirements-web.in
+pyarrow==24.0.0
+    # via -r requirements-web.in
+pydantic==2.13.4
+    # via
+    #   fastapi
+pydantic-core==2.46.4
+    # via
+    #   pydantic
+python-dateutil==2.9.0.post0
+    # via
+    #   pandas
+python-dotenv==1.2.2
+    # via -r requirements-web.in
+    #   uvicorn
+python-multipart==0.0.29
+    # via -r requirements-web.in
+pyyaml==6.0.3
+    # via
+    #   uvicorn
+requests==2.34.2
+    # via -r requirements-web.in
+six==1.17.0
+    # via
+    #   python-dateutil
+starlette==1.2.0
+    # via
+    #   fastapi
+typing-extensions==4.15.0
+    # via
+    #   anyio
+    #   fastapi
+    #   pydantic
+    #   pydantic-core
+    #   starlette
+    #   typing-inspection
+typing-inspection==0.4.2
+    # via
+    #   fastapi
+    #   pydantic
+tzdata==2026.6 ; sys_platform == 'emscripten' or sys_platform == 'win32'
+    # via pandas
+urllib3==2.7.0
+    # via
+    #   requests
+uvicorn==0.48.0
+    # via -r requirements-web.in
+uvloop==0.22.1 ; platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32'
+    # via
+    #   uvicorn
+watchfiles==1.2.0
+    # via
+    #   uvicorn
+websockets==16.0
+    # via
+    #   uvicorn
+xmltodict==1.0.4
+    # via -r requirements-web.in

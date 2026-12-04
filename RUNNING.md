@@ -10,7 +10,7 @@ The codebase uses Python 3.10+ syntax (`str | None`). macOS ships Python 3.9, so
 uv python install 3.11
 uv venv .venv --python 3.11
 source .venv/bin/activate
-uv pip install -r requirements-web.txt
+uv pip install -r requirements-dev.txt   # locked app deps + pytest
 ```
 
 The `.venv` directory is local to this project and won't affect other projects.

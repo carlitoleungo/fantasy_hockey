@@ -17,6 +17,11 @@ and, if it needs more than a few sentences, a full entry in the history file.
   and the cache, and the in-process cache locks only work with one process. Change all of
   these together or not at all.
 
+- **Dependencies are locked** (owner, 2026-12-02). `requirements-web.in` lists the direct
+  dependencies; `requirements-web.txt` is the full lock compiled by `uv pip compile --universal`
+  and is what the Dockerfile installs; `requirements-dev.txt` adds pinned pytest and httpx. A
+  deploy can no longer pick up a newer pandas or pyarrow than the tests ran on.
+
 ## Auth and sessions
 
 - **Server-side sessions: tokens in SQLite, opaque `session_id` cookie (30 days)** (2026-04-10).
