@@ -185,3 +185,53 @@ def category_ranks(
         r = vals[col].rank(method="min", ascending=col in lower_is_better, na_option="bottom")
         out[col] = int(r[team])
     return out
+
+
+def weekly_history(
+    df: pd.DataFrame,
+    team: str,
+    weeks: list[int] | None = None,
+    lower_is_better: frozenset[str] | None = None,
+) -> list[dict]:
+    """`team`'s week-by-week standing: one dict per week, oldest first.
+
+    {"week", "position" (1 = best by that week's avg category rank), "ranks": {stat: rank}}.
+    Ranks use method="min", as on the weekly Leaderboard. A week the team is missing
+    from is skipped.
+    """
+    if lower_is_better is None:
+        lower_is_better = LOWER_IS_BETTER
+    if weeks is None:
+        weeks = completed_weeks(df)
+    cols = stat_columns(df)
+    out = []
+    for week in weeks:
+        wk = df[df["week"] == week].set_index("team_name")
+        if team not in wk.index:
+            continue
+        ranks = _rank_table(wk[cols], lower_is_better)
+        avg = ranks.mean(axis=1)
+        position = int((avg < avg[team]).sum()) + 1
+        out.append({
+            "week": int(week),
+            "position": position,
+            "ranks": {c: (int(ranks.at[team, c]) if ranks.at[team, c] == ranks.at[team, c] else None) for c in cols},
+        })
+    return out
+
+
+def trend(values: list[float | None], recent: int = 4, threshold: float = 0.75) -> int:
+    """Direction of a rank series (lower = better): +1 improving, -1 slipping, 0 flat.
+
+    Compares the mean of the last `recent` values with the mean before them; a change
+    under `threshold` places counts as flat. Needs at least recent + 1 values.
+    """
+    vals = [v for v in values if v is not None]
+    if len(vals) <= recent:
+        return 0
+    before = sum(vals[:-recent]) / len(vals[:-recent])
+    last = sum(vals[-recent:]) / recent
+    diff = before - last
+    if abs(diff) < threshold:
+        return 0
+    return 1 if diff > 0 else -1

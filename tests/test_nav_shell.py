@@ -95,6 +95,7 @@ AUTHENTICATED_NAV = [
     ("/overview", "Overview"),
     ("/waiver", "Waiver"),
     ("/projection", "Projection"),
+    ("/season", "My season"),
     ("/auth/logout", "Logout"),
 ]
 
@@ -102,6 +103,7 @@ DEMO_NAV = [
     ("/demo/overview", "Overview"),
     ("/demo/waiver", "Waiver"),
     ("/demo/projection", "Projection"),
+    ("/demo/season", "My season"),
     ("/auth/login", "Log in with Yahoo"),
 ]
 
