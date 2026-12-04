@@ -54,6 +54,17 @@ The previous trackers (`docs/ROADMAP.md`, `docs/backlog.md`, `docs/improvements.
       in 3% of pairs). Options: a per-category "one pickup" yardstick, or show the spread
       (variance) of each roster's projected contribution instead of a CLOSE flag.
 
+- [ ] Per-player variance and category win chances on Projection (owner idea, 2026-12-04).
+      Work out each player's per-game spread (from game logs, or a Poisson-style estimate from
+      their rate), add it up per roster, and show a likely range per category plus a "chance to
+      win" for each category in the week projection. Could replace the CLOSE tag above. Mockup D
+      in `design/projection-contributions/` (project files) sketches this. Check with the owner
+      before adding per-player game-log calls (rule 3).
+
+- [ ] Variance-aware projected totals (owner idea, 2026-12-04). Use each player's spread when
+      projecting a week, not just their average, e.g. weight steady players over streaky ones or
+      show totals as a range (low / likely / high). Depends on the per-player variance above.
+
 - [ ] Encrypt the Yahoo tokens stored in SQLite (owner: backlog, 2026-12-02). Fine for friends;
       do before opening to strangers. Needs a key env var and a crypto dependency, so check with
       the owner on both. Sessions past the 30-day cookie are already pruned at startup.
