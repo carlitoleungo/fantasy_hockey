@@ -31,7 +31,7 @@
 
   {# Category comparison: winner shaded + bold, loser dimmed, CLOSE on margins under 10 %. #}
   <div class="grid-panel" data-categories="{{ key }}"{% if key == "count" %} id="pj-categories"{% endif %}>
-    {{ card_bar("Categories", "Catégories", v.comparison | length) }}
+    {{ card_bar("Categories", v.comparison | length) }}
     <div class="grid-bar border-b border-line">
       <span><b>{{ v.comparison | length }}</b> categories · projected week totals</span>
       <span><span class="pj-close">CLOSE</span> = within {{ close_pct }}%, worth a roster move</span>
@@ -111,7 +111,7 @@
 
   {% macro roster_grid(label, rows, columns) %}
     <div class="grid-panel pj-roster" data-section="{{ label }}">
-      {{ card_bar(label, {"Skaters": "Patineurs", "Goalies": "Gardiens"}.get(label), rows | length) }}
+      {{ card_bar(label, rows | length) }}
       <div class="grid-bar border-b border-line">
         <span>Projected rest of week{% if rows | selectattr("out") | list %} · ruled-out players count 0{% endif %}</span>
         <span class="hidden md:inline">GR = games left</span>

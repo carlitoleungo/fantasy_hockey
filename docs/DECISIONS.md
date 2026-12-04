@@ -110,7 +110,8 @@ and, if it needs more than a few sentences, a full entry in the history file.
   dependencies changed), card frames, EN/FR name bars and totals lines. Chosen from five blends
   and five dark palettes; shipped before the UX-audit changes so those land on the final look.
   The `cond` font role keeps its name to avoid template churn. The "Did you know?" fact box from
-  the mockups is left to the UX review.
+  the mockups is left to the UX review. The French titles on the name bars were dropped on
+  2026-12-04 (owner: less text on screen).
 - **htmx and Alpine are vendored, not loaded from CDNs** (2026-11-14): pinned copies in
   `web/static/vendor/` with the version in the filename (htmx 2.0.4, Alpine 3.17.5), licences
   alongside. Same reasoning as the fonts and Tailwind: no third-party calls at page load, exact
