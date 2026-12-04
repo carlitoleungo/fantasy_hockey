@@ -3,7 +3,7 @@
 # 049 — Waiver wire: show off-night games per player
 
 ## Status
-ready
+done (2026-12-02)
 
 ## Type
 feature
