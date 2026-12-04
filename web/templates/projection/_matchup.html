@@ -1,4 +1,4 @@
-{% from "_components.html" import pos_chips %}
+{% from "_components.html" import pos_chips, status_tag %}
 {# Swapped into #projection-matchup (a flex column) by htmx, so every top-level element
    here is one block of the page. #}
 {% if not has_matchup %}
@@ -85,7 +85,7 @@
   {% macro roster_grid(label, rows, columns) %}
     <div class="grid-panel pj-roster" data-section="{{ label }}">
       <div class="grid-bar border-b border-line">
-        <span><b>{{ label }}</b> · {{ rows | length }} · projected rest of week</span>
+        <span><b>{{ label }}</b> · {{ rows | length }} · projected rest of week{% if rows | selectattr("out") | list %} · ruled-out players count 0{% endif %}</span>
         <span class="hidden md:inline">GR = games left</span>
       </div>
       {# Desktop and tablet: one row per player. #}
@@ -102,15 +102,16 @@
           </thead>
           <tbody>
             {% for p in rows %}
-              <tr{% if not p.games_left %} class="pj-idle"{% endif %}>
+              <tr{% if p.out or not p.games_left %} class="pj-idle"{% endif %}>
                 <td class="l sticky-col" title="{{ p.player_name }}">
                   <span class="font-sans font-semibold text-sm text-strong">{{ short_name(p.player_name) }}</span>
                   <span class="label-cond text-[13px] text-muted ml-1.5">{{ p.team_abbr }}</span>
                   <span class="ml-1.5">{{ pos_chips(p.position) }}</span>
+                  {% if p.status %}<span class="ml-1.5">{{ status_tag(p.status, false) }}</span>{% endif %}
                 </td>
                 <td>{{ p.games_left }}</td>
                 {% for c in columns %}
-                  <td>{{ fmt(c.name, p.stats[c.name]) }}</td>
+                  <td>{% if p.out %}<span class="dash">—</span>{% else %}{{ fmt(c.name, p.stats[c.name]) }}{% endif %}</td>
                 {% endfor %}
               </tr>
             {% endfor %}
@@ -125,16 +126,17 @@
           </div>
         {% endif %}
         {% for p in rows %}
-          <div class="pg-row{% if not p.games_left %} pj-idle{% endif %}">
+          <div class="pg-row{% if p.out or not p.games_left %} pj-idle{% endif %}">
             <div class="pg-top">
               <span class="pg-name font-semibold text-[13.5px] text-strong" title="{{ p.player_name }}">{{ short_name(p.player_name) }}</span>
               <span class="label-cond text-[12px] text-muted flex-none">{{ p.team_abbr }}</span>
               <span class="flex-none">{{ pos_chips(p.position) }}</span>
+              {% if p.status %}<span class="flex-none">{{ status_tag(p.status, false) }}</span>{% endif %}
               <span class="ml-auto flex-none font-mono text-[11px] whitespace-nowrap" title="Games remaining this week">{{ p.games_left }} left</span>
             </div>
             {% if columns %}
               <div class="pg-cells">
-                {% for c in columns %}<span>{{ fmt(c.name, p.stats[c.name]) }}</span>{% endfor %}
+                {% for c in columns %}<span>{% if p.out %}—{% else %}{{ fmt(c.name, p.stats[c.name]) }}{% endif %}</span>{% endfor %}
               </div>
             {% endif %}
           </div>

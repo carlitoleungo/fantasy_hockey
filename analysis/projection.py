@@ -27,6 +27,18 @@ def is_rate_stat(name: str) -> bool:
 CLOSE_MARGIN = 0.10
 
 
+# Yahoo player statuses that mean the player will not play this week: injured
+# reserve, out, not active (minors) and suspended. Such players count for nothing
+# in a projection, wherever they sit on the roster. Day-to-day (DTD) and
+# game-time decision (GTD) players still count in full; the page shows their tag.
+OUT_STATUSES = frozenset({"IR", "IR-LT", "IR-NR", "O", "NA", "SUSP"})
+
+
+def is_out(player: dict) -> bool:
+    """True if the player's Yahoo status rules him out of this week's projection."""
+    return (player.get("status") or "") in OUT_STATUSES
+
+
 def lead_margin(a: float, b: float) -> float:
     """Relative gap between two projected totals: |a - b| / max(|a|, |b|), in 0..1.
 
@@ -51,7 +63,8 @@ def project_team_stats(
     projected[stat] = current[stat]
                     + Σ_players (lastmonth_stat / games_played * remaining_games)
 
-    Players with games_played == 0 or no remaining games contribute nothing.
+    Players with games_played == 0, no remaining games, or an OUT_STATUSES
+    status (injured reserve, out, not active, suspended) contribute nothing.
 
     Args:
         current_stats:    {stat_name: current_value} for the team's week so far
@@ -72,6 +85,8 @@ def project_team_stats(
     rate_weight: dict[str, float] = {s: 0.0 for s in enabled if is_rate_stat(s)}
 
     for player in roster:
+        if is_out(player):
+            continue
         remaining = games_remaining.get(player["team_abbr"], 0)
         if remaining == 0:
             continue
