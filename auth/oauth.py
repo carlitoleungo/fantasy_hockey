@@ -26,6 +26,9 @@ YAHOO_AUTH_URL = "https://api.login.yahoo.com/oauth2/request_auth"
 YAHOO_TOKEN_URL = "https://api.login.yahoo.com/oauth2/get_token"
 TOKEN_EXPIRY_BUFFER_SECONDS = 60   # refresh this many seconds before actual expiry
 _NONCE_TTL_SECONDS = 300
+# Yahoo's token endpoint normally answers in well under a second; without a
+# timeout a hung connection would hold a request thread (and the user) forever.
+TOKEN_REQUEST_TIMEOUT_SECONDS = 10
 
 # In-memory state nonce store for Streamlit's single-process OAuth flow.
 # FastAPI stores nonces in the DB instead; this dict is ignored there.
@@ -135,6 +138,7 @@ def exchange_code(code: str) -> dict:
             "redirect_uri": _redirect_uri(),
         },
         auth=(_client_id(), _client_secret()),
+        timeout=TOKEN_REQUEST_TIMEOUT_SECONDS,
     )
     response.raise_for_status()
     return _stamp_expiry(response.json())
@@ -191,6 +195,7 @@ def _try_refresh(tokens: dict) -> dict | None:
                 "redirect_uri": _redirect_uri(),
             },
             auth=(_client_id(), _client_secret()),
+            timeout=TOKEN_REQUEST_TIMEOUT_SECONDS,
         )
         response.raise_for_status()
         return _stamp_expiry(response.json())

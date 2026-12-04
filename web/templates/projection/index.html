@@ -3,6 +3,8 @@
 {% block title %}Week Projection{% endblock %}
 
 {% block content %}
+{% set team_keys = teams | map(attribute="team_key") | list %}
+{% set default_key = my_team_key if my_team_key in team_keys else (teams[0].team_key if teams else none) %}
 <main class="max-w-6xl mx-auto px-4 pt-5 pb-10 flex flex-col gap-4">
   <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
     <div class="min-w-0">
@@ -18,7 +20,7 @@
           hx-trigger="change"
           hx-indicator="#projection-matchup">
           {% for team in teams %}
-            <option value="{{ team.team_key }}" {% if loop.first %}selected{% endif %}>{{ team.team_name }}</option>
+            <option value="{{ team.team_key }}" {% if team.team_key == default_key %}selected{% endif %}>{{ team.team_name }}{% if team.team_key == my_team_key %} (you){% endif %}</option>
           {% endfor %}
         </select>
       </label>
@@ -32,7 +34,7 @@
   {% else %}
     <div id="projection-matchup"
       class="flex flex-col gap-4 [&.htmx-request]:opacity-60 transition-opacity"
-      hx-get="{{ matchup_url }}?team_key={{ teams[0].team_key }}"
+      hx-get="{{ matchup_url }}?team_key={{ default_key }}"
       hx-trigger="load">
       <div class="grid-panel">
         <div class="grid-bar border-b border-line"><span>Loading…</span></div>

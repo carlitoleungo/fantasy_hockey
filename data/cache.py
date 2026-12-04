@@ -185,6 +185,15 @@ def last_updated(league_key: str | None, data_type: str) -> datetime | None:
     return datetime.fromisoformat(meta[data_type])
 
 
+def mark(league_key: str | None, name: str) -> None:
+    """Record that an event called `name` happened now (read back with last_updated).
+
+    For fetch bookkeeping that has no parquet of its own, such as when a
+    finished week was last re-fetched.
+    """
+    _write_meta(league_key, name, _now())
+
+
 def is_stale(league_key: str | None, data_type: str, max_age_hours: float) -> bool:
     """
     Return True if the cache is older than max_age_hours, or doesn't exist.

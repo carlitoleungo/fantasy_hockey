@@ -87,7 +87,7 @@ def test_head_to_head_returns_200_with_selectors(ctx):
 
     with (
         patch("web.routes.overview.make_session", return_value=MagicMock()),
-        patch("web.routes.overview.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.overview.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.overview.get_matchups", return_value=df),
     ):
         response = client.get(
@@ -305,7 +305,7 @@ def test_head_to_head_empty_matchups_renders_shell(ctx):
 
     with (
         patch("web.routes.overview.make_session", return_value=MagicMock()),
-        patch("web.routes.overview.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.overview.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.overview.get_matchups", return_value=None),
     ):
         response = client.get(
@@ -327,7 +327,7 @@ def test_leaderboard_has_compare_link(ctx):
 
     with (
         patch("web.routes.overview.make_session", return_value=MagicMock()),
-        patch("web.routes.overview.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.overview.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.overview.get_matchups", return_value=df),
     ):
         response = client.get("/overview", cookies={"session_id": "sid-h2h"})
@@ -342,7 +342,7 @@ def test_head_to_head_has_back_link(ctx):
 
     with (
         patch("web.routes.overview.make_session", return_value=MagicMock()),
-        patch("web.routes.overview.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.overview.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.overview.get_matchups", return_value=df),
     ):
         response = client.get(

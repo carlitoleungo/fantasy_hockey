@@ -54,8 +54,6 @@ The previous trackers (`docs/ROADMAP.md`, `docs/backlog.md`, `docs/improvements.
 - [ ] Waiver ranking: mixing a skater-only and a goalie-only stat buries one position group,
       because NaN composites sink to the bottom (`analysis/waiver_ranking.py`).
 - [ ] Leaderboard: weeks with no activity still list every team with all-zero rows (now unshaded).
-      The "you" highlight from the mockup needs the user's own team key, which Overview doesn't
-      fetch yet.
 - [ ] Goalie breakdown table on the projection page omits shared categories like Assists.
 - [ ] Error page "Back to home" link doesn't look clickable.
 - [ ] Yahoo tokens are stored unencrypted in SQLite and expired sessions are never pruned.
@@ -67,11 +65,6 @@ The previous trackers (`docs/ROADMAP.md`, `docs/backlog.md`, `docs/improvements.
       next to `tests/helpers.py`.
 - [ ] Rename the remaining `*_qa.py` test modules for the feature they cover.
 - [ ] Deduplicate projection route test scaffolding across three test files.
-- [ ] Add direct tests for `optional_user`, including its session-deleting refresh branch.
-- [ ] Code audit (2026-11-09) items that wait for a working Yahoo API key: cut Yahoo calls
-      per page (league name lookup, repeated `/settings` calls, previous-week re-fetch,
-      Overview week change), merge the three settings parsers in `data/client.py`,
-      de-duplicate `require_user`/`optional_user`, add timeouts to the token requests.
 
 ## Ideas (not planned)
 

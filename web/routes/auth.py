@@ -23,6 +23,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 
 from auth.oauth import exchange_code, get_auth_url
 from db.connection import db_dep
+from web.routes.common import forget_my_teams
 
 router = APIRouter()
 
@@ -60,7 +61,7 @@ def callback(request: Request, db=Depends(db_dep)):
     # Exchange the code for tokens.
     try:
         tokens = exchange_code(code)
-    except requests.HTTPError:
+    except requests.RequestException:
         return JSONResponse({"detail": "token exchange failed"}, status_code=400)
 
     # Write session.
@@ -94,6 +95,7 @@ def callback(request: Request, db=Depends(db_dep)):
 @router.get("/auth/logout")
 def logout(db=Depends(db_dep), session_id: str | None = Cookie(default=None)):
     if session_id is not None:
+        forget_my_teams(session_id)
         db.execute("DELETE FROM user_sessions WHERE session_id = ?", (session_id,))
         db.commit()
 

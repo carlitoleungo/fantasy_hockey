@@ -34,7 +34,10 @@ and, if it needs more than a few sentences, a full entry in the history file.
 - **League-independent data (`ww_lastmonth`, NHL schedule) should move to a shared tier
   (`CACHE_DIR/_shared/`) before wider launch** (2026-07-23). Not built yet.
 - **Matchups: the current week is always re-fetched; earlier weeks are delta-fetched using
-  `max(week)` in the cached data** (2026-05-31, 2026-03-03).
+  `max(week)` in the cached data** (2026-05-31, 2026-03-03). The previous week is re-fetched
+  once per calendar day (marker `matchups_refetch_week_{n}` in `last_updated.json`) to pick up
+  its last games and stat corrections (2026-12-02). Fragment swaps (week or team change) read
+  the cache with `get_cached_matchups()` and make no Yahoo call (2026-12-02).
 
 ## Yahoo API usage
 
@@ -47,6 +50,16 @@ and, if it needs more than a few sentences, a full entry in the history file.
   single-item lists and `'-'`/`None` stat values** (2026-03-03, 2026-03-23).
 - **Unknown and display-only stats are silently skipped** (2026-03-03).
 - **Leagues are filtered on `game_code == "nhl"`, not the game name** (2026-03-03).
+- **League names for the nav come from a process-wide memo in `data/leagues.py`**, filled by
+  the league picker, with one `/league/{key}` call on a miss (2026-12-02). Previously every
+  page re-listed all the user's leagues (2+ calls) to find one name.
+- **The user's own team comes from `/users;use_login=1/games;game_codes=nhl/teams`, fetched
+  once per session and kept in memory** (`web/routes/common.my_team_key`, 2026-12-02). Not
+  stored in SQLite so the session schema stays unchanged; a restart costs one call per active
+  session. Pages match it by team name via the matchups frame.
+- **One `/settings` call per page**: `get_settings_and_categories()` when both the weeks and
+  the categories are needed, and pass the categories down instead of re-fetching
+  (2026-12-02).
 
 ## Web layer
 

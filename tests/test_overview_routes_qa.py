@@ -84,7 +84,7 @@ def test_table_rows_sorted_by_avg_rank_ascending(ctx):
 
     with (
         patch("web.routes.overview.make_session", return_value=MagicMock()),
-        patch("web.routes.overview.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.overview.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.overview.get_matchups", return_value=df),
     ):
         response = client.get("/overview/table?week=2", cookies={"session_id": "sid-qa"})
@@ -110,7 +110,7 @@ def _week2_fragment(ctx) -> str:
 
     with (
         patch("web.routes.overview.make_session", return_value=MagicMock()),
-        patch("web.routes.overview.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.overview.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.overview.get_matchups", return_value=df),
     ):
         response = client.get("/overview/table?week=2", cookies={"session_id": "sid-qa"})
@@ -181,7 +181,7 @@ def test_shell_has_htmx_attributes(ctx):
 
     with (
         patch("web.routes.overview.make_session", return_value=MagicMock()),
-        patch("web.routes.overview.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.overview.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.overview.get_matchups", return_value=df),
     ):
         response = client.get("/overview", cookies={"session_id": "sid-qa"})
@@ -203,7 +203,7 @@ def test_overview_nav_link_present(ctx):
 
     with (
         patch("web.routes.overview.make_session", return_value=MagicMock()),
-        patch("web.routes.overview.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.overview.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.overview.get_matchups", return_value=df),
     ):
         response = client.get("/overview", cookies={"session_id": "sid-qa"})

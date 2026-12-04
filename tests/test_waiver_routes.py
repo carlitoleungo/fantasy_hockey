@@ -82,7 +82,7 @@ def test_waiver_shell_returns_200_with_controls(ctx):
 
     with (
         patch("web.routes.waiver.make_session", return_value=MagicMock()),
-        patch("web.routes.waiver.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.waiver.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.waiver.get_matchups", return_value=df),
         patch("web.routes.waiver.get_stat_categories", return_value=[]),
     ):
@@ -156,7 +156,7 @@ def test_waiver_form_has_htmx_attributes(ctx):
 
     with (
         patch("web.routes.waiver.make_session", return_value=MagicMock()),
-        patch("web.routes.waiver.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.waiver.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.waiver.get_matchups", return_value=df),
         patch("web.routes.waiver.get_stat_categories", return_value=[]),
     ):
@@ -180,7 +180,7 @@ def test_waiver_has_empty_state_container(ctx):
 
     with (
         patch("web.routes.waiver.make_session", return_value=MagicMock()),
-        patch("web.routes.waiver.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.waiver.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.waiver.get_matchups", return_value=df),
         patch("web.routes.waiver.get_stat_categories", return_value=[]),
     ):
@@ -202,7 +202,7 @@ def test_waiver_empty_matchups_renders_shell(ctx):
 
     with (
         patch("web.routes.waiver.make_session", return_value=MagicMock()),
-        patch("web.routes.waiver.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.waiver.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.waiver.get_matchups", return_value=None),
         patch("web.routes.waiver.get_stat_categories", return_value=[]),
     ):

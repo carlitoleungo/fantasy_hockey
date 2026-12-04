@@ -58,17 +58,18 @@ def _coerce(value) -> float:
     return float(value)
 
 
+def _is_rate_name(stat_name: str) -> bool:
+    """GAA, SV% and other per-game rates (mirrors analysis.projection.is_rate_stat)."""
+    lower = stat_name.lower()
+    return "average" in lower or "percentage" in lower or "%" in stat_name
+
+
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
 
-def get_league_settings(session, league_key: str) -> dict:
-    """
-    Return week boundaries for the league: current_week, start_week, end_week.
-    Calls the settings endpoint (same one used for stat categories).
-    """
-    data = _get(session, f"{BASE_URL}/league/{league_key}/settings")
-    league = data["fantasy_content"]["league"]
+def _parse_weeks(league: dict) -> dict:
+    """Week boundaries from a parsed /league/{key}/settings response."""
     return {
         "current_week": int(league["current_week"]),
         "start_week": int(league["start_week"]),
@@ -91,18 +92,9 @@ def _is_lower_better(stat_name: str, abbreviation: str) -> bool:
     return stat_name in _LOWER_IS_BETTER_NAMES or abbreviation in _LOWER_IS_BETTER_NAMES
 
 
-def get_stat_categories(session, league_key: str) -> list[dict]:
-    """
-    Return stat category metadata for the league.
-
-    Each dict has: stat_id, stat_name, abbreviation, stat_group, is_enabled,
-    lower_is_better.
-    Non-scoring display stats (is_only_display_stat == '1') are included with
-    is_enabled=False so callers can filter them out explicitly.
-    """
-    data = _get(session, f"{BASE_URL}/league/{league_key}/settings")
-    raw_stats = data["fantasy_content"]["league"]["settings"]["stat_categories"]["stats"]["stat"]
-
+def _parse_categories(league: dict) -> list[dict]:
+    """Stat category metadata from a parsed /league/{key}/settings response."""
+    raw_stats = league["settings"]["stat_categories"]["stats"]["stat"]
     categories = []
     for stat in _as_list(raw_stats):
         # stat_position_type can be a single dict or a list when a stat applies
@@ -121,48 +113,46 @@ def get_stat_categories(session, league_key: str) -> list[dict]:
             "is_enabled": not is_display,
             "lower_is_better": _is_lower_better(name, abbr),
         })
-
     return categories
+
+
+def _get_settings(session, league_key: str) -> dict:
+    data = _get(session, f"{BASE_URL}/league/{league_key}/settings")
+    return data["fantasy_content"]["league"]
+
+
+def get_league_settings(session, league_key: str) -> dict:
+    """
+    Return week boundaries for the league: current_week, start_week, end_week.
+    Use get_settings_and_categories() when the stat categories are needed too.
+    """
+    return _parse_weeks(_get_settings(session, league_key))
+
+
+def get_stat_categories(session, league_key: str) -> list[dict]:
+    """
+    Return stat category metadata for the league.
+
+    Each dict has: stat_id, stat_name, abbreviation, stat_group, is_enabled,
+    lower_is_better.
+    Non-scoring display stats (is_only_display_stat == '1') are included with
+    is_enabled=False so callers can filter them out explicitly.
+    """
+    return _parse_categories(_get_settings(session, league_key))
 
 
 def get_settings_and_categories(
     session, league_key: str
 ) -> tuple[dict, list[dict]]:
     """
-    Return league settings and stat categories in a single API call.
-
-    Combines get_league_settings() and get_stat_categories() to avoid hitting
-    /league/{key}/settings twice when both are needed (e.g. the projection page).
+    Return league settings and stat categories from one /settings call.
 
     Returns:
         settings:   {current_week, start_week, end_week}
         categories: same list as get_stat_categories()
     """
-    data = _get(session, f"{BASE_URL}/league/{league_key}/settings")
-    league = data["fantasy_content"]["league"]
-
-    settings = {
-        "current_week": int(league["current_week"]),
-        "start_week": int(league["start_week"]),
-        "end_week": int(league["end_week"]),
-    }
-
-    raw_stats = league["settings"]["stat_categories"]["stats"]["stat"]
-    categories = []
-    for stat in _as_list(raw_stats):
-        pos_types = _as_list(stat["stat_position_types"]["stat_position_type"])
-        is_display = any(
-            p.get("is_only_display_stat", "0") == "1" for p in pos_types
-        )
-        categories.append({
-            "stat_id": stat["stat_id"],
-            "stat_name": stat["name"],
-            "abbreviation": stat["display_name"],
-            "stat_group": stat["group"],
-            "is_enabled": not is_display,
-        })
-
-    return settings, categories
+    league = _get_settings(session, league_key)
+    return _parse_weeks(league), _parse_categories(league)
 
 
 def get_teams(session, league_key: str) -> list[dict]:
@@ -191,7 +181,9 @@ def get_all_teams_week_stats(
 
     Returns a list of flat dicts:
         team_key, team_name, week, games_played, {stat_name...}
-    Stat values are floats; '-' (no activity) is coerced to 0.0. Stats outside
+    Stat values are floats; '-' (no activity) is coerced to 0.0, except for
+    rate stats (GAA, SV%), where it becomes NaN: a team whose goalies haven't
+    played has no GAA, and 0.00 would rank it best in the league. Stats outside
     the enabled categories (display-only or unknown IDs) are ignored.
     """
     data = _get(
@@ -224,7 +216,11 @@ def get_all_teams_week_stats(
                 continue
 
             if stat_id in id_to_name:
-                row[id_to_name[stat_id]] = _coerce(value)
+                name = id_to_name[stat_id]
+                if value in ("-", None, "") and _is_rate_name(name):
+                    row[name] = float("nan")
+                else:
+                    row[name] = _coerce(value)
 
         rows.append(row)
 

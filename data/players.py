@@ -31,11 +31,13 @@ def get_players_lastmonth_stats(
     session,
     league_key: str,
     player_keys: list[str],
+    stat_categories: list[dict] | None = None,
 ) -> dict[str, dict]:
     """
     Fetch last-30-day stats for an explicit list of player keys (e.g. a roster).
 
-    Fetches stats for a known set of keys in batches of 25.
+    Fetches stats for a known set of keys in batches of 25. Pass the league's
+    stat_categories when the caller already has them, to skip a /settings call.
 
     Returns:
         {player_key: {stat_name: float, ..., games_played: int}}
@@ -44,7 +46,8 @@ def get_players_lastmonth_stats(
     if not player_keys:
         return {}
 
-    stat_categories = get_stat_categories(session, league_key)
+    if stat_categories is None:
+        stat_categories = get_stat_categories(session, league_key)
     id_to_name = {
         cat["stat_id"]: cat["stat_name"]
         for cat in stat_categories

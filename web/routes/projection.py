@@ -8,6 +8,7 @@ from analysis.matchup_sim import tally
 from analysis.projection import (
     CLOSE_MARGIN,
     compare_projections,
+    is_out,
     is_rate_stat,
     project_team_stats,
 )
@@ -23,10 +24,10 @@ from data.client import (
     get_settings_and_categories,
     get_teams,
 )
-from data.leagues import get_user_hockey_leagues
+from data.leagues import get_league_name
 from db.connection import db_dep
 from web.middleware.session import CurrentUser, require_user
-from web.routes.common import get_league_key, shell_context
+from web.routes.common import get_league_key, my_team_key, shell_context
 from web.templates import templates
 
 router = APIRouter()
@@ -43,17 +44,14 @@ def projection_shell(
     if not league_key:
         return RedirectResponse("/", status_code=302)
     session = make_session(current_user.access_token)
-    leagues = get_user_hockey_leagues(session)
-    selected_league_name = next(
-        (lg["league_name"] for lg in leagues if lg["league_key"] == league_key),
-        None,
-    )
+    selected_league_name = get_league_name(session, league_key)
     teams = get_teams(session, league_key)
     return templates.TemplateResponse(
         request,
         "projection/index.html",
         {
             "teams": teams,
+            "my_team_key": my_team_key(current_user, league_key),
             "matchup_url": "/projection/matchup",
             **shell_context(current_user, league_name=selected_league_name),
         },
@@ -69,6 +67,7 @@ def _player_breakdown(roster, lastmonth_stats, games_remaining, enabled_stats):
 
     Counting stat → lastmonth / games_played * remaining_games.
     Rate stat (GAA, SV%) → the lastmonth rate directly (never summed).
+    Players ruled out (is_out) project nothing and sort to the bottom.
     Ports pages/04_week_projection.py:504-527.
     """
     rows = []
@@ -76,9 +75,12 @@ def _player_breakdown(roster, lastmonth_stats, games_remaining, enabled_stats):
         remaining = games_remaining.get(player["team_abbr"], 0)
         lm = lastmonth_stats.get(player["player_key"], {})
         gp = lm.get("games_played", 0)
+        out = is_out(player)
         stats = {}
         for stat in enabled_stats:
-            if is_rate_stat(stat):
+            if out:
+                stats[stat] = 0.0
+            elif is_rate_stat(stat):
                 stats[stat] = lm.get(stat, 0.0)
             else:
                 stats[stat] = (lm.get(stat, 0.0) / gp * remaining) if gp > 0 else 0.0
@@ -90,8 +92,10 @@ def _player_breakdown(roster, lastmonth_stats, games_remaining, enabled_stats):
             "games_left": remaining,
             "stats": stats,
             "is_goalie": "G" in position.split(","),
+            "status": player.get("status") or "",
+            "out": out,
         })
-    rows.sort(key=lambda r: r["games_left"], reverse=True)
+    rows.sort(key=lambda r: (not r["out"], r["games_left"]), reverse=True)
     return rows
 
 
@@ -152,7 +156,7 @@ def _matchup_impl(request: Request, session, league_key: str, my_team_key: str):
 
     # Bulk last-30-day stats for both rosters at once (batches of 25 internally).
     lastmonth_stats = players_module.get_players_lastmonth_stats(
-        session, league_key, all_player_keys
+        session, league_key, all_player_keys, stat_categories
     )
 
     week_end = date.fromisoformat(scoreboard_data["week_end"])
@@ -183,6 +187,8 @@ def _matchup_impl(request: Request, session, league_key: str, my_team_key: str):
 def _fmt_stat(name: str, value) -> str:
     """Projected totals: counting stats one decimal, GAA-style rates two, SV% three."""
     v = float(value) + 0.0  # + 0.0 turns -0.0 into 0.0
+    if v != v:
+        return "—"  # NaN: a rate stat (GAA, SV%) with no games behind it
     if not is_rate_stat(name):
         if round(v, 1) == 0:
             v = 0.0  # a tiny negative projection would print as "-0.0"
@@ -331,6 +337,7 @@ def demo_projection_shell(request: Request):
         "projection/index.html",
         {
             "teams": ctx.get("teams", []),
+            "my_team_key": demo_module.get_my_team_key(),
             "matchup_url": "/demo/projection/matchup",
             **shell_context(None, demo=True, league_name="Demo League"),
         },

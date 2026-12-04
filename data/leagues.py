@@ -13,6 +13,12 @@ from __future__ import annotations
 
 from data.client import BASE_URL, _as_list, _get
 
+# league_key -> league name. Names are the same for every member of a league and
+# rarely change, so one process-wide memo saves the nav label a Yahoo call on
+# every page. Filled by get_user_hockey_leagues() (the league picker) and by
+# get_league_name() on a miss, e.g. after a restart.
+_league_names: dict[str, str] = {}
+
 
 def get_games(session) -> list[dict]:
     """
@@ -88,4 +94,38 @@ def get_user_hockey_leagues(session) -> list[dict]:
     for game in nhl_games:
         for league in get_leagues(session, game["game_key"]):
             all_leagues.append({**league, "season": game["season"]})
+    _league_names.update({lg["league_key"]: lg["league_name"] for lg in all_leagues})
     return all_leagues
+
+
+def get_league_name(session, league_key: str) -> str:
+    """
+    Return a league's name, calling Yahoo (one /league/{key} request) only when
+    it isn't already known from the league picker or an earlier call.
+    """
+    name = _league_names.get(league_key)
+    if name is None:
+        data = _get(session, f"{BASE_URL}/league/{league_key}")
+        name = data["fantasy_content"]["league"]["name"]
+        _league_names[league_key] = name
+    return name
+
+
+def get_my_team_keys(session) -> dict[str, str]:
+    """
+    Return {league_key: team_key} for the signed-in user's NHL teams, every season.
+
+    One call: /users;use_login=1/games;game_codes=nhl/teams lists only the
+    user's own teams. A team key is "{league_key}.t.{n}", so the league comes
+    from the key itself.
+    """
+    data = _get(session, f"{BASE_URL}/users;use_login=1/games;game_codes=nhl/teams")
+    games = data["fantasy_content"]["users"]["user"].get("games") or {}
+    result: dict[str, str] = {}
+    for game in _as_list(games.get("game") or []):
+        teams = (game.get("teams") or {}).get("team") or []
+        for team in _as_list(teams):
+            team_key = team["team_key"]
+            league_key = team_key.rsplit(".t.", 1)[0]
+            result[league_key] = team_key
+    return result

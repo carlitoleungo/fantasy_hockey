@@ -234,3 +234,64 @@ def test_no_refresh_on_sequential_healthy_requests(ctx):
     assert r1.status_code == 200
     assert r2.status_code == 200
     assert mock_post.call_count == 0
+
+
+# ---------------------------------------------------------------------------
+# optional_user — same lookup as require_user, but None instead of a redirect
+# ---------------------------------------------------------------------------
+
+from web.middleware.session import optional_user  # noqa: E402
+
+
+def test_optional_user_none_without_cookie(ctx):
+    conn, _ = ctx
+    assert optional_user(session_id=None, db=conn) is None
+
+
+def test_optional_user_none_for_unknown_session(ctx):
+    conn, _ = ctx
+    assert optional_user(session_id="does-not-exist", db=conn) is None
+
+
+def test_optional_user_returns_user_for_valid_session(ctx):
+    conn, _ = ctx
+    _insert_session(conn, "sid-ok", time.time() + 600, access_token="acc-ok")
+
+    with patch("auth.oauth.requests.post") as mock_post:
+        user = optional_user(session_id="sid-ok", db=conn)
+
+    assert user.session_id == "sid-ok"
+    assert user.access_token == "acc-ok"
+    mock_post.assert_not_called()
+
+
+def test_optional_user_refreshes_expiring_token(ctx):
+    conn, _ = ctx
+    _insert_session(conn, "sid-exp", time.time() + 30, access_token="old")
+
+    with patch("auth.oauth.requests.post", return_value=_fresh_token_response()):
+        user = optional_user(session_id="sid-exp", db=conn)
+
+    assert user.access_token == "new_acc"
+
+
+def test_optional_user_deletes_session_when_refresh_fails(ctx):
+    conn, _ = ctx
+    _insert_session(conn, "sid-dead", time.time() + 30)
+
+    with patch("auth.oauth.requests.post", side_effect=req_lib.Timeout("slow")):
+        user = optional_user(session_id="sid-dead", db=conn)
+
+    assert user is None
+    row = conn.execute("SELECT * FROM user_sessions WHERE session_id = 'sid-dead'").fetchone()
+    assert row is None
+
+
+def test_token_refresh_request_has_a_timeout(ctx):
+    conn, _ = ctx
+    _insert_session(conn, "sid-t", time.time() + 30)
+
+    with patch("auth.oauth.requests.post", return_value=_fresh_token_response()) as mock_post:
+        optional_user(session_id="sid-t", db=conn)
+
+    assert mock_post.call_args.kwargs["timeout"] > 0

@@ -231,3 +231,24 @@ def test_project_rest_of_week_keeps_missing_stats_missing():
 
     assert out.loc[0, "Hits"] == pytest.approx(6.0)
     assert pd.isna(out.loc[1, "Hits"])
+
+
+def test_project_rest_of_week_ruled_out_players_project_nothing():
+    """A waiver player on IR or OUT won't play this week: counting stats 0,
+    rate stats missing. Day-to-day players still project in full."""
+    from analysis.waiver_ranking import project_rest_of_week
+
+    df = pd.DataFrame({
+        "player_key": ["ir", "out", "dtd", "goalie_ir"],
+        "team_abbr": ["TOR", "TOR", "TOR", "TOR"],
+        "status": ["IR-LT", "O", "DTD", "IR"],
+        "games_played": [10, 10, 10, 8],
+        "Goals": [5.0, 5.0, 5.0, float("nan")],
+        "Goals Against Average": [float("nan")] * 3 + [2.4],
+    })
+    out = project_rest_of_week(df, ["Goals", "Goals Against Average"], {"TOR": 4})
+
+    assert out.loc[0, "Goals"] == 0
+    assert out.loc[1, "Goals"] == 0
+    assert out.loc[2, "Goals"] == pytest.approx(2.0)
+    assert pd.isna(out.loc[3, "Goals Against Average"])

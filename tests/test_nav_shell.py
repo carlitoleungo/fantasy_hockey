@@ -263,7 +263,7 @@ def _authenticated_feature_get(client, path):
             patch(f"web.routes.{module}.make_session", return_value=MagicMock())
         )
         stack.enter_context(
-            patch(f"web.routes.{module}.get_user_hockey_leagues", return_value=[LEAGUE_A])
+            patch(f"web.routes.{module}.get_league_name", return_value=LEAGUE_A["league_name"])
         )
         if module in ("overview", "waiver"):
             stack.enter_context(patch(f"web.routes.{module}.get_matchups", return_value=df))
@@ -364,7 +364,7 @@ def test_authenticated_empty_state_renders_authenticated_nav(ctx, path):
 
     with (
         patch("web.routes.overview.make_session", return_value=MagicMock()),
-        patch("web.routes.overview.get_user_hockey_leagues", return_value=[LEAGUE_A]),
+        patch("web.routes.overview.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.overview.get_matchups", return_value=None),
     ):
         response = client.get(path, cookies={"session_id": "sid-test"})

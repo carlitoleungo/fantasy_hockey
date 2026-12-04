@@ -379,6 +379,17 @@ def test_get_players_lastmonth_stats_empty_keys_returns_empty():
     assert result == {}
 
 
+def test_get_players_lastmonth_stats_uses_passed_categories():
+    """Callers that already hold the categories skip the /settings call."""
+    with patch("data.players.get_stat_categories") as mock_cats:
+        with patch("data.players._get", return_value=load("players_page_lastmonth.json")):
+            players.get_players_lastmonth_stats(
+                SESSION, LEAGUE_KEY, ["nhl.p.1"], STAT_CATEGORIES
+            )
+
+    mock_cats.assert_not_called()
+
+
 def test_get_players_lastmonth_stats_chunks_at_25():
     """27 player keys → two _get calls (chunk of 25 + chunk of 2)."""
     keys = [f"nhl.p.{i}" for i in range(27)]

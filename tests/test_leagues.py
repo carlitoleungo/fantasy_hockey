@@ -201,3 +201,31 @@ def test_get_user_hockey_leagues_calls_games_endpoint_once():
         leagues.get_user_hockey_leagues(SESSION)
 
     assert call_count["n"] == 1
+
+
+# ---------------------------------------------------------------------------
+# get_league_name()
+# ---------------------------------------------------------------------------
+
+def test_get_league_name_uses_names_seen_by_the_league_picker(monkeypatch):
+    monkeypatch.setattr(leagues, "_league_names", {})
+    with patch("data.leagues._get", side_effect=_games_then_leagues):
+        listed = leagues.get_user_hockey_leagues(SESSION)
+
+    with patch("data.leagues._get") as mock_get:
+        name = leagues.get_league_name(SESSION, listed[0]["league_key"])
+
+    assert name == listed[0]["league_name"]
+    mock_get.assert_not_called()
+
+
+def test_get_league_name_fetches_once_on_a_miss(monkeypatch):
+    monkeypatch.setattr(leagues, "_league_names", {})
+    response = {"fantasy_content": {"league": {"league_key": "nhl.l.1", "name": "Beer League"}}}
+    with patch("data.leagues._get", return_value=response) as mock_get:
+        first = leagues.get_league_name(SESSION, "nhl.l.1")
+        second = leagues.get_league_name(SESSION, "nhl.l.1")
+
+    assert first == second == "Beer League"
+    mock_get.assert_called_once()
+    assert mock_get.call_args.args[1].endswith("/league/nhl.l.1")

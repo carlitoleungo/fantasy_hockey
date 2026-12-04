@@ -67,11 +67,11 @@ def _make_stat_categories() -> list[dict]:
 @pytest.fixture(autouse=True)
 def _no_live_week_lookup():
     """Clear the in-memory week-dates cache and, unless a test patches it, make the
-    current-week lookup find nothing (so no test reaches the real matchups code)."""
+    current-week lookup fail (so no test reaches the real Yahoo settings call)."""
     from web.routes import waiver as waiver_routes
 
     waiver_routes._week_dates_cache.clear()
-    with patch("web.routes.waiver.get_matchups", return_value=None):
+    with patch("web.routes.waiver.get_league_settings", side_effect=ValueError("no live week lookup in tests")):
         yield
     waiver_routes._week_dates_cache.clear()
 
@@ -443,7 +443,7 @@ def test_waiver_post_lastmonth_returns_gp_column_and_footer(ctx):
         patch("web.routes.waiver.cache.is_lastmonth_stale", return_value=True),
         patch("web.routes.waiver.fetch_lastmonth_batch", return_value=lm_pool),
         patch("web.routes.waiver.cache.upsert_lastmonth_cache"),
-        patch("web.routes.waiver.get_matchups", return_value=_make_matchups_df()),
+        patch("web.routes.waiver.get_league_settings", return_value={"current_week": 14, "start_week": 1, "end_week": 25}),
         patch("web.routes.waiver.get_current_matchup", return_value=_make_matchup_dict()),
         patch("web.routes.waiver.get_remaining_games", return_value={"TOR": 3}),
     ):
@@ -506,7 +506,7 @@ def test_waiver_post_season_shows_games_remaining(ctx):
         patch("web.routes.waiver.cache.is_player_pool_stale", return_value=True),
         patch("web.routes.waiver.fetch_season_pool", return_value=_make_season_pool(5)),
         patch("web.routes.waiver.cache.write_player_pool"),
-        patch("web.routes.waiver.get_matchups", return_value=_make_matchups_df()),
+        patch("web.routes.waiver.get_league_settings", return_value={"current_week": 14, "start_week": 1, "end_week": 25}),
         patch("web.routes.waiver.get_current_matchup", return_value=_make_matchup_dict()),
         patch("web.routes.waiver.get_remaining_games", return_value={"TOR": 3}),
     ):
@@ -535,7 +535,7 @@ def test_week_dates_are_fetched_once_per_day(ctx):
         patch("web.routes.waiver.cache.is_player_pool_stale", return_value=True),
         patch("web.routes.waiver.fetch_season_pool", return_value=_make_season_pool(5)),
         patch("web.routes.waiver.cache.write_player_pool"),
-        patch("web.routes.waiver.get_matchups", return_value=_make_matchups_df()),
+        patch("web.routes.waiver.get_league_settings", return_value={"current_week": 14, "start_week": 1, "end_week": 25}),
         patch("web.routes.waiver.get_current_matchup", return_value=_make_matchup_dict()) as mock_matchup,
         patch("web.routes.waiver.get_remaining_games", return_value={"TOR": 3}),
     ):
@@ -678,7 +678,7 @@ def test_waiver_post_lastmonth_matchups_none_no_500(ctx):
         patch("web.routes.waiver.cache.is_lastmonth_stale", return_value=True),
         patch("web.routes.waiver.fetch_lastmonth_batch", return_value=lm_pool),
         patch("web.routes.waiver.cache.upsert_lastmonth_cache"),
-        patch("web.routes.waiver.get_matchups", return_value=None),
+        patch("web.routes.waiver.get_league_settings", side_effect=ValueError("no live week lookup in tests")),
     ):
         response = client.post(
             "/api/waiver/players",
@@ -713,7 +713,7 @@ def test_waiver_post_lastmonth_matchup_raises_no_500(ctx):
         patch("web.routes.waiver.cache.is_lastmonth_stale", return_value=True),
         patch("web.routes.waiver.fetch_lastmonth_batch", return_value=lm_pool),
         patch("web.routes.waiver.cache.upsert_lastmonth_cache"),
-        patch("web.routes.waiver.get_matchups", return_value=_make_matchups_df()),
+        patch("web.routes.waiver.get_league_settings", return_value={"current_week": 14, "start_week": 1, "end_week": 25}),
         patch("web.routes.waiver.get_current_matchup", side_effect=ValueError("API error")),
     ):
         response = client.post(
@@ -771,7 +771,7 @@ def test_waiver_post_lastmonth_empty_lm_pool_falls_back_to_season(ctx):
         patch("web.routes.waiver.cache.write_player_pool"),
         patch("web.routes.waiver.cache.is_lastmonth_stale", return_value=True),
         patch("web.routes.waiver.fetch_lastmonth_batch", return_value=pd.DataFrame()),
-        patch("web.routes.waiver.get_matchups", return_value=_make_matchups_df()),
+        patch("web.routes.waiver.get_league_settings", return_value={"current_week": 14, "start_week": 1, "end_week": 25}),
         patch("web.routes.waiver.get_current_matchup", return_value=_make_matchup_dict()),
         patch("web.routes.waiver.get_remaining_games", return_value={"TOR": 2}),
     ):
