@@ -67,7 +67,7 @@ def _post(client, slates=SLATES, period="Season", **extra):
 
 
 def _row(body: str, name: str) -> str:
-    return re.search(rf"<tr>(?:(?!</tr>).)*{name}(?:(?!</tr>).)*</tr>", body, re.S).group(0)
+    return re.search(rf"<tr[^>]*>(?:(?!</tr>).)*{name}(?:(?!</tr>).)*</tr>", body, re.S).group(0)
 
 
 def _cells(row_html: str) -> list[str]:

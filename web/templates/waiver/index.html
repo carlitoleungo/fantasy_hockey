@@ -108,6 +108,14 @@
   </form>
   </div>
 
+  {# Add/drop preview: tapping a player loads the sheet into #pv-body. #}
+  <div x-data="{ open: false }" @keydown.escape.window="open = false">
+    <div class="pv-scrim" x-show="open" x-cloak @click="open = false" aria-hidden="true"></div>
+    <div class="pv-sheet" :class="open && 'pv-open'" role="dialog" aria-modal="true" aria-label="Add/drop preview">
+      <div id="pv-body"></div>
+    </div>
+  </div>
+
   <div id="waiver-table-container" class="[&.htmx-request]:opacity-60 transition-opacity">
     {% if pre_stats %}
       {{ skeleton("Waiver Wire", 10) }}

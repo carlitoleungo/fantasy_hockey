@@ -168,8 +168,17 @@ and, if it needs more than a few sentences, a full entry in the history file.
   2026-12-04). They need both teams' projected totals: about six Yahoo calls (scoreboard,
   teams, week stats, two rosters, last-30 stats). Fetched on demand, kept in memory for
   10 minutes per league and team (`web/routes/waiver.py`). Only Rest of week shows icons,
-  since only there is a cell the player's line for this week. Who you'd drop is ignored for
-  now (backlog: add/drop week-win comparison).
+  since only there is a cell the player's line for this week. The icons ignore who you'd
+  drop; the add/drop preview below covers that.
+
+- **Add/drop preview reuses the same cached week** (Carlin, round 6, 2026-12-04). Tapping a
+  Waiver Wire player opens a sheet: drop candidates ranked by week win chance after the
+  swap (best first), then week chance and every category before and after
+  (`analysis/add_drop.py`). The drop's banked stats stay; only his remaining games go. The
+  add's last-30 line comes from the shared last-30 cache; if he isn't in it yet, one
+  batch call fetches and caches him. His games left come from the roster's map or the NHL
+  schedule. "Open Yahoo" links to the league home, since Yahoo's add-player URL isn't
+  documented.
 
 ## Testing
 

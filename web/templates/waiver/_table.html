@@ -17,6 +17,10 @@
 {% set has_gr = "games_remaining" in rows.columns %}
 {% set has_off = has_gr and "off_night_games" in rows.columns %}
 {% set strips = strips | default({}) %}
+{% set preview_url = preview_url | default(none) %}
+{% macro preview_attrs(row) -%}
+  {%- if preview_url %} role="button" tabindex="0" title="Preview adding {{ row.get('player_name', '') }}" hx-get="{{ preview_url }}" hx-target="#pv-body" hx-trigger="click, keyup[key=='Enter']" hx-vals='{{ {"player_key": row.get("player_key", ""), "name": row.get("player_name", ""), "team": row.get("team_abbr", ""), "pos": row.get("display_position", ""), "status": row.get("status", "") or ""} | tojson }}'{% endif -%}
+{%- endmacro %}
 {% set period_label = "projected rest of week" if projected else ("last 30 days" if last30 else "season") %}
 {% macro move_mark(row_moves, stat) -%}
   {%- set mv = row_moves.get(stat) -%}
@@ -81,7 +85,7 @@
           {% set status_raw = row.get("status", "") %}
           {% set row_shades = shades.get(idx, {}) %}
           {% set row_moves = moves.get(idx, {}) %}
-          <tr>
+          <tr{% if preview_url %} class="pv-tap"{% endif %}{{ preview_attrs(row) }}>
             <td class="l"><span class="pos{% if rank == 1 %} pos-top{% endif %}">{{ rank }}</span></td>
             <td class="l sticky-col">
               <span class="font-sans font-semibold text-sm text-strong">{{ row.get("player_name", "") }}</span>
@@ -130,7 +134,7 @@
       {% set rank = current_page * page_size + loop.index %}
       {% set row_shades = shades.get(idx, {}) %}
       {% set row_moves = moves.get(idx, {}) %}
-      <div class="pg-row">
+      <div class="pg-row{% if preview_url %} pv-tap{% endif %}"{{ preview_attrs(row) }}>
         <div class="pg-top">
           <span class="pos{% if rank == 1 %} pos-top{% endif %}">{{ rank }}</span>
           <span class="pg-name font-semibold text-[13.5px] text-strong">{{ row.get("player_name", "") }}</span>
@@ -172,7 +176,7 @@
     {% endfor %}
   </div>
   <div class="grid-bar border-t border-line">
-    <span>{{ total_rows }} players · {{ "projected rest of week (last-30 pace × games left)" if projected else ("last 30 days stats" if last30 else "season stats") }}</span>
+    <span>{{ total_rows }} players · {{ "projected rest of week (last-30 pace × games left)" if projected else ("last 30 days stats" if last30 else "season stats") }}{% if preview_url %} · tap a player to preview the add{% endif %}</span>
     <span class="flex items-center gap-2">
       <button type="button" class="pager-btn"
         {% if current_page == 0 %}disabled{% endif %}

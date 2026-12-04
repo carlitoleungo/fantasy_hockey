@@ -1026,7 +1026,7 @@ def test_demo_waiver_phone_layout_puts_every_stat_on_one_line(ctx):
     # Desktop table is hidden on phones; the phone grid is hidden on desktop.
     assert 'class="hidden md:block overflow-x-auto"' in html
     assert 'class="md:hidden" style="--n: 2"' in html
-    assert html.count('class="pg-row"') == 5
+    assert html.count('class="pg-row pv-tap"') == 5
     assert html.count('class="pg-cells"') == 5
     # Multi-position players get one chip per position, in both layouts.
     assert html.count('<span class="pchip pchip-C">C</span>') == 5 * 2

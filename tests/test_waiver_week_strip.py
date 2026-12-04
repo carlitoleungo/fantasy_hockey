@@ -39,7 +39,7 @@ def test_every_row_gets_a_strip_on_phone_and_desktop():
     body = _post()
     strips = re.findall(r'data-testid="week-strip"', body)
     # 25 rows a page, each with a desktop and a phone strip
-    rows = body.count('<div class="pg-row">')
+    rows = body.count('<div class="pg-row pv-tap"')
     assert rows > 0 and len(strips) == 2 * rows
     assert ">Week</th>" in body
     assert "plays today" in body  # legend
