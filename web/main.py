@@ -22,6 +22,8 @@ from web.routes.overview import public_router as overview_public_router
 from web.routes.overview import router as overview_router
 from web.routes.projection import public_router as projection_public_router
 from web.routes.projection import router as projection_router
+from web.routes.season import public_router as season_public_router
+from web.routes.season import router as season_router
 from web.routes.waiver import public_router as waiver_public_router
 from web.routes.waiver import router as waiver_router
 from web.templates import templates
@@ -88,3 +90,5 @@ app.include_router(waiver_public_router)
 app.include_router(waiver_router)
 app.include_router(projection_public_router)
 app.include_router(projection_router)
+app.include_router(season_public_router)
+app.include_router(season_router)

@@ -489,3 +489,32 @@
     .pj-cmp th, .pj-cmp td { padding-left: 6px; padding-right: 6px; }
   }
 }
+
+/* ---------- My season ----------
+   docs/design-system.md "My season". */
+@layer components {
+  .ms-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .ms-kpi { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+  .ms-lab { font: 500 11px theme("fontFamily.cond"); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .ms-v { display: flex; align-items: baseline; gap: 6px; font: 800 26px/1 theme("fontFamily.sans"); color: var(--strong); }
+  .ms-flat { color: var(--dim); }
+  .ms-chart { width: 100%; height: auto; }
+  .ms-chart text { font: 11px theme("fontFamily.mono"); fill: var(--muted); }
+  .ms-heat { display: grid; grid-template-columns: 44px repeat(var(--w), minmax(0, 1fr)) 26px; gap: 3px; padding: 12px; align-items: center; }
+  .ms-cl { text-align: center; font: 10.5px theme("fontFamily.mono"); color: var(--muted); }
+  .ms-rl { font: 500 11.5px theme("fontFamily.mono"); color: var(--strong); }
+  .ms-ov { display: grid; place-items: center; padding-bottom: 4px; }
+  .ms-ov .pos { width: 22px; height: 22px; font-size: 11px; }
+  .ms-hc { height: 22px; display: grid; place-items: center; font: 11.5px theme("fontFamily.mono"); color: var(--fg); background: var(--line-2); border-radius: 2px; }
+  .ms-hc.s4 { background: var(--h4); color: var(--strong); font-weight: 600; }
+  .ms-hc.s3 { background: var(--h3); } .ms-hc.s2 { background: var(--h2); } .ms-hc.s1 { background: var(--h1); }
+  .ms-tr { text-align: center; }
+  @media (max-width: 767px) {
+    .ms-kpis { gap: 6px; }
+    .ms-kpi { padding: 8px; gap: 6px; }
+    .ms-lab { font-size: 9.5px; }
+    .ms-v { font-size: 19px; gap: 4px; }
+    .ms-heat { grid-template-columns: 34px repeat(var(--wp), minmax(0, 1fr)) 22px; padding: 10px 8px; }
+    .ms-old { display: none; }
+  }
+}
