@@ -75,5 +75,11 @@ The previous trackers (`docs/ROADMAP.md`, `docs/backlog.md`, `docs/improvements.
   in season.
 - Demo snapshot tooling: regenerate `demo/data/` from a live season
   (`scripts/generate_demo_data.py` is the starting point).
+- Add/drop comparison: "your chance to win this week" if you add player X and drop player Y
+  (owner, 2026-12-04). Win chance per category = projected margin ÷ that category's normal
+  weekly swing in the league (cached matchups), combined across categories; the add's
+  rest-of-week line goes in and the drop's comes out. Mockup "Week win" (option A) in the
+  five-questions screens: https://claude.ai/artifact/LSLHxFhVzVdHodVxSShqAB. Needs the user's
+  roster on the Waiver page, so check the extra Yahoo call with the owner.
 - Wider launch (strangers signing in) and paid access. Paid access needs a check of Yahoo's
   commercial terms first.
