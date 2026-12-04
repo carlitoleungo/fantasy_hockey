@@ -39,7 +39,8 @@
       </tbody>
     </table>
   </div>
-  <div class="md:hidden{% if n >= 13 %} pg-xtight{% elif n >= 9 %} pg-tight{% endif %}" style="--n: {{ n }}">
+  {# 11+ categories wrap onto two lines on phones so the numbers have room. #}
+  <div class="md:hidden{% if n >= 11 %} pg-wrap{% elif n >= 9 %} pg-tight{% endif %}" style="--n: {{ n }}; --cols: {{ ((n + 1) // 2) }}">
     <div class="pg-head">
       {% for col in stat_cols %}{{ stat_label(col, stat_abbrev) }}{% endfor %}
     </div>

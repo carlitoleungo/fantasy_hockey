@@ -106,7 +106,7 @@ def test_leaderboard_formats_and_labels(client):
 def test_leaderboard_has_phone_grid_with_every_stat(client):
     with patch("data.demo.get_matchups", return_value=_df()):
         body = client.get("/demo/overview/table?week=1").text
-    assert 'style="--n: 3"' in body
+    assert 'style="--n: 3;' in body
     assert body.count('class="pg-row"') == 3
 
 
