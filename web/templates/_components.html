@@ -24,3 +24,13 @@
   {%- elif status_raw %}<span class="tag tag-dtd">{{ status_raw }}</span>
   {%- elif healthy_dash %}<span class="dash" title="Healthy">—</span>{% endif -%}
 {%- endmacro %}
+
+
+{# Card name bar: the English / French title strip and "No." box from an O-Pee-Chee card back.
+   Sits as the first child of a .grid-panel. #}
+{% macro card_bar(title, title_fr=none, no=none) -%}
+  <div class="card-bar">
+    <span class="card-bar-t">{{ title }}{% if title_fr %}<span class="card-bar-fr" lang="fr">/ {{ title_fr }}</span>{% endif %}</span>
+    {%- if no is not none %}<span class="card-bar-no">No. {{ no }}</span>{% endif %}
+  </div>
+{%- endmacro %}

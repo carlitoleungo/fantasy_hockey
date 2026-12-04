@@ -6,7 +6,7 @@
 <main class="max-w-4xl mx-auto px-4 pt-5 pb-10 flex flex-col gap-4">
   <div>
     <a href="{{ overview_url }}" class="back-link">← Leaderboard</a>
-    <h1 class="mt-1 text-[22px] leading-tight font-bold text-strong">Head-to-Head</h1>
+    <h1 class="mt-1 page-title">Head-to-Head</h1>
     <p class="mt-1 text-[13.5px] text-muted max-w-3xl">Average weekly stats for two teams over a range of weeks, and who would win each category.</p>
   </div>
 
@@ -22,7 +22,7 @@
       hx-trigger="change"
       hx-indicator="#head-to-head-table">
       <div class="flex items-center gap-2 min-w-0 max-w-full">
-        <label for="h2h-team-a" class="label-cond text-xs text-dim">Team A</label>
+        <label for="h2h-team-a" class="label-cond flabel text-[11px] text-muted">Team A</label>
         <select id="h2h-team-a" name="team_a" class="select min-w-0 max-w-[14rem]">
           {% for t in teams %}
             <option value="{{ t }}" {% if t == team_a %}selected{% endif %}>{{ t }}</option>
@@ -30,7 +30,7 @@
         </select>
       </div>
       <div class="flex items-center gap-2 min-w-0 max-w-full">
-        <label for="h2h-team-b" class="label-cond text-xs text-dim">vs</label>
+        <label for="h2h-team-b" class="label-cond flabel text-[11px] text-muted">vs</label>
         <select id="h2h-team-b" name="team_b" class="select min-w-0 max-w-[14rem]">
           {% for t in teams %}
             <option value="{{ t }}" {% if t == team_b %}selected{% endif %}>{{ t }}</option>
@@ -38,13 +38,13 @@
         </select>
       </div>
       <div class="flex items-center gap-2">
-        <label for="h2h-from" class="label-cond text-xs text-dim">Weeks</label>
+        <label for="h2h-from" class="label-cond flabel text-[11px] text-muted">Weeks</label>
         <select id="h2h-from" name="from_week" class="select" aria-label="From week">
           {% for w in weeks %}
             <option value="{{ w }}" {% if w == from_week %}selected{% endif %}>{{ w }}</option>
           {% endfor %}
         </select>
-        <label for="h2h-to" class="label-cond text-xs text-dim">to</label>
+        <label for="h2h-to" class="label-cond flabel text-[11px] text-muted">to</label>
         <select id="h2h-to" name="to_week" class="select" aria-label="To week">
           {% for w in weeks %}
             <option value="{{ w }}" {% if w == to_week %}selected{% endif %}>{{ w }}</option>

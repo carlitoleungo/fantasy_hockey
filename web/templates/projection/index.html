@@ -8,12 +8,12 @@
 <main class="max-w-6xl mx-auto px-4 pt-5 pb-10 flex flex-col gap-4">
   <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
     <div class="min-w-0">
-      <h1 class="text-[22px] leading-tight font-bold text-strong">Week Projection</h1>
+      <h1 class="page-title">Week Projection</h1>
       <p class="mt-1 text-[13.5px] text-muted max-w-3xl">How this week's matchup is likely to end. Each player's last-30-day per-game average × their remaining NHL games this week, added to what's already banked.</p>
     </div>
     {% if teams %}
       <label class="flex items-center gap-2 min-w-0 max-w-full">
-        <span class="label-cond text-xs text-dim whitespace-nowrap">My team</span>
+        <span class="label-cond flabel text-[11px] text-muted whitespace-nowrap">My team</span>
         <select id="team-select" name="team_key" class="select min-w-0"
           hx-get="{{ matchup_url }}"
           hx-target="#projection-matchup"

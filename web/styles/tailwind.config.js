@@ -27,9 +27,11 @@ module.exports = {
         inj: "var(--inj)",
       },
       fontFamily: {
-        sans: ['"IBM Plex Sans"', "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
-        mono: ['"IBM Plex Mono"', "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
-        cond: ['"Barlow Condensed"', '"Arial Narrow"', "sans-serif-condensed", "sans-serif"],
+        sans: ['"Bricolage Grotesque"', "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        mono: ['"DM Mono"', "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+        // "cond" is the label role (nav, column heads, tags). Since the 2026-12 cardboard
+        // reskin it is DM Mono in caps; the name stays so templates don't change.
+        cond: ['"DM Mono"', "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
     },
   },

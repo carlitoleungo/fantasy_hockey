@@ -146,3 +146,8 @@ the fallback is captured fixtures, listed as an idea in `docs/TODO.md`.
 - **New Tailwind classes need a rebuild.** The committed `web/static/app.css` only contains
   classes Tailwind found in `web/templates/**`; a class added without `npm run build` silently
   does nothing.
+- **`font-cond` / `.label-cond` is DM Mono now, not a condensed face** (2026-12-04 reskin). The
+  name stayed to avoid churn. DM Mono is much wider than Barlow Condensed, so label sizes were cut
+  by about 1.5 px and phone rows shrink the puck and meta line (`.pg-top`); check long names on a
+  390 px phone after touching that row. Weights the font files don't have (DM Mono 600/700) are
+  not faked because `body` sets `font-synthesis-weight: none`, so they render at 500.

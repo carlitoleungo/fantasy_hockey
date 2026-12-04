@@ -6,7 +6,7 @@
 <main class="max-w-6xl mx-auto px-4 pt-5 pb-10 flex flex-col gap-4">
   <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
     <div>
-      <h1 class="text-[22px] leading-tight font-bold text-strong">Weekly Leaderboard</h1>
+      <h1 class="page-title">Weekly Leaderboard</h1>
       <p class="mt-1 text-[13.5px] text-muted max-w-3xl">Every team against every category for one week. Darker cells rank higher in the league; pale cells are weak spots.</p>
     </div>
     {% if weeks %}
@@ -15,7 +15,7 @@
            select's change event, which htmx turns into the fragment swap. #}
         <div class="flex items-center gap-2"
           x-data="{ i: {{ weeks | length - 1 }}, last: {{ weeks | length - 1 }} }">
-          <label for="week-select" class="label-cond text-xs text-dim">Week</label>
+          <label for="week-select" class="label-cond flabel text-[11px] text-muted">Week</label>
           <div class="seg seg-step">
             <button type="button" class="seg-btn" aria-label="Previous week"
               :disabled="i === 0"

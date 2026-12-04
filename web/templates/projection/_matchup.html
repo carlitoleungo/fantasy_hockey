@@ -1,4 +1,4 @@
-{% from "_components.html" import pos_chips, status_tag %}
+{% from "_components.html" import pos_chips, status_tag, card_bar %}
 {# Swapped into #projection-matchup (a flex column) by htmx, so every top-level element
    here is one block of the page. #}
 {% if not has_matchup %}
@@ -31,6 +31,7 @@
 
   {# Category comparison: winner shaded + bold, loser dimmed, CLOSE on margins under 10 %. #}
   <div class="grid-panel" data-categories="{{ key }}"{% if key == "count" %} id="pj-categories"{% endif %}>
+    {{ card_bar("Categories", "Catégories", v.comparison | length) }}
     <div class="grid-bar border-b border-line">
       <span><b>{{ v.comparison | length }}</b> categories · projected week totals</span>
       <span><span class="pj-close">CLOSE</span> = within {{ close_pct }}%, worth a roster move</span>
@@ -51,7 +52,7 @@
           {% set width = [50, r.margin * 160] | min %}
           <tr data-category="{{ r.category }}">
             <td class="l">
-              <span class="label-cond text-[14px] text-strong" title="{{ r.category }}">{{ abbr.get(r.category, r.category) }}</span>
+              <span class="label-cond text-[12.5px] text-strong" title="{{ r.category }}">{{ abbr.get(r.category, r.category) }}</span>
               {%- if abbr.get(r.category, r.category) != r.category %}<span class="hidden sm:inline font-sans text-[12.5px] text-muted ml-2">{{ r.category }}</span>{% endif %}
               {%- if r.close %} <span class="pj-close ml-1.5">CLOSE</span>{% endif %}
             </td>
@@ -66,6 +67,12 @@
             </td>
           </tr>
         {% endfor %}
+        <tr class="tot" data-row="cats-won">
+          <td class="l">Cats won</td>
+          <td>{{ v.my_wins }}</td>
+          <td>{{ v.opp_wins }}</td>
+          <td class="l hidden md:table-cell font-mono text-[12px] text-muted" style="font-weight:400">{{ v.ties }} tied</td>
+        </tr>
       </tbody>
     </table>
     <div class="grid-bar border-t border-line">
@@ -80,7 +87,7 @@
   <div class="flex flex-col gap-4" x-data="{ skipDtd: false }" :class="skipDtd && 'skip-dtd'">
     {% if outcomes.skip %}
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span class="label-cond text-xs text-dim">Day-to-day ({{ dtd_count }})</span>
+        <span class="label-cond text-[11px] text-dim">Day-to-day ({{ dtd_count }})</span>
         <div class="seg" role="radiogroup" aria-label="Day-to-day and game-time-decision players">
           <label><input type="radio" class="sr-only peer" name="pj-dtd" value="count" checked @change="skipDtd = false"><span class="seg-opt">Count them</span></label>
           <label><input type="radio" class="sr-only peer" name="pj-dtd" value="skip" @change="skipDtd = true"><span class="seg-opt">Leave out</span></label>
@@ -104,8 +111,9 @@
 
   {% macro roster_grid(label, rows, columns) %}
     <div class="grid-panel pj-roster" data-section="{{ label }}">
+      {{ card_bar(label, {"Skaters": "Patineurs", "Goalies": "Gardiens"}.get(label), rows | length) }}
       <div class="grid-bar border-b border-line">
-        <span><b>{{ label }}</b> · {{ rows | length }} · projected rest of week{% if rows | selectattr("out") | list %} · ruled-out players count 0{% endif %}</span>
+        <span>Projected rest of week{% if rows | selectattr("out") | list %} · ruled-out players count 0{% endif %}</span>
         <span class="hidden md:inline">GR = games left</span>
       </div>
       {# Desktop and tablet: one row per player. #}
@@ -125,7 +133,7 @@
               <tr class="{% if p.out or not p.games_left %}pj-idle{% endif %}{% if p.dtd %} pj-dtd{% endif %}">
                 <td class="l sticky-col" title="{{ p.player_name }}">
                   <span class="font-sans font-semibold text-sm text-strong">{{ short_name(p.player_name) }}</span>
-                  <span class="label-cond text-[13px] text-muted ml-1.5">{{ p.team_abbr }}</span>
+                  <span class="label-cond text-[11.5px] text-muted ml-1.5">{{ p.team_abbr }}</span>
                   <span class="ml-1.5">{{ pos_chips(p.position) }}</span>
                   {% if p.on_ir and not p.status.startswith("IR") %}<span class="ml-1.5" title="In an IR roster slot: scores nothing">{{ status_tag("IR", false) }}</span>{% endif %}
                   {% if p.status %}<span class="ml-1.5">{{ status_tag(p.status, false) }}</span>{% endif %}
@@ -136,6 +144,15 @@
                 {% endfor %}
               </tr>
             {% endfor %}
+            {# Totals line: counting stats summed over players who can score; rates don't add up. #}
+            {% set live = rows | rejectattr("out") | list %}
+            <tr class="tot" data-row="totals">
+              <td class="l sticky-col">Totals</td>
+              <td>{{ live | sum(attribute="games_left") }}</td>
+              {% for c in columns %}
+                <td>{% if is_rate_stat(c.name) %}<span class="dash">—</span>{% else %}{{ fmt(c.name, live | map(attribute="stats") | map(attribute=c.name) | sum) }}{% endif %}</td>
+              {% endfor %}
+            </tr>
           </tbody>
         </table>
       </div>
@@ -150,7 +167,7 @@
           <div class="pg-row{% if p.out or not p.games_left %} pj-idle{% endif %}{% if p.dtd %} pj-dtd{% endif %}">
             <div class="pg-top">
               <span class="pg-name font-semibold text-[13.5px] text-strong" title="{{ p.player_name }}">{{ short_name(p.player_name) }}</span>
-              <span class="label-cond text-[12px] text-muted flex-none">{{ p.team_abbr }}</span>
+              <span class="label-cond text-[11px] text-muted flex-none">{{ p.team_abbr }}</span>
               <span class="flex-none">{{ pos_chips(p.position) }}</span>
               {% if p.on_ir and not p.status.startswith("IR") %}<span class="flex-none" title="In an IR roster slot: scores nothing">{{ status_tag("IR", false) }}</span>{% endif %}
               {% if p.status %}<span class="flex-none">{{ status_tag(p.status, false) }}</span>{% endif %}
@@ -178,7 +195,7 @@
   {% endmacro %}
 
   <section class="flex flex-col gap-3 mt-2" x-data="{ tab: 'me' }" aria-labelledby="pj-breakdown-h">
-    <h2 id="pj-breakdown-h" class="label-cond text-[15px] text-strong">Roster Breakdown</h2>
+    <h2 id="pj-breakdown-h" class="label-cond text-[13px] text-strong">Roster Breakdown</h2>
     <div class="tabs" role="tablist">
       <button type="button" role="tab" class="tab" aria-selected="true" :aria-selected="(tab === 'me').toString()" @click="tab = 'me'">
         <span class="tab-name">{{ my_team_name }}</span><span class="tab-n">{{ my_breakdown | length }}</span>

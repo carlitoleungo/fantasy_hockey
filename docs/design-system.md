@@ -1,7 +1,7 @@
 # Design system
 
-The visual direction for the UI redesign. `docs/ui-brief.md` says **what** each page does; this file
-says **how it looks**. Settled with the owner on 2026-11-05 after three rounds of moodboards.
+The visual direction for the UI. `docs/ui-brief.md` says **what** each page does; this file
+says **how it looks**. Layout settled with the owner on 2026-11-05; reskinned to the cardboard look on 2026-12-04.
 
 Mockups (private claude.ai artifacts, owner access):
 - Waiver Wire, desktop and phone: https://claude.ai/artifact/13huj8FN8Cw4CM9Ay2CJqX
@@ -9,10 +9,12 @@ Mockups (private claude.ai artifacts, owner access):
 
 ## Direction in one line
 
-A **modern pro terminal** (think a stock screener, not a sports app): navy panels, sans for names,
-mono for every number, one blue accent. Two borrowed details give it a hockey/sport feel without
-jerseys or flames: **F1-timing position blocks** and **condensed caps labels**. Rank is shown by
-**shading the cell**, never by colouring the number.
+**Cardboard reskin (2026-12-04).** A retro-modern look "between atuin.sh and oxide.computer",
+dressed as the back of a 1970s hockey card: cream stock and navy ink in light, warm umber
+"cardboard" with a sage accent in dark. Bricolage Grotesque for names and titles, DM Mono for
+every number and label. Rank is still shown by **shading the cell**, never by colouring the number.
+Mockups and every option considered: https://claude.ai/artifact/TM9Evk2e4WfSqp751m4sv7 (combo 1,
+cardboard dark, round 3 card details). The earlier navy "pro terminal" palette is in git history.
 
 ## Principles
 
@@ -21,94 +23,82 @@ jerseys or flames: **F1-timing position blocks** and **condensed caps labels**. 
    bold on the best. Win/loss reuses the same shade for the winner and dims the loser.
 3. **Nothing relies on red vs green.** Direction uses arrows (▲ ▼) as well as colour; injuries use
    a filled tag for IR/OUT and an outlined one for DTD.
-4. **One accent.** Blue marks selection, the top pick, and "you". Everything else is neutral,
+4. **One accent.** Accent marks selection, the top pick, and "you". Everything else is neutral,
    except position chips, which have their own five colours (owner's call, 2026-11-08).
-5. **No decoration without a job.** Row colour stripes were tried and dropped until there's a
-   distinct use case for them.
-6. **Light and dark are both first-class.** Dark is the reference; light mirrors it.
+5. **Card details are quiet.** Frame, grain, name bar and totals line are the only nods to the
+   card. No mascots, sweaters, team colours or cartoons.
+6. **Light and dark are both first-class.** Dark is the default; light mirrors it.
 
 ## Tokens
 
-Defined once as CSS custom properties; Tailwind classes reference them (see "Wiring" below).
+Defined once as CSS custom properties in `web/styles/app.css`; Tailwind classes reference them
+(see "Wiring" below). Dark is the default; light applies under `prefers-color-scheme: light` or
+`data-theme="light"`.
 
-| Token | Dark | Light | Use |
+| Token | Dark (cardboard) | Light (cream) | Use |
 |---|---|---|---|
-| `--bg` | `#070b12` | `#e9edf2` | Page behind the app |
-| `--app` | `#0b111b` | `#f4f6f9` | App body |
-| `--panel` | `#0f1724` | `#ffffff` | Tables, cards, header |
-| `--panel-2` | `#131d2d` | `#f3f5f8` | Row hover, table status bar |
-| `--line` | `#1f2b3e` | `#dce2ea` | Borders, header rules |
-| `--line-2` | `#162133` | `#edf0f4` | Row dividers |
-| `--fg` | `#dfe6f0` | `#1a2230` | Body text, numbers |
-| `--strong` | `#ffffff` | `#0b111b` | Names, headings, best cell |
-| `--muted` | `#8190a6` | `#5d6a7c` | Labels, meta |
-| `--dim` | `#56647a` | `#97a2b1` | Em dashes, losing values |
-| `--accent` | `#3d8bff` | `#1f5fbf` | Selection, top pick, "you" |
-| `--accent-soft` | `#132745` | `#e3ecfa` | Selected row / chip fill |
-| `--pos-bg` / `--pos-fg` | `#fff` / `#070b12` | `#0b111b` / `#fff` | Position blocks |
-| `--h4` … `--h1` | accent at 55 / 32 / 16 / 6 % | accent at 42 / 24 / 12 / 5 % | Rank shading, best → worst |
-| `--up` | `#4cc3ff` | `#0b6fb0` | ▲ rank change, HOT tag |
-| `--down` | `#ffa04d` | `#b85600` | ▼ rank change, COLD tag |
-| `--dtd` | `#ffb547` | `#a86200` | DTD tag (outline) |
-| `--inj` | `#ff6b6b` | `#c62828` | IR / OUT tag (filled) |
-| `--pc-c` `--pc-lw` `--pc-rw` `--pc-d` `--pc-g` | `#5cc0f2` `#4fd39b` `#b99bff` `#e9c74f` `#ff86bd` | `#13729f` `#16784e` `#6b47c4` `#8a6a00` `#b23772` | Position chips C / LW / RW / D / G |
+| `--bg` | `#141110` | `#f3ead3` | Page behind the app |
+| `--app` | `#1a1613` | `#fefaf1` | App body |
+| `--panel` | `#211c18` | `#fbf6ea` | Tables, cards, header |
+| `--panel-2` | `#26201b` | `#f5edd8` | Row hover, table status bar |
+| `--line` | `#3b332b` | `#073642` | Borders, card outline |
+| `--line-2` | `#2b241f` | `#e6dfcb` | Row dividers |
+| `--fg` | `#e3dacb` | `#15323b` | Body text, numbers |
+| `--strong` | `#f6efe2` | `#073642` | Names, headings, card frame, header rules |
+| `--muted` | `#9c9080` | `#586e75` | Labels, meta |
+| `--dim` | `#655a4f` | `#a3a897` | Em dashes, losing values |
+| `--accent` / `--accent-fg` | `#a9b892` / `#1a1613` | `#1b6395` / `#fefaf1` | Selection, top pick, "you"; text on accent |
+| `--accent-soft` | `#2c2f22` | `#dbe7ee` | Selected row / chip fill |
+| `--pos-bg` / `--pos-fg` | `#f6efe2` / `#1a1613` | `#073642` / `#f5edd8` | Position pucks, name bar |
+| `--h4` … `--h1` | sage at 36 / 21 / 11 / 4.5 % | blue at 34 / 20 / 10 / 4 % | Rank shading, best → worst |
+| `--up` `--down` `--dtd` `--inj` | `#8db5b1` `#e0a060` `#e2c48a` `#e0784a` | `#1b6395` `#b85600` `#9a6a00` `#a43d12` | ▲ / ▼, DTD outline, IR/OUT fill |
+| `--pc-c` `--pc-lw` `--pc-rw` `--pc-d` `--pc-g` | `#7fb0d8` `#b5c46a` `#b9a3f0` `#e2c48a` `#e89a7a` | `#1b6395` `#586500` `#6c4bb0` `#8a6400` `#a43d12` | Position chips C / LW / RW / D / G |
+| `--grain` | cream at 4.5 % | navy at 5 % | Card-stock dot grain on panels |
 
-```css
-:root {                         /* dark is the default */
-  color-scheme: dark;
-  --bg:#070b12; --app:#0b111b; --panel:#0f1724; --panel-2:#131d2d;
-  --line:#1f2b3e; --line-2:#162133;
-  --fg:#dfe6f0; --strong:#fff; --muted:#8190a6; --dim:#56647a;
-  --accent:#3d8bff; --accent-soft:#132745;
-  --pos-bg:#fff; --pos-fg:#070b12;
-  --h4:rgb(61 139 255/.55); --h3:rgb(61 139 255/.32); --h2:rgb(61 139 255/.16); --h1:rgb(61 139 255/.06);
-  --up:#4cc3ff; --down:#ffa04d; --dtd:#ffb547; --inj:#ff6b6b;
-}
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    color-scheme: light;
-    --bg:#e9edf2; --app:#f4f6f9; --panel:#fff; --panel-2:#f3f5f8;
-    --line:#dce2ea; --line-2:#edf0f4;
-    --fg:#1a2230; --strong:#0b111b; --muted:#5d6a7c; --dim:#97a2b1;
-    --accent:#1f5fbf; --accent-soft:#e3ecfa;
-    --pos-bg:#0b111b; --pos-fg:#fff;
-    --h4:rgb(31 95 191/.42); --h3:rgb(31 95 191/.24); --h2:rgb(31 95 191/.12); --h1:rgb(31 95 191/.05);
-    --up:#0b6fb0; --down:#b85600; --dtd:#a86200; --inj:#c62828;
-  }
-}
-/* repeat the light block under :root[data-theme="light"] if a manual toggle is added */
-```
+Never hard-code `#fff` on an accent fill: use `--accent-fg` (dark mode's accent is light).
 
 ### Type
 
 | Role | Face | Where |
 |---|---|---|
-| Sans | IBM Plex Sans 400/500/600/700 | Names, headings, sentences |
-| Mono | IBM Plex Mono 400/500/600 | Every number, meta lines, status bars |
-| Condensed | Barlow Condensed 500/600/700, caps, `letter-spacing: .1em` | Nav, column headers, filter labels, tags, position blocks |
+| Sans | Bricolage Grotesque 500/600/700/800 | Names, headings, sentences; 800 for page titles (`.page-title`, 30/38 px) and big numbers |
+| Mono | DM Mono 400/500 | Every number, meta lines, status bars |
+| Label (`font-cond`, `.label-cond`) | DM Mono 500, caps, `letter-spacing: .08em` | Nav, column headers, filter labels, tags |
 
-Scale: 12 (meta) · 13 (table numbers) · 14 (names, body) · 22 (page title) · 34 (landing headline only).
+The Tailwind family is still called `cond` (it was Barlow Condensed) so templates didn't churn;
+it now points at DM Mono. `font-synthesis-weight: none` stops browsers faking bold weights.
+Filter labels get a sage `❯` prompt (`.flabel`).
+
+Scale: 11 (labels, meta) · 13 (table numbers) · 14 (names, body) · 30/38 (page title).
 Numbers are right-aligned with `font-variant-numeric: tabular-nums`; counting stats are integers,
 rate stats (SV%, GAA) two or three decimals, missing values an em dash in `--dim`.
 
-All three are self-hosted (`web/static/fonts/`, latin + latin-ext, SIL OFL licences alongside),
+Both faces are self-hosted (`web/static/fonts/`, latin + latin-ext, SIL OFL licences alongside),
 copied from `@fontsource` by `web/styles/copy-fonts.mjs`.
 
 ### Spacing and shape
 
 - 4 px base. Table rows 36 px tall (32 on the Leaderboard), cell padding 0 × 10 px.
-- Radius: 2–3 px on blocks and tags, 4 px on chips and buttons, 6–8 px on panels. No pills except
-  small status pills.
+- Radius: 2–3 px on tags, 4 px on chips and buttons, **9 px die-cut corners** on framed panels.
 - Borders 1 px `--line`. No shadows.
+
+### Card details
+
+| Piece | Spec |
+|---|---|
+| **Card frame** | `.grid-panel`: 1 px `--strong` border, 9 px radius, a second 1 px `--line` outline 3 px outside it, and a faint dot grain (`--grain`). |
+| **Name bar** | Macro `card_bar(title, title_fr, no)` in `_components.html`: a `--pos-bg` bar with the English title in caps, a muted French title (`lang="fr"`) like O-Pee-Chee's bilingual backs, and a boxed `No. 43` on the right (count, week, or category total). First child of each main panel. |
+| **Totals line** | `tr.tot`: 3 px double `--strong` rule above, label in sans caps. Projection uses it for "Cats won" and the roster "Totals" (rate stats show a dash). |
+| **Puck** | `.pos` is a 26 px round puck (22 px in phone rows); `.pos-brand` keeps the square FH mark. |
 
 ## Components
 
 | Component | Spec |
 |---|---|
 | **App bar** | 52 px, `--panel`, bottom `--line`. Brand = "FH" position block + "Fantasy Hockey". League name in a mono outlined chip. Nav in condensed caps; active item has a 2 px `--accent` underline. |
-| **Position block** | 26 × 22 px, condensed 700 15 px, `--pos-bg`/`--pos-fg`. Blue (`--accent`) for the top pick or your own team. Leads every ranked list. |
+| **Position puck** | 26 px circle, DM Mono 500 12 px, `--pos-bg`/`--pos-fg`. Accent for the top pick or your own team. Leads every ranked list. |
 | **Filter chip** | Mono 12.5 px, 1 px border, 4 px radius. Selected: `--accent-soft` fill + `--accent` border. |
-| **Segmented toggle** | Season / Last 30 days / Rest of week, week ‹ › picker. Selected segment filled `--accent`, white text. |
+| **Segmented toggle** | Season / Last 30 days / Rest of week, week ‹ › picker. Selected segment filled `--accent`, `--accent-fg` text. |
 | **Tabs** | Condensed caps with a mono count (`SCREEN 248`). Active = `--strong` + accent underline. |
 | **Data grid** | Panel with a mono status bar on top (count, filters, period, legend) and a footer (pagination, notes). First column sticky. Ranked-on columns get an accent underline in the header. |
 | **Phone grid** (below `md`) | **No sideways scrolling: the stats are the point of the screen.** Each player is two lines: position block, name, team, position chips and status on top; every ranked stat on one shaded line underneath, lined up under a single header (`--n` columns). At 9+ stats the numbers drop to 11 px. The name line ends with `14 GP · 3 left` (games played last 30, games left this week). Rest of week values show one decimal. Classes `.pg-head`, `.pg-row`, `.pg-cells`. Chosen over a squeezed one-line table and a heat strip (mockups: https://claude.ai/artifact/HKCmHiRGreZQNkx6r8f6BN, option B2). |
@@ -144,7 +134,7 @@ Decided with the owner on 2026-11-05: built Tailwind, self-hosted fonts, follow 
 - **Shading:** `analysis.waiver_ranking.shade_levels` returns a 0–4 level per cell, computed across
   the whole ranked pool (not the page) so shades don't shift when paging; templates add `s{level}`.
 - **Order:** redesign page by page, Waiver Wire first (done); check live and `/demo/*` for each.
-  Shared pieces are Jinja macros in `web/templates/_components.html` (`pos_chips` so far).
+  Shared pieces are Jinja macros in `web/templates/_components.html` (`pos_chips`, `card_bar`).
 - **Dynamic class names** (`pchip-{{ pos }}`, `s{{ level }}`) must be in the `safelist` in
   `tailwind.config.js`, or the build drops them.
 

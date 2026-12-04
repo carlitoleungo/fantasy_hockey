@@ -1,9 +1,11 @@
 {% from "overview/_macros.html" import stat_value, stat_label %}
+{% from "_components.html" import card_bar %}
 {% if ranked is not none and not ranked.empty %}
 {% set n = stat_cols | length %}
 {% set flipped = [] %}
 {% for col in stat_cols if col in lower_is_better %}{% set _ = flipped.append(stat_abbrev.get(col, col)) %}{% endfor %}
 <div class="grid-panel">
+  {{ card_bar("Leaderboard", "Classement", "Wk " ~ week) }}
   <div class="grid-bar border-b border-line">
     <span><b>{{ team_count }}</b> teams · week <b>{{ week }}</b> totals</span>
     <span class="legend" aria-label="Cell shading: darker ranks higher in the league">worse <i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i> better</span>

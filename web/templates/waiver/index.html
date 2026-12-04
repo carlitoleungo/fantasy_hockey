@@ -5,7 +5,7 @@
 {% block content %}
 <main class="max-w-6xl mx-auto px-4 pt-5 pb-10 flex flex-col gap-4">
   <div>
-    <h1 class="text-[22px] leading-tight font-bold text-strong">Waiver Wire</h1>
+    <h1 class="page-title">Waiver Wire</h1>
     <p class="mt-1 text-[13.5px] text-muted max-w-3xl">Available players ranked across the categories you pick. Lower composite rank is better. Last 30 days separates hot streaks from steady producers; Rest of week projects that pace over the games each player has left.</p>
   </div>
 
@@ -28,7 +28,7 @@
     <!-- Position: "All" (no filter) or one/more specific positions -->
     <fieldset class="flex items-center gap-2 min-w-0 max-w-full">
       <legend class="sr-only">Position</legend>
-      <span class="label-cond text-xs text-dim" aria-hidden="true">Pos</span>
+      <span class="label-cond flabel text-[11px] text-muted" aria-hidden="true">Pos</span>
       <div class="flex gap-[3px] overflow-x-auto">
         {% for pos in ["All", "C", "LW", "RW", "D", "G"] %}
           <label>
@@ -48,7 +48,7 @@
     <!-- Period: the streak-vs-consistency toggle -->
     <fieldset class="flex items-center gap-2">
       <legend class="sr-only">Rank by period</legend>
-      <span class="label-cond text-xs text-dim" aria-hidden="true">Period</span>
+      <span class="label-cond flabel text-[11px] text-muted" aria-hidden="true">Period</span>
       <div class="seg">
         {% for period in ["Season", "Last 30 days", "Rest of week"] %}
           <label>
@@ -63,7 +63,7 @@
     <!-- Categories to rank on -->
     <fieldset class="flex items-center gap-2 min-w-0 max-w-full">
       <legend class="sr-only">Categories to rank on</legend>
-      <span class="label-cond text-xs text-dim whitespace-nowrap" aria-hidden="true">Rank on</span>
+      <span class="label-cond flabel text-[11px] text-muted whitespace-nowrap" aria-hidden="true">Rank on</span>
       <div class="flex flex-wrap gap-[3px]">
         {% for stat in stat_cols %}
           <label>
