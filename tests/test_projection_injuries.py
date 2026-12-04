@@ -129,3 +129,26 @@ def test_no_toggle_without_day_to_day_players(client):  # noqa: F811
     assert "Day-to-day (" not in body
     assert 'data-categories="skip"' not in body
     assert 'id="pj-categories"' in body
+
+
+# ---------------------------------------------------------------------------
+# IR-slot players: shown on the page, counting nothing
+# ---------------------------------------------------------------------------
+
+def test_ir_slot_player_adds_nothing_even_when_healthy():
+    roster = [{"player_key": "p.1", "team_abbr": "EDM", "status": "", "on_ir": True}]
+    result = projection.project_team_stats({"Goals": 5.0}, roster, LASTMONTH, REMAINING, CATEGORIES)
+    assert result["Goals"] == pytest.approx(5.0)
+
+
+def test_ir_slot_player_is_listed_tagged_and_dimmed(client):  # noqa: F811
+    my_roster = [
+        {"player_key": "p.one", "player_name": "Stashed Player", "team_abbr": "EDM",
+         "display_position": "C", "roster_slot": "IR+", "status": "", "on_ir": True},
+        {"player_key": "p.wing", "player_name": "Fine Player", "team_abbr": "EDM",
+         "display_position": "LW", "roster_slot": "LW", "status": ""},
+    ]
+    body = _run(client, my_roster).text
+
+    row = re.search(r"<tr[^>]*>\s*<td[^>]*title=\"Stashed Player\".*?</tr>", body, flags=re.S).group(0)
+    assert "pj-idle" in row and ">IR<" in row and "—" in row

@@ -23,13 +23,14 @@ def load(filename: str) -> dict:
 # get_team_roster
 # ---------------------------------------------------------------------------
 
-def test_get_team_roster_excludes_ir():
-    """IR+ player (nhl.p.5) must not appear in the result."""
+def test_get_team_roster_flags_ir_slot_players():
+    """The IR+ player (nhl.p.5) is returned, flagged on_ir; others are not."""
     with patch("data.roster._get", return_value=load("team_roster.json")):
         result = roster_module.get_team_roster(SESSION, TEAM_KEY, week=20)
 
-    keys = [p["player_key"] for p in result]
-    assert "nhl.p.5" not in keys
+    by_key = {p["player_key"]: p for p in result}
+    assert by_key["nhl.p.5"]["on_ir"] is True
+    assert not any(p["on_ir"] for k, p in by_key.items() if k != "nhl.p.5")
 
 
 def test_get_team_roster_includes_bench():
@@ -42,11 +43,11 @@ def test_get_team_roster_includes_bench():
 
 
 def test_get_team_roster_count():
-    """Fixture has 5 players: 3 active + 1 BN + 1 IR+ → should return 4."""
+    """Fixture has 5 players: 3 active + 1 BN + 1 IR+; all 5 are returned."""
     with patch("data.roster._get", return_value=load("team_roster.json")):
         result = roster_module.get_team_roster(SESSION, TEAM_KEY, week=20)
 
-    assert len(result) == 4
+    assert len(result) == 5
 
 
 def test_get_team_roster_fields():
@@ -69,8 +70,8 @@ def test_get_team_roster_single_player_handled():
     assert result[0]["player_key"] == "nhl.p.1"
 
 
-def test_get_team_roster_all_ir_slots_excluded():
-    """All IR_SLOTS variants are excluded."""
+def test_get_team_roster_all_ir_slots_flagged():
+    """Every IR_SLOTS variant is returned with on_ir=True."""
     response = {
         "fantasy_content": {
             "team": {
@@ -95,7 +96,8 @@ def test_get_team_roster_all_ir_slots_excluded():
     with patch("data.roster._get", return_value=response):
         result = roster_module.get_team_roster(SESSION, TEAM_KEY, week=20)
 
-    assert result == []
+    assert len(result) == 4
+    assert all(p["on_ir"] for p in result)
 
 
 def test_get_team_roster_url():
