@@ -87,7 +87,7 @@ copied from `@fontsource` by `web/styles/copy-fonts.mjs`.
 | Piece | Spec |
 |---|---|
 | **Card frame** | `.grid-panel`: 1 px `--strong` border, 9 px radius, a second 1 px `--line` outline 3 px outside it, and a faint dot grain (`--grain`). |
-| **Name bar** | Macro `card_bar(title, title_fr, no)` in `_components.html`: a `--pos-bg` bar with the English title in caps, a muted French title (`lang="fr"`) like O-Pee-Chee's bilingual backs, and a boxed `No. 43` on the right (count, week, or category total). First child of each main panel. |
+| **Name bar** | Macro `card_bar(title, no)` in `_components.html`: a `--pos-bg` bar with the title in caps and a boxed `No. 43` on the right (count, week, or category total). First child of each main panel. |
 | **Totals line** | `tr.tot`: 3 px double `--strong` rule above, label in sans caps. Projection uses it for "Cats won" and the roster "Totals" (rate stats show a dash). |
 | **Puck** | `.pos` is a 26 px round puck (22 px in phone rows); `.pos-brand` keeps the square FH mark. |
 

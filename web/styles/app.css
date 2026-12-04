@@ -102,7 +102,6 @@
     background: var(--strong); color: var(--panel); }
   .card-bar-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     font: 700 13px theme("fontFamily.sans"); letter-spacing: .12em; text-transform: uppercase; }
-  .card-bar-fr { font-weight: 500; opacity: .6; letter-spacing: .08em; margin-left: 6px; }
   .card-bar-no { flex: none; padding: 1px 6px; border: 1px solid currentColor; font: 500 11px theme("fontFamily.mono"); letter-spacing: .04em; white-space: nowrap; }
   .grid-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding: 7px 12px;
               font: 400 11.5px theme("fontFamily.mono"); color: var(--muted); }
