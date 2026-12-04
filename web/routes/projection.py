@@ -13,7 +13,9 @@ from analysis.projection import (
     is_rate_stat,
     project_team_stats,
 )
+from analysis.season import category_ranks, completed_weeks, season_table
 from analysis.team_scores import lower_is_better_from_categories
+from analysis.win_chance import LEVELS, add_chances, weekly_swing
 from auth.oauth import make_session
 from data import demo as demo_module
 from data import players as players_module
@@ -26,6 +28,7 @@ from data.client import (
     get_teams,
 )
 from data.leagues import get_league_name
+from data.matchups import get_cached_matchups
 from db.connection import db_dep
 from web.middleware.session import CurrentUser, require_user
 from web.routes.common import get_league_key, my_team_key, shell_context
@@ -78,13 +81,15 @@ def _player_breakdown(roster, lastmonth_stats, games_remaining, enabled_stats):
         gp = lm.get("games_played", 0)
         out = is_out(player)
         stats = {}
+        pace = {}
         for stat in enabled_stats:
             if out:
                 stats[stat] = 0.0
             elif is_rate_stat(stat):
                 stats[stat] = lm.get(stat, 0.0)
             else:
-                stats[stat] = (lm.get(stat, 0.0) / gp * remaining) if gp > 0 else 0.0
+                pace[stat] = (lm.get(stat, 0.0) / gp) if gp > 0 else 0.0
+                stats[stat] = pace[stat] * remaining
         position = player.get("display_position", "")
         rows.append({
             "player_name": player["player_name"],
@@ -92,6 +97,7 @@ def _player_breakdown(roster, lastmonth_stats, games_remaining, enabled_stats):
             "team_abbr": player.get("team_abbr", ""),
             "games_left": remaining,
             "stats": stats,
+            "pace": pace,
             "is_goalie": "G" in position.split(","),
             "status": player.get("status") or "",
             # Sits in an IR slot: shows an IR tag even when healthy or only DTD.
@@ -185,6 +191,10 @@ def _matchup_impl(request: Request, session, league_key: str, my_team_key: str):
         opp_roster=opp_roster,
         lastmonth_stats=lastmonth_stats,
         games_remaining=games_remaining,
+        # Cached weekly totals for the swing and season ranks: no Yahoo call here.
+        matchups=get_cached_matchups(league_key),
+        today=date.today(),
+        waiver_url="/waiver",
     )
 
 
@@ -204,7 +214,10 @@ def _fmt_stat(name: str, value) -> str:
 
 
 def _week_dates(week_start: str, week_end: str, today: date | None = None) -> dict:
-    """Display pieces for the matchup line: 'Jan 5 – Jan 11' and, mid-week, days left."""
+    """Display pieces for the matchup line: 'Jan 5 – Jan 11' and, mid-week, days left.
+
+    `days_to_play` is what the win chance uses: the whole week before it starts,
+    0 once it has ended."""
     start = date.fromisoformat(week_start)
     end = date.fromisoformat(week_end)
     today = today or date.today()
@@ -213,11 +226,42 @@ def _week_dates(week_start: str, week_end: str, today: date | None = None) -> di
         return f"{d:%b} {d.day}"
 
     days_left = (end - today).days + 1 if start <= today <= end else None
+    if days_left is not None:
+        days_to_play = days_left
+    else:
+        days_to_play = (end - start).days + 1 if today < start else 0
     return {
         "week_range": f"{short(start)} – {short(end)}",
         "days_left": days_left,
+        "days_to_play": days_to_play,
         "today_label": f"{today:%a}",
     }
+
+
+def _working(breakdown: list[dict], banked: dict, stats: list[str], top: int = 3) -> dict:
+    """"Show the working" for each counting stat: the top contributors (pace x games
+    left = rest of week), how many more, and the banked week-to-date total."""
+    out = {}
+    for stat in stats:
+        if is_rate_stat(stat):
+            continue
+        live = [p for p in breakdown if not p["out"] and p["games_left"]]
+        live.sort(key=lambda p: p["stats"].get(stat, 0.0), reverse=True)
+        lead = [
+            {"name": p["player_name"], "pace": p["pace"].get(stat, 0.0),
+             "games": p["games_left"], "total": p["stats"].get(stat, 0.0)}
+            for p in live[:top] if p["stats"].get(stat, 0.0) != 0
+        ]
+        to_come = sum(p["stats"].get(stat, 0.0) for p in live)
+        rest = to_come - sum(r["total"] for r in lead)
+        out[stat] = {
+            "lead": lead,
+            "more": max(0, len(live) - len(lead)),
+            "rest": rest,
+            "banked": banked.get(stat, 0.0),
+            "to_come": to_come,
+        }
+    return out
 
 
 def _render_matchup(
@@ -236,6 +280,9 @@ def _render_matchup(
     opp_roster,
     lastmonth_stats,
     games_remaining,
+    matchups: pd.DataFrame | None = None,
+    today: date | None = None,
+    waiver_url: str = "/waiver",
 ):
     """Project both teams, tally categories, and render the matchup fragment.
 
@@ -244,6 +291,18 @@ def _render_matchup(
     week-to-date) and hand them here for identical compute + render.
     """
     lower = lower_is_better_from_categories(stat_categories)
+    dates = _week_dates(week_start, week_end, today)
+
+    # Win chance needs the league's weekly swing; season ranks feed the strip. Both
+    # come from cached weekly totals, so without them the page just leaves them out.
+    swing, ranks, n_teams = None, {}, 0
+    if matchups is not None and not matchups.empty:
+        weeks = [w for w in completed_weeks(matchups) if w < current_week] or completed_weeks(matchups)
+        swing = weekly_swing(matchups, weeks)
+        season = season_table(matchups, weeks, lower)
+        n_teams = len(season)
+        if my_team_name in set(season["team_name"]):
+            ranks = category_ranks(season, my_team_name, enabled_stats, lower)
 
     def outcome(skip_day_to_day: bool) -> dict:
         """Projected comparison and tally, counting or leaving out DTD/GTD players."""
@@ -270,7 +329,23 @@ def _render_matchup(
             for r in comparison
         ]
         counts = tally(pd.DataFrame(sim_rows), my_team_name, opponent_name)
+        week_chance = None
+        if swing:
+            week_chance = add_chances(comparison, swing, dates["days_to_play"], lower)
+        else:
+            for r in comparison:
+                r.update({"chance": None, "level": None, "gap": None})
+        # Targets: weak spots over the season (bottom third) that are still in play
+        # this week (Protect or Chase). They feed "Find pickups".
+        weak_from = -(-2 * n_teams // 3)  # ceil(2n/3)
+        targets = [
+            r["category"] for r in comparison
+            if ranks.get(r["category"], 0) >= weak_from > 0
+            and (r.get("level") or {}).get("key") in ("protect", "chase")
+        ]
         return {
+            "week_chance": week_chance,
+            "targets": targets,
             "comparison": comparison,
             "my_wins": counts[my_team_name],
             "ties": counts["Tie"],
@@ -316,7 +391,12 @@ def _render_matchup(
         {
             "has_matchup": True,
             "current_week": current_week,
-            **_week_dates(week_start, week_end),
+            **dates,
+            "ranks": ranks,
+            "waiver_url": waiver_url,
+            "levels": [{"key": k, "icon": i, "label": lab} for k, _, i, lab in LEVELS],
+            "n_teams": n_teams,
+            "working": _working(my_breakdown, my_current, enabled_stats),
             "abbr": abbr,
             "fmt": _fmt_stat,
             "is_rate_stat": is_rate_stat,
@@ -428,4 +508,8 @@ def demo_projection_matchup(
         opp_roster=opp_roster,
         lastmonth_stats=lastmonth_stats,
         games_remaining=games_remaining,
+        # The demo snapshot was taken at the start of its week: show it as Monday.
+        matchups=demo_module.get_matchups(),
+        today=date.fromisoformat(scoreboard["week_start"]),
+        waiver_url="/demo/waiver",
     )

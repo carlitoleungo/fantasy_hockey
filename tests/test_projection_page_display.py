@@ -39,7 +39,7 @@ def _render(client, ctx=None, pair=None) -> str:
 
 
 def _row(body: str, category: str) -> str:
-    m = re.search(r'<tr data-category="' + re.escape(category) + r'">(.*?)</tr>', body, re.S)
+    m = re.search(r'<tr data-category="' + re.escape(category) + r'"[^>]*>(.*?)</tr>', body, re.S)
     assert m, category
     return m.group(1)
 
@@ -87,7 +87,14 @@ def test_fmt_stat(name, value, expected):
 
 def test_week_dates_mid_week_counts_today():
     d = _week_dates("2026-11-09", "2026-11-15", today=date(2026, 11, 11))
-    assert d == {"week_range": "Nov 9 – Nov 15", "days_left": 5, "today_label": "Wed"}
+    assert d == {
+        "week_range": "Nov 9 – Nov 15", "days_left": 5, "days_to_play": 5, "today_label": "Wed",
+    }
+
+
+def test_week_dates_days_to_play_before_and_after_the_week():
+    assert _week_dates("2026-01-05", "2026-01-11", today=date(2026, 1, 1))["days_to_play"] == 7
+    assert _week_dates("2026-01-05", "2026-01-11", today=date(2026, 11, 11))["days_to_play"] == 0
 
 
 def test_week_dates_outside_the_week_has_no_days_left():
@@ -96,29 +103,18 @@ def test_week_dates_outside_the_week_has_no_days_left():
 
 # --- rendered fragment ---------------------------------------------------------------
 
-def test_verdict_blocks_show_counts_and_team_names(client):
+def test_scoreboard_shows_counts_and_team_names(client):
     body = _render(client)
     # Alpha (mine) out-projects Bravo in both categories.
-    verdict = body[body.index('class="pj-verdict"'):body.index('id="pj-categories"')]
-    assert re.search(r'pj-me">\s*<span class="pj-n">2<', verdict)
-    assert re.search(r'pj-tie">\s*<span class="pj-n">0<', verdict)
-    assert re.search(r'pj-opp">\s*<span class="pj-n">0<', verdict)
-    assert "My wins" in verdict and "Their wins" in verdict and "Zellmannator" in verdict
+    score = body[body.index('class="pj-score"'):body.index('id="pj-categories"')]
+    assert re.search(r'data-side="me">2<', score)
+    assert re.search(r'data-side="opp">0<', score)
+    assert "Zellmannator" in score
 
 
-def test_close_category_gets_close_tag_and_wide_one_does_not(client):
-    ctx = _make_context()
-    # Bank 10 goals each: Goals 11.5 vs 10.6 (close); Assists 2.4 vs 0.8 (not close).
-    for row in ctx["live_stats_rows"]:
-        row["Goals"] = 10.0
-    body = _render(client, ctx=ctx)
-    assert "CLOSE" in _row(body, "Goals")
-    assert "CLOSE" not in _row(body, "Assists")
-
-
-def test_category_cells_show_abbreviation_and_full_name(client):
+def test_category_cells_show_abbreviation_with_full_name_on_hover(client):
     row = _row(_render(client), "Goals")
-    assert ">G<" in row and ">Goals<" in row
+    assert 'title="Goals">G<' in row
 
 
 def test_roster_tabs_hold_both_teams_my_team_first(client):

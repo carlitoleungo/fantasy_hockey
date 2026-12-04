@@ -34,6 +34,11 @@
 
   {# Phones: the filters fold into one summary bar; Edit opens them in a bottom sheet.
      Desktop shows the same form inline. One form either way, so htmx sees one set of inputs. #}
+  {# Links can preselect: ?stats=Hits&stats=Blocks&period=Rest+of+week (Projection's
+     Find pickups). With stats given, the table loads straight away. #}
+  {% set pre_stats = request.query_params.getlist("stats") | select("in", stat_cols) | list %}
+  {% set pre_period = request.query_params.get("period") %}
+  {% set pre_period = pre_period if pre_period in ["Season", "Last 30 days", "Rest of week"] else "Season" %}
   <div class="contents" x-data="waiverFilters" @keydown.escape.window="open = false">
   <button type="button" class="wf-sum md:hidden" data-testid="waiver-filter-summary"
     @click="open = true" :aria-expanded="open.toString()" aria-controls="waiver-filters">
@@ -49,7 +54,7 @@
     @change="read()"
     hx-post="{{ form_action }}"
     hx-target="#waiver-table-container"
-    hx-trigger="change"
+    hx-trigger="change{% if pre_stats %}, load{% endif %}"
     hx-indicator="#waiver-table-container"
     hx-on:change="document.getElementById('page-input').value='0'">
 
@@ -89,7 +94,7 @@
         {% for period in ["Season", "Last 30 days", "Rest of week"] %}
           <label>
             <input type="radio" name="period" value="{{ period }}" class="sr-only peer"
-              {% if period == "Season" %}checked{% endif %}>
+              {% if period == pre_period %}checked{% endif %}>
             <span class="seg-opt">{{ period }}</span>
           </label>
         {% endfor %}
@@ -103,7 +108,7 @@
       <div class="flex flex-wrap gap-[3px]">
         {% for stat in stat_cols %}
           <label>
-            <input type="checkbox" name="stats" value="{{ stat }}" class="sr-only peer">
+            <input type="checkbox" name="stats" value="{{ stat }}" class="sr-only peer"{% if stat in pre_stats %} checked{% endif %}>
             <span class="chip" title="{{ stat }}">{{ stat_abbrev.get(stat, stat) }}</span>
           </label>
         {% endfor %}

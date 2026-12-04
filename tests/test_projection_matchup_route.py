@@ -137,11 +137,10 @@ def test_matchup_context_line_and_tally_cards(ctx):
     body = resp.text
     assert "base.html" not in body
     assert "<html" not in body.lower()  # bare fragment, no full page
-    assert "Week 14 vs <b>Beta</b> · Mar 23 – Mar 29" in body
-    # Three tally cards: my wins, ties, opp wins
-    assert "My wins" in body
-    assert "My wins" in body and "Their wins" in body  # my team + opponent
-    assert "Tied" in body
+    assert "Week 14 · Mar 23 – Mar 29" in body
+    # Scoreboard: my wins and theirs, with both team names
+    assert 'data-side="me"' in body and 'data-side="opp"' in body
+    assert 'title="Beta"' in body
 
 
 # ---------------------------------------------------------------------------
@@ -379,5 +378,4 @@ def test_breakdown_values_unchanged_from_ticket_030(ctx):
     # Rate stat still 2dp in the comparison table
     assert "2.50" in body
     # Tally cards untouched
-    assert "My wins" in body and "Their wins" in body
-    assert "Tied" in body
+    assert 'data-side="me"' in body and 'data-side="opp"' in body

@@ -153,6 +153,17 @@ and, if it needs more than a few sentences, a full entry in the history file.
   category, all-play record by week) sits above the season table and answers "how am I doing
   against the league?"; the week table and stepper move to `?view=week`.
 
+- **Win chance = Phi(projected margin / (sqrt 2 x weekly swing x sqrt(days left / 7)))**
+  (2026-12-04, `analysis/win_chance.py`). Weekly swing is the league's pooled SD of weekly
+  totals around each team's own mean, over completed weeks, from the cached matchups (no
+  Yahoo call; without a cache the page shows no chances). The week chance treats categories
+  as independent and takes the normal approximation to "more than half". Replaced the 10 %
+  `CLOSE` tag, which ignored how much each category swings. Rate stats (GAA, SV%) use the
+  same formula on their weekly values; rough, but in the right direction.
+- **Targets = bottom third of the league this season and Protect/Chase this week**
+  (2026-12-04). Weak and still in play: the categories a pickup can change. They feed
+  Find pickups, which links to the Waiver Wire with `?stats=…&period=Rest+of+week`.
+
 ## Testing
 
 - **Fixtures only, no live Yahoo calls in tests.** There is no runtime "pretend it's week N"
