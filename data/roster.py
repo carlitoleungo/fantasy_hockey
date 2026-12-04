@@ -32,6 +32,7 @@ def get_team_roster(
             "team_abbr":        str,   # NHL team abbr — matches NHL schedule API
             "display_position": str,
             "roster_slot":      str,   # actual lineup slot (C, LW, BN, etc.)
+            "status":           str,   # Yahoo injury status ("IR-LT", "O", "DTD"…), "" if healthy
         }
     """
     if date is not None:
@@ -60,6 +61,7 @@ def get_team_roster(
             "team_abbr": p.get("editorial_team_abbr", ""),
             "display_position": p.get("display_position", ""),
             "roster_slot": slot,
+            "status": p.get("status") or "",
         })
 
     return roster

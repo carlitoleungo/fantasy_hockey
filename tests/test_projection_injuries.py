@@ -1,0 +1,76 @@
+"""
+Injured, inactive and suspended players on the Week Projection: they show their
+Yahoo status tag and add nothing to projected totals. Day-to-day players still
+count in full.
+"""
+
+from __future__ import annotations
+
+import copy
+import re
+
+import pytest
+
+from analysis import projection
+from data import roster as roster_module
+from tests.test_projection_breakdown_qa import client, _run  # noqa: F401  (fixture + helper)
+from tests.test_roster import load
+
+CATEGORIES = [{"stat_id": "1", "stat_name": "Goals", "is_enabled": True}]
+LASTMONTH = {"p.1": {"games_played": 10, "Goals": 10.0}}
+REMAINING = {"EDM": 2}
+
+
+@pytest.mark.parametrize("status", sorted(projection.OUT_STATUSES))
+def test_ruled_out_player_adds_nothing(status):
+    roster = [{"player_key": "p.1", "team_abbr": "EDM", "status": status}]
+    result = projection.project_team_stats({"Goals": 5.0}, roster, LASTMONTH, REMAINING, CATEGORIES)
+    assert result["Goals"] == pytest.approx(5.0)
+
+
+@pytest.mark.parametrize("status", ["", "DTD", "GTD"])
+def test_healthy_and_day_to_day_players_count_in_full(status):
+    roster = [{"player_key": "p.1", "team_abbr": "EDM", "status": status}]
+    result = projection.project_team_stats({"Goals": 5.0}, roster, LASTMONTH, REMAINING, CATEGORIES)
+    assert result["Goals"] == pytest.approx(7.0)
+
+
+def test_player_without_status_key_counts():
+    assert projection.is_out({"player_key": "p.1"}) is False
+
+
+def test_roster_carries_yahoo_status():
+    data = load("team_roster.json")
+    data = copy.deepcopy(data)
+    players = data["fantasy_content"]["team"]["roster"]["players"]["player"]
+    active = [p for p in players if p.get("selected_position", {}).get("position") not in roster_module.IR_SLOTS]
+    active[0]["status"] = "IR-LT"
+    active[1].pop("status", None)
+
+    from unittest.mock import patch
+    with patch("data.roster._get", return_value=data):
+        result = roster_module.get_team_roster(None, "t.1", date="2026-03-26")
+
+    by_key = {p["player_key"]: p for p in result}
+    assert by_key[active[0]["player_key"]]["status"] == "IR-LT"
+    assert by_key[active[1]["player_key"]]["status"] == ""
+
+
+def test_breakdown_shows_tag_and_dashes_for_ruled_out_player(client):  # noqa: F811
+    my_roster = [
+        {"player_key": "p.one", "player_name": "Hurt Player", "team_abbr": "EDM",
+         "display_position": "C", "roster_slot": "C", "status": "IR-LT"},
+        {"player_key": "p.wing", "player_name": "Fine Player", "team_abbr": "EDM",
+         "display_position": "LW", "roster_slot": "LW", "status": "DTD"},
+    ]
+    body = _run(client, my_roster).text
+
+    hurt_row = re.search(r"<tr[^>]*>\s*<td[^>]*title=\"Hurt Player\".*?</tr>", body, flags=re.S).group(0)
+    assert 'class="pj-idle"' in hurt_row
+    assert "IR-LT" in hurt_row
+    assert "—" in hurt_row
+
+    fine_row = re.search(r"<tr[^>]*>\s*<td[^>]*title=\"Fine Player\".*?</tr>", body, flags=re.S).group(0)
+    assert "DTD" in fine_row
+    assert "3.0" in fine_row  # 10 goals / 10 GP × 3 EDM games left
+    assert "ruled-out players count 0" in body

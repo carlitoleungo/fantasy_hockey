@@ -225,3 +225,29 @@ def test_get_all_teams_week_stats_includes_week_in_rows():
 
     for row in result:
         assert row["week"] == 5
+
+
+def test_get_all_teams_week_stats_rate_stat_without_activity_is_nan():
+    """A team whose goalies haven't played this week has no GAA or SV%, not 0.00
+    (which would rank it best). Counting stats with no activity stay 0."""
+    import math
+
+    response = {"fantasy_content": {"league": {"teams": {"team": {
+        "team_key": "t.1", "name": "No Goalie Yet",
+        "team_stats": {"stats": {"stat": [
+            {"stat_id": "23", "value": "-"},
+            {"stat_id": "26", "value": "-"},
+            {"stat_id": "19", "value": "-"},
+        ]}},
+    }}}}}
+    cats = [
+        {"stat_id": "23", "stat_name": "Goals Against Average", "is_enabled": True},
+        {"stat_id": "26", "stat_name": "Save Percentage", "is_enabled": True},
+        {"stat_id": "19", "stat_name": "Wins", "is_enabled": True},
+    ]
+    with patch("data.client._get", return_value=response):
+        row = client.get_all_teams_week_stats(SESSION, LEAGUE_KEY, 10, cats)[0]
+
+    assert math.isnan(row["Goals Against Average"])
+    assert math.isnan(row["Save Percentage"])
+    assert row["Wins"] == 0.0

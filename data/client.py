@@ -58,6 +58,12 @@ def _coerce(value) -> float:
     return float(value)
 
 
+def _is_rate_name(stat_name: str) -> bool:
+    """GAA, SV% and other per-game rates (mirrors analysis.projection.is_rate_stat)."""
+    lower = stat_name.lower()
+    return "average" in lower or "percentage" in lower or "%" in stat_name
+
+
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
@@ -175,7 +181,9 @@ def get_all_teams_week_stats(
 
     Returns a list of flat dicts:
         team_key, team_name, week, games_played, {stat_name...}
-    Stat values are floats; '-' (no activity) is coerced to 0.0. Stats outside
+    Stat values are floats; '-' (no activity) is coerced to 0.0, except for
+    rate stats (GAA, SV%), where it becomes NaN: a team whose goalies haven't
+    played has no GAA, and 0.00 would rank it best in the league. Stats outside
     the enabled categories (display-only or unknown IDs) are ignored.
     """
     data = _get(
@@ -208,7 +216,11 @@ def get_all_teams_week_stats(
                 continue
 
             if stat_id in id_to_name:
-                row[id_to_name[stat_id]] = _coerce(value)
+                name = id_to_name[stat_id]
+                if value in ("-", None, "") and _is_rate_name(name):
+                    row[name] = float("nan")
+                else:
+                    row[name] = _coerce(value)
 
         rows.append(row)
 

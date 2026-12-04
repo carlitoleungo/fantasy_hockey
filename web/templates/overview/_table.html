@@ -24,9 +24,10 @@
       <tbody>
         {% for idx, row in ranked.iterrows() %}
           {% set row_shades = shades.get(idx, {}) %}
-          <tr>
-            <td class="l"><span class="pos{% if loop.first %} pos-top{% endif %}">{{ loop.index }}</span></td>
-            <td class="l sticky-col"><span class="lb-team">{{ row["team_name"] }}</span></td>
+          {% set is_me = my_team and row["team_name"] == my_team %}
+          <tr{% if is_me %} class="me"{% endif %}>
+            <td class="l"><span class="pos{% if loop.first or is_me %} pos-top{% endif %}">{{ loop.index }}</span></td>
+            <td class="l sticky-col"><span class="lb-team">{{ row["team_name"] }}</span>{% if is_me %} <span class="tag tag-you">You</span>{% endif %}</td>
             {% for col in stat_cols %}
               {% set lvl = row_shades.get(col, 0) %}
               <td{% if lvl %} class="s{{ lvl }}"{% endif %}>{{ stat_value(col, row[col], is_rate_stat) }}</td>
@@ -43,10 +44,12 @@
     </div>
     {% for idx, row in ranked.iterrows() %}
       {% set row_shades = shades.get(idx, {}) %}
-      <div class="pg-row">
+      {% set is_me = my_team and row["team_name"] == my_team %}
+      <div class="pg-row{% if is_me %} me{% endif %}">
         <div class="pg-top">
-          <span class="pos{% if loop.first %} pos-top{% endif %}">{{ loop.index }}</span>
+          <span class="pos{% if loop.first or is_me %} pos-top{% endif %}">{{ loop.index }}</span>
           <span class="pg-name font-semibold text-[13.5px] text-strong">{{ row["team_name"] }}</span>
+          {% if is_me %}<span class="tag tag-you flex-none">You</span>{% endif %}
           <span class="ml-auto flex-none font-mono text-[11px] text-muted whitespace-nowrap" title="Average category rank, lower is better">avg rk <span class="text-strong font-semibold">{{ "%.2f" | format(row["avg_rank"]) }}</span></span>
         </div>
         <div class="pg-cells">

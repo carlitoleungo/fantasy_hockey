@@ -16,7 +16,13 @@ from data.leagues import get_league_name
 from data.matchups import get_cached_matchups, get_matchups
 from db.connection import db_dep
 from web.middleware.session import CurrentUser, require_user
-from web.routes.common import STAT_FALLBACK_ABBREV, get_league_key, shell_context
+from web.routes.common import (
+    STAT_FALLBACK_ABBREV,
+    get_league_key,
+    my_team_key,
+    shell_context,
+    team_name_for_key,
+)
 from web.templates import templates
 
 router = APIRouter()
@@ -42,7 +48,7 @@ def _format_helpers() -> dict:
     }
 
 
-def _week_table_context(df: pd.DataFrame, week: int) -> dict:
+def _week_table_context(df: pd.DataFrame, week: int, my_team: str | None) -> dict:
     """The ranked-table keys shared by the full page and the week fragment."""
     ranked = weekly_scores_ranked(df, week)
     cols = stat_columns(df)
@@ -53,11 +59,14 @@ def _week_table_context(df: pd.DataFrame, week: int) -> dict:
         "stat_cols": cols,
         "team_count": len(ranked),
         "week": week,
+        "my_team": my_team,
         **_format_helpers(),
     }
 
 
-def _render_overview(request: Request, df: pd.DataFrame | None, *, prefix: str, shell: dict):
+def _render_overview(
+    request: Request, df: pd.DataFrame | None, *, prefix: str, shell: dict, my_team: str | None
+):
     context = {
         "table_url": f"{prefix}/overview/table",
         "head_to_head_url": f"{prefix}/overview/head-to-head",
@@ -70,20 +79,24 @@ def _render_overview(request: Request, df: pd.DataFrame | None, *, prefix: str, 
         context.update({
             "weeks": weeks,
             "selected_week": weeks[-1],
-            **_week_table_context(df, weeks[-1]),
+            **_week_table_context(df, weeks[-1], my_team),
         })
     return templates.TemplateResponse(request, "overview/index.html", context)
 
 
-def _render_overview_table(request: Request, df: pd.DataFrame | None, week: int):
+def _render_overview_table(
+    request: Request, df: pd.DataFrame | None, week: int, my_team: str | None
+):
     if not _has_data(df):
         context = {"ranked": None, "shades": {}, "stat_cols": [], "team_count": 0, "week": week}
     else:
-        context = _week_table_context(df, week)
+        context = _week_table_context(df, week, my_team)
     return templates.TemplateResponse(request, "overview/_table.html", context)
 
 
-def _render_head_to_head(request: Request, df: pd.DataFrame | None, *, prefix: str, shell: dict):
+def _render_head_to_head(
+    request: Request, df: pd.DataFrame | None, *, prefix: str, shell: dict, my_team: str | None
+):
     context = {
         "table_url": f"{prefix}/overview/head-to-head/table",
         "overview_url": f"{prefix}/overview",
@@ -95,7 +108,9 @@ def _render_head_to_head(request: Request, df: pd.DataFrame | None, *, prefix: s
         context.update({"teams": [], "weeks": [], "not_enough_data": True})
     else:
         weeks = sorted(df["week"].unique().tolist())
-        team_a, team_b = teams[0], teams[1]
+        # Start from the user's own team against the first other team.
+        team_a = my_team if my_team in teams else teams[0]
+        team_b = next(t for t in teams if t != team_a)
         from_week, to_week = weeks[0], weeks[-1]
         sim = simulate(df, team_a, team_b, from_week, to_week)
         context.update({
@@ -108,6 +123,7 @@ def _render_head_to_head(request: Request, df: pd.DataFrame | None, *, prefix: s
             "sim": sim,
             "tally": tally(sim, team_a, team_b),
             "not_enough_data": False,
+            "my_team": my_team,
         })
     return templates.TemplateResponse(request, "overview/head_to_head.html", context)
 
@@ -156,6 +172,14 @@ def _demo_matchups() -> pd.DataFrame:
     return demo_module.get_matchups()
 
 
+def _demo_my_team(df: pd.DataFrame | None) -> str | None:
+    return team_name_for_key(df, demo_module.get_my_team_key())
+
+
+def _my_team(current_user: CurrentUser, league_key: str, df: pd.DataFrame | None) -> str | None:
+    return team_name_for_key(df, my_team_key(current_user, league_key))
+
+
 # ---------------------------------------------------------------------------
 # Live routes
 # ---------------------------------------------------------------------------
@@ -173,7 +197,9 @@ def overview(
     session = make_session(current_user.access_token)
     shell = shell_context(current_user, league_name=get_league_name(session, league_key))
     df = get_matchups(session, league_key)
-    return _render_overview(request, df, prefix="", shell=shell)
+    return _render_overview(
+        request, df, prefix="", shell=shell, my_team=_my_team(current_user, league_key, df)
+    )
 
 
 @router.get("/overview/table")
@@ -187,7 +213,8 @@ def overview_table(
     if not league_key:
         return RedirectResponse("/", status_code=302)
 
-    return _render_overview_table(request, _fragment_matchups(current_user, league_key), week)
+    df = _fragment_matchups(current_user, league_key)
+    return _render_overview_table(request, df, week, _my_team(current_user, league_key, df))
 
 
 @router.get("/overview/head-to-head")
@@ -203,7 +230,9 @@ def head_to_head(
     session = make_session(current_user.access_token)
     shell = shell_context(current_user, league_name=get_league_name(session, league_key))
     df = get_matchups(session, league_key)
-    return _render_head_to_head(request, df, prefix="", shell=shell)
+    return _render_head_to_head(
+        request, df, prefix="", shell=shell, my_team=_my_team(current_user, league_key, df)
+    )
 
 
 @router.get("/overview/head-to-head/table")
@@ -230,17 +259,24 @@ def head_to_head_table(
 
 @public_router.get("/demo/overview")
 def demo_overview(request: Request):
-    return _render_overview(request, _demo_matchups(), prefix=_DEMO_PREFIX, shell=_demo_shell())
+    df = _demo_matchups()
+    return _render_overview(
+        request, df, prefix=_DEMO_PREFIX, shell=_demo_shell(), my_team=_demo_my_team(df)
+    )
 
 
 @public_router.get("/demo/overview/table")
 def demo_overview_table(week: int, request: Request):
-    return _render_overview_table(request, _demo_matchups(), week)
+    df = _demo_matchups()
+    return _render_overview_table(request, df, week, _demo_my_team(df))
 
 
 @public_router.get("/demo/overview/head-to-head")
 def demo_head_to_head(request: Request):
-    return _render_head_to_head(request, _demo_matchups(), prefix=_DEMO_PREFIX, shell=_demo_shell())
+    df = _demo_matchups()
+    return _render_head_to_head(
+        request, df, prefix=_DEMO_PREFIX, shell=_demo_shell(), my_team=_demo_my_team(df)
+    )
 
 
 @public_router.get("/demo/overview/head-to-head/table")
