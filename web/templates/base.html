@@ -15,12 +15,12 @@
   {% set path = request.url.path if request is defined else "" %}
   {% set collapsible = not auth_state_unknown and (demo_mode or is_authenticated) %}
   {% macro navlink(href, text, match) -%}
-    <a href="{{ href }}" class="label-cond text-[14px] flex items-center px-3 py-2 md:py-0 {% if match and path.startswith(match) %}text-strong md:shadow-[inset_0_-2px_0_var(--accent)]{% else %}text-muted hover:text-fg{% endif %}">{{ text }}</a>
+    <a href="{{ href }}" class="label-cond text-[12.5px] flex items-center px-3 py-2 md:py-0 {% if match and path.startswith(match) %}text-strong md:shadow-[inset_0_-2px_0_var(--accent)]{% else %}text-muted hover:text-fg{% endif %}">{{ text }}</a>
   {%- endmacro %}
   <header class="relative bg-panel border-b border-line px-4 h-[52px] flex items-center justify-between gap-3"
     x-data="{ open: false }" @keydown.escape.window="open = false">
     <div class="flex items-center gap-3 min-w-0">
-      <a href="/" class="flex items-center gap-2 font-bold text-[15px] text-strong whitespace-nowrap"><span class="pos" aria-hidden="true">FH</span>Fantasy Hockey</a>
+      <a href="/" class="flex items-center gap-2 font-bold text-[17px] text-strong whitespace-nowrap"><span class="pos pos-brand" aria-hidden="true">FH</span>Fantasy Hockey</a>
       {% if selected_league_name %}
         {% if is_authenticated and not demo_mode %}
           {# Signed in: the league chip is the way back to the league picker. #}

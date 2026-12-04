@@ -319,6 +319,7 @@ def _render_matchup(
             **_week_dates(week_start, week_end),
             "abbr": abbr,
             "fmt": _fmt_stat,
+            "is_rate_stat": is_rate_stat,
             "close_pct": round(CLOSE_MARGIN * 100),
             "my_team_name": my_team_name,
             "opponent_name": opponent_name,

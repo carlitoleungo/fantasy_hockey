@@ -1,3 +1,4 @@
+{% from "_components.html" import card_bar %}
 {% from "overview/_macros.html" import stat_value %}
 {% if sim is not none and not sim.empty %}
 {% set ties = tally["Tie"] %}
@@ -14,6 +15,7 @@
   </div>
 </div>
 <div class="grid-panel">
+  {{ card_bar("Head-to-Head", "Face-à-face") }}
   <table class="dt dt-h2h">
     <thead>
       <tr>

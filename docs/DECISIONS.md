@@ -104,6 +104,13 @@ and, if it needs more than a few sentences, a full entry in the history file.
   Fonts call). Redesigned pages follow the system light/dark setting; pages not yet redesigned
   pin light via `base.html`'s `theme_attr` block, because their gray utility classes are
   unreadable on dark tokens.
+- **Cardboard reskin: retro hockey-card look over the same layout** (owner, 2026-12-04). Cream
+  and navy light theme, warm umber "cardboard" dark theme with a sage accent, Bricolage
+  Grotesque + DM Mono (replacing IBM Plex and Barlow Condensed, so the `@fontsource` dev
+  dependencies changed), card frames, EN/FR name bars and totals lines. Chosen from five blends
+  and five dark palettes; shipped before the UX-audit changes so those land on the final look.
+  The `cond` font role keeps its name to avoid template churn. The "Did you know?" fact box from
+  the mockups is left to the UX review.
 - **htmx and Alpine are vendored, not loaded from CDNs** (2026-11-14): pinned copies in
   `web/static/vendor/` with the version in the filename (htmx 2.0.4, Alpine 3.17.5), licences
   alongside. Same reasoning as the fonts and Tailwind: no third-party calls at page load, exact

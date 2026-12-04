@@ -4,9 +4,8 @@
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs";
 
 const FAMILIES = {
-  "ibm-plex-sans": [400, 500, 600, 700],
-  "ibm-plex-mono": [400, 500, 600],
-  "barlow-condensed": [500, 600, 700],
+  "bricolage-grotesque": [500, 600, 700, 800],
+  "dm-mono": [400, 500],
 };
 const SUBSETS = ["latin-ext", "latin"];
 const OUT = "../static/fonts";
