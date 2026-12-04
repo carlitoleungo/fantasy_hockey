@@ -534,7 +534,7 @@ def test_waiver_post_season_shows_games_remaining(ctx):
     assert response.status_code == 200
     assert ">GR<" in body
     assert ">GP<" not in body
-    assert "3 left" in body  # phone layout
+    assert 'data-testid="week-strip"' in body  # phone layout: week strip instead of "3 left"
 
 
 def test_week_dates_are_fetched_once_per_day(ctx):

@@ -1,4 +1,4 @@
-{% from "_components.html" import pos_chips, status_tag, card_bar, icon %}
+{% from "_components.html" import pos_chips, status_tag, card_bar, icon, week_strip %}
 {% if rows is none or stats | length == 0 %}
 <div class="grid-panel">
   <p class="px-4 py-8 text-sm text-muted text-center">
@@ -16,6 +16,7 @@
 {% set projected = period == "Rest of week" and not projection_unavailable %}
 {% set has_gr = "games_remaining" in rows.columns %}
 {% set has_off = has_gr and "off_night_games" in rows.columns %}
+{% set strips = strips | default({}) %}
 {% set period_label = "projected rest of week" if projected else ("last 30 days" if last30 else "season") %}
 {% macro move_mark(row_moves, stat) -%}
   {%- set mv = row_moves.get(stat) -%}
@@ -36,6 +37,9 @@
   {{ card_bar("Waiver Wire", total_rows) }}
   <div class="grid-bar border-b border-line">
     <span><b>{{ total_rows }}</b> available · stats: <b>{{ period_label }}</b></span>
+    {% if strips %}
+      <span class="wk-key" aria-hidden="true"><span class="wk"><i class="g">M</i></span> game <span class="wk"><i class="g o">T</i></span> off-night <span class="wk wk-today"><i class="g t">W</i></span> plays today</span>
+    {% endif %}
     <span class="legend" aria-label="Cell shading: darker is better">worse <i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i> better</span>
   </div>
   {% if moves_on and projected %}
@@ -62,6 +66,7 @@
           <th class="l sticky-col" scope="col">Player</th>
           <th class="l" scope="col">Elig</th>
           <th class="l" scope="col">Status</th>
+          {% if strips %}<th class="l" scope="col" title="This week's games: filled = game, accent = off-night, outlined = today">Week</th>{% endif %}
           {% if last30 %}<th scope="col" title="Games played, last 30 days">GP</th>{% endif %}
           {% if has_gr %}<th scope="col" title="Games remaining this week">GR</th>{% endif %}
           {% if has_off %}<th scope="col" title="Games left on off-nights this week: nights when fewer than half the NHL plays, so your lineup likely has open slots">OFF</th>{% endif %}
@@ -86,6 +91,10 @@
             <td class="l">
               {{ status_tag(status_raw) }}
             </td>
+            {% if strips %}
+              {% set days = strips.get(row.get("team_abbr", "")) %}
+              <td class="l">{% if days %}{{ week_strip(days) }}{% else %}<span class="dash">—</span>{% endif %}</td>
+            {% endif %}
             {% if last30 %}
               {% set gp = row.get("games_played") %}
               <td>{% if gp is not none and gp == gp %}{{ gp | int }}{% else %}<span class="dash">—</span>{% endif %}</td>
@@ -125,9 +134,13 @@
         <div class="pg-top">
           <span class="pos{% if rank == 1 %} pos-top{% endif %}">{{ rank }}</span>
           <span class="pg-name font-semibold text-[13.5px] text-strong">{{ row.get("player_name", "") }}</span>
-          <span class="label-cond text-[11px] text-muted flex-none">{{ row.get("team_abbr", "") }}</span>
+          {% set days = strips.get(row.get("team_abbr", "")) %}
+          {% if not days %}<span class="label-cond text-[11px] text-muted flex-none">{{ row.get("team_abbr", "") }}</span>{% endif %}
           <span class="flex-none">{{ pos_chips(row.get("display_position", "")) }}</span>
           <span class="ml-auto flex-none flex items-center gap-2">
+            {% if days %}
+            {{ week_strip(days) }}
+            {% else %}
             {% set gp = row.get("games_played") %}
             {% set gr = row.get("games_remaining") %}
             {% set gr_known = has_gr and gr is not none and gr == gr %}
@@ -139,6 +152,7 @@
                 {%- set off = row.get("off_night_games") -%}
                 {%- if gr_known and has_off and off is not none and off == off and off > 0 %} · <span title="Games left on off-nights, when fewer than half the NHL plays" class="text-accent font-semibold">{{ off | int }} off</span>{% endif -%}
               </span>
+            {% endif %}
             {% endif %}
             {{ status_tag(row.get("status", ""), false) }}
           </span>

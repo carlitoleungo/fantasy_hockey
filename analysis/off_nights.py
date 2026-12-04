@@ -46,3 +46,34 @@ def off_nights(
 def off_night_games(team_abbr: str, slate: dict[str, list[str]], nights: list[str]) -> int:
     """How many of the given off-nights the team plays on in this slate (0 if absent)."""
     return sum(1 for night in nights if team_abbr in slate.get(night, []))
+
+
+def week_strip(
+    team_abbr: str,
+    slate: dict[str, list[str]],
+    nights: list[str],
+    week_start: date,
+    week_end: date,
+    today: date,
+) -> list[dict]:
+    """One dict per day of the fantasy week, for the Waiver Wire week strip.
+
+    `team_abbr` is NHL style; `slate` is the full week (finished games included), so
+    days already played still show their games. Keys: "date" (ISO), "letter"
+    (M T W T F S S), "game", "off" (a game on an off-night), "past", "today".
+    """
+    days = []
+    d = week_start
+    while d <= week_end:
+        iso = d.isoformat()
+        game = team_abbr in slate.get(iso, [])
+        days.append({
+            "date": iso,
+            "letter": "MTWTFSS"[d.weekday()],
+            "game": game,
+            "off": game and iso in nights,
+            "past": d < today,
+            "today": d == today,
+        })
+        d += timedelta(days=1)
+    return days

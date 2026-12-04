@@ -8,7 +8,7 @@ import requests
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 
-from analysis.off_nights import off_night_games, off_nights
+from analysis.off_nights import off_night_games, off_nights, week_strip
 from analysis.projection import is_rate_stat
 from analysis.team_scores import stat_columns
 from analysis.win_chance import move_level
@@ -318,11 +318,18 @@ def _waiver_post_impl(
             logger.warning("games remaining unavailable for %s", league_key, exc_info=True)
             slates = None
     off_night_map: dict = {}
+    strips: dict = {}
     if slates is not None and team_abbrs:
         games_remaining_map = count_games(team_abbrs, slates["remaining"])
         nights = off_nights(slates["full"], week[0], week[1])
         off_night_map = {
             abbr: off_night_games(to_nhl_abbr(abbr), slates["remaining"], nights)
+            for abbr in team_abbrs
+        }
+        # Week strip per NHL team: same slate, no extra calls.
+        today = demo_module.DEMO_TODAY if demo else date.today()
+        strips = {
+            abbr: week_strip(to_nhl_abbr(abbr), slates["full"], nights, week[0], week[1], today)
             for abbr in team_abbrs
         }
 
@@ -410,6 +417,7 @@ def _waiver_post_impl(
             "moves_on": moves,
             "moves_need_rest_of_week": moves_need_rest_of_week,
             "moves": page_moves,
+            "strips": strips,
         },
     )
 
