@@ -324,3 +324,80 @@ def test_multiple_games_accumulated():
         result = schedule.get_remaining_games(["EDM"], FROM, TO)
 
     assert result["EDM"] == 3
+
+
+# ---------------------------------------------------------------------------
+# Nightly slate (spec 047)
+# ---------------------------------------------------------------------------
+
+def _g(gid, away, home, state="FUT", gtype=2):
+    return {"id": gid, "gameType": gtype, "gameState": state,
+            "awayTeam": {"abbrev": away}, "homeTeam": {"abbrev": home}}
+
+
+SLATE_RESP = _make_response({
+    "2026-03-24": [_g(1, "EDM", "BOS", state="FINAL"), _g(2, "TOR", "MTL", state="LIVE")],
+    "2026-03-25": [_g(3, "NJD", "LAK"), _g(4, "SJS", "TBL", gtype=1)],
+    "2026-03-23": [_g(5, "CHI", "DAL")],  # before the range
+})
+
+
+def test_nightly_slate_lists_both_teams_sorted_and_skips_finished_and_preseason():
+    with patch("data.schedule._nhl_get", return_value=SLATE_RESP):
+        slate = schedule.get_nightly_slate(FROM, TO)
+
+    assert slate == {"2026-03-24": ["MTL", "TOR"], "2026-03-25": ["LAK", "NJD"]}
+
+
+def test_nightly_slate_can_include_finished_games():
+    with patch("data.schedule._nhl_get", return_value=SLATE_RESP):
+        slate = schedule.get_nightly_slate(FROM, TO, include_finished=True)
+
+    assert slate["2026-03-24"] == ["BOS", "EDM", "MTL", "TOR"]
+
+
+def test_week_slates_come_from_one_fetch():
+    with patch("data.schedule._nhl_get", return_value=SLATE_RESP) as mock_get:
+        slates = schedule.get_week_slates(FROM, TO)
+
+    assert mock_get.call_count == 1
+    assert "EDM" in slates["full"]["2026-03-24"]
+    assert "EDM" not in slates["remaining"]["2026-03-24"]
+
+
+def test_empty_off_season_slate():
+    with patch("data.schedule._nhl_get", return_value={"gameWeek": []}):
+        assert schedule.get_nightly_slate(FROM, TO) == {}
+
+
+def test_http_call_count_unchanged_for_short_and_long_ranges():
+    with patch("data.schedule._nhl_get", return_value={"gameWeek": []}) as mock_get:
+        schedule.get_remaining_games(["EDM"], date(2026, 3, 24), date(2026, 3, 26))
+    assert mock_get.call_count == 1
+    schedule._schedule_memo.clear()
+    with patch("data.schedule._nhl_get", return_value={"gameWeek": []}) as mock_get:
+        schedule.get_remaining_games(["EDM"], date(2026, 3, 24), date(2026, 4, 2))
+    assert mock_get.call_count == 2
+
+
+def test_to_nhl_abbr_maps_yahoo_two_letter_codes():
+    assert schedule.to_nhl_abbr("NJ") == "NJD"
+    assert schedule.to_nhl_abbr("EDM") == "EDM"
+
+
+def test_count_games_keys_by_yahoo_abbr():
+    slate = {"2026-03-25": ["LAK", "NJD"], "2026-03-26": ["NJD"]}
+    assert schedule.count_games(["NJ", "LA", "EDM"], slate) == {"NJ": 2, "LA": 1, "EDM": 0}
+
+
+def test_schedule_memo_serves_repeat_fetches_for_ten_minutes(monkeypatch):
+    """Every league and user shares one fetch per schedule week for ten minutes."""
+    with patch("data.schedule._nhl_get", return_value={"gameWeek": []}) as mock_get:
+        schedule.get_nightly_slate(FROM, TO)
+        schedule.get_remaining_games(["EDM"], FROM, TO)
+        assert mock_get.call_count == 1
+
+        real_time = schedule.time.time
+        monkeypatch.setattr(schedule.time, "time", lambda: real_time() + 601)
+        schedule.get_nightly_slate(FROM, TO)
+        assert mock_get.call_count == 2

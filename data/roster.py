@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from data.client import BASE_URL, _as_list, _get
 
-# Slots that don't score fantasy points — excluded from projections
+# Slots that don't score fantasy points: players there are returned with
+# on_ir=True so the Projection can show them, but they count for nothing.
 IR_SLOTS = frozenset({"IR", "IR+", "IL", "IL+"})
 
 
@@ -22,7 +23,8 @@ def get_team_roster(
     this correctly excludes players who have been dropped since the week started.
     Pass `week` for historical lookups. Exactly one should be provided.
 
-    Excludes players in IR/IR+/IL/IL+ slots. Bench (BN) players are included
+    Includes every rostered player. Those in IR/IR+/IL/IL+ slots carry
+    on_ir=True (they don't score); bench (BN) players are ordinary rows
     because they can be moved to an active slot.
 
     Returns list of:
@@ -33,6 +35,7 @@ def get_team_roster(
             "display_position": str,
             "roster_slot":      str,   # actual lineup slot (C, LW, BN, etc.)
             "status":           str,   # Yahoo injury status ("IR-LT", "O", "DTD"…), "" if healthy
+            "on_ir":            bool,  # sits in an IR slot, so scores nothing
         }
     """
     if date is not None:
@@ -53,8 +56,6 @@ def get_team_roster(
     roster = []
     for p in player_list:
         slot = p.get("selected_position", {}).get("position", "")
-        if slot in IR_SLOTS:
-            continue
         roster.append({
             "player_key": p["player_key"],
             "player_name": p["name"]["full"],
@@ -62,6 +63,7 @@ def get_team_roster(
             "display_position": p.get("display_position", ""),
             "roster_slot": slot,
             "status": p.get("status") or "",
+            "on_ir": slot in IR_SLOTS,
         })
 
     return roster

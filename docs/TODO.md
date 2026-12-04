@@ -33,31 +33,30 @@ The previous trackers (`docs/ROADMAP.md`, `docs/backlog.md`, `docs/improvements.
 
 ## Next features
 
-- [ ] **Off-night pickups**: show which nights a waiver player's team plays and flag off-night
-      games. Ready specs, in order: `docs/specs/047-nhl-nightly-slate.md`,
-      `048-off-night-analysis.md`, `049-waiver-off-night-column.md`.
 - [ ] **Rank waivers on projected stats** (schedule-aware) instead of raw recent production.
       Intended to surface "hidden gems": a 4-game journeyman outranking a 1-game star is the
       point. Likely supersedes a simpler "games this week" ranking weight.
 
 ## Known issues
 
-- [ ] League settings and stat categories are fetched from Yahoo on every page render
-      (2 calls). Fine for friends; cache them before strangers arrive. Analysis in
-      `docs/specs/046-scoping-brief-league-settings-cache.md`.
-- [ ] `ww_lastmonth` and the NHL schedule are cached per league (or not at all) though they
-      are league-independent. A shared cache tier is planned for wider launch.
-- [ ] `data/matchups.py` `_merge_into_cache` reads and writes outside the per-league lock, so
-      two concurrent calls can briefly drop a week (self-heals on the next call).
-- [ ] `data/cache.py` `_atomic_write` doesn't `fsync`, so a machine restart mid-write could
-      leave a truncated parquet; stale `.tmp` files are never swept.
-- [ ] Waiver ranking: mixing a skater-only and a goalie-only stat buries one position group,
-      because NaN composites sink to the bottom (`analysis/waiver_ranking.py`).
-- [ ] Leaderboard: weeks with no activity still list every team with all-zero rows (now unshaded).
-- [ ] Goalie breakdown table on the projection page omits shared categories like Assists.
-- [ ] Error page "Back to home" link doesn't look clickable.
-- [ ] Yahoo tokens are stored unencrypted in SQLite and expired sessions are never pruned.
-      Acceptable for friends; revisit before opening to strangers.
+- None open. Add new ones here.
+
+## Backlog
+
+- [ ] Waiver "Rest of week": show how each number was reached (owner idea, 2026-12-02), e.g.
+      on hover or tap, "0.4 goals/game (last 30) × 3 games left = 1.2". Today only the result
+      shows, so a high number can't be told apart from a hot streak or a heavy schedule.
+
+- [ ] Rethink the Projection CLOSE tag (owner considering, 2026-12-02). Today it marks gaps under
+      10% of the larger total. Checked against weeks 1 to 9: one waiver pickup moves G, A, P,
+      PPP, SOG and BLK by about 4 to 8% of a team-week (10% fits), FW, Hits and PIM by 12 to 18%
+      (10% is too tight), and a percentage doesn't work for +/-, Wins or Shutouts (+/- is CLOSE
+      in 3% of pairs). Options: a per-category "one pickup" yardstick, or show the spread
+      (variance) of each roster's projected contribution instead of a CLOSE flag.
+
+- [ ] Encrypt the Yahoo tokens stored in SQLite (owner: backlog, 2026-12-02). Fine for friends;
+      do before opening to strangers. Needs a key env var and a crypto dependency, so check with
+      the owner on both. Sessions past the 30-day cookie are already pruned at startup.
 
 ## Test and code tidy-ups
 

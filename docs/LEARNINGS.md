@@ -25,6 +25,13 @@ in-progress week (seen live 2026-12-02). `get_all_teams_week_stats` now maps `'-
 rate stats; NaN is unranked and renders as a dash. Also: real league team stats did not include
 `stat_id == '0'` (games played) at all, so the `games_played` column can be absent.
 
+### Stat position types: `<position_type>` inside `<stat_position_type>`
+
+Live `/settings` stats look like `stat_position_types.stat_position_type.position_type = "P"`
+(older fixtures used `stat_position_type` for the inner field; the parser accepts both). Whether
+Assists counts for goalies is a league setting: in the 2026 league it is `P` only, so the
+Projection goalie table correctly has no Assists column there.
+
 ### `stat_id == '0'` is games played, not a scoring category
 
 Don't let it leak into ranking calculations; handle it specially in per-game maths.

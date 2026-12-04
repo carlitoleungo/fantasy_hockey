@@ -5,6 +5,7 @@ Uses the public NHL schedule API — no authentication required.
 """
 from __future__ import annotations
 
+import time
 from datetime import date, timedelta
 
 import requests
@@ -27,11 +28,112 @@ _YAHOO_TO_NHL: dict[str, str] = {
 }
 
 
+# url -> (fetched_at, response). The NHL schedule is the same for every league
+# and user, so one process-wide memo serves them all. Ten minutes keeps game
+# states (scheduled / live / final) fresh enough for "games left" counts.
+_SCHEDULE_TTL_SECONDS = 600
+_schedule_memo: dict[str, tuple[float, dict]] = {}
+
+
 def _nhl_get(url: str) -> dict:
     """Plain HTTP GET — the NHL public API requires no auth."""
     response = requests.get(url, timeout=10)
     response.raise_for_status()
     return response.json()
+
+
+def _schedule_get(url: str) -> dict:
+    """_nhl_get through the shared in-process memo."""
+    hit = _schedule_memo.get(url)
+    if hit and time.time() - hit[0] < _SCHEDULE_TTL_SECONDS:
+        return hit[1]
+    data = _nhl_get(url)
+    _schedule_memo[url] = (time.time(), data)
+    return data
+
+
+def to_nhl_abbr(yahoo_abbr: str) -> str:
+    """Map a Yahoo team abbr to the NHL API's 3-letter code; unknown abbrs pass through."""
+    return _YAHOO_TO_NHL.get(yahoo_abbr, yahoo_abbr)
+
+
+def _fetch_games(from_date: date, to_date: date) -> list[dict]:
+    """
+    Every regular-season and playoff game dated within [from_date, to_date].
+
+    One NHL call covers ~7 days from the requested date; a range of 7+ days
+    adds a second call starting 7 days later. Games are de-duplicated by id.
+
+    Returns [{"date": "YYYY-MM-DD", "teams": (away, home), "finished": bool}],
+    with NHL 3-letter abbrs. "finished" means the game is in _FINAL_STATES;
+    LIVE games are not finished.
+    """
+    fetch_dates = [from_date]
+    if (to_date - from_date).days >= 7:
+        fetch_dates.append(from_date + timedelta(days=7))
+
+    seen_game_ids: set[int] = set()
+    games: list[dict] = []
+    for fetch_date in fetch_dates:
+        data = _schedule_get(f"{NHL_SCHEDULE_BASE}/{fetch_date.isoformat()}")
+        for day in data.get("gameWeek", []):
+            game_date_str = day.get("date", "")
+            if not game_date_str:
+                continue
+            game_date = date.fromisoformat(game_date_str)
+            if game_date < from_date or game_date > to_date:
+                continue
+            for game in day.get("games", []):
+                game_id = game.get("id")
+                if game_id is not None and game_id in seen_game_ids:
+                    continue
+                if game_id is not None:
+                    seen_game_ids.add(game_id)
+                if game.get("gameType") not in _COUNTED_GAME_TYPES:
+                    continue
+                teams = tuple(
+                    game.get(side, {}).get("abbrev", "") for side in ("awayTeam", "homeTeam")
+                )
+                games.append({
+                    "date": game_date_str,
+                    "teams": teams,
+                    "finished": game.get("gameState") in _FINAL_STATES,
+                })
+    return games
+
+
+def slate_from_games(games: list[dict], include_finished: bool = False) -> dict[str, list[str]]:
+    """{date: sorted NHL abbrs playing that night}; dates with no games are absent."""
+    slate: dict[str, set[str]] = {}
+    for game in games:
+        if game["finished"] and not include_finished:
+            continue
+        slate.setdefault(game["date"], set()).update(t for t in game["teams"] if t)
+    return {d: sorted(teams) for d, teams in sorted(slate.items())}
+
+
+def get_nightly_slate(
+    from_date: date, to_date: date, include_finished: bool = False
+) -> dict[str, list[str]]:
+    """
+    The whole league's slate, {"YYYY-MM-DD": [nhl_abbr, ...]}, for each date in
+    range with at least one game. By default only games not yet finished count,
+    the same filter as get_remaining_games; include_finished=True gives the full
+    week, which is what deciding whether a night is busy needs.
+    """
+    return slate_from_games(_fetch_games(from_date, to_date), include_finished)
+
+
+def get_week_slates(from_date: date, to_date: date) -> dict[str, dict[str, list[str]]]:
+    """
+    Both slates from one fetch: {"full": every game, "remaining": not yet finished}.
+    For pages that need off-nights (judged on the full week) and games left.
+    """
+    games = _fetch_games(from_date, to_date)
+    return {
+        "full": slate_from_games(games, include_finished=True),
+        "remaining": slate_from_games(games),
+    }
 
 
 def get_remaining_games(
@@ -48,53 +150,20 @@ def get_remaining_games(
     - It is a regular season or playoff game (not preseason)
     - LIVE games are counted (in progress, stats not yet final)
 
-    The NHL schedule endpoint returns ~7 days from the requested date. If the
-    date range spans more than 6 days, a second call is made starting 7 days
-    after from_date to cover the full range.
-
     Args:
-        team_abbrs: NHL team abbreviations to track (e.g. ["EDM", "BOS"])
+        team_abbrs: team abbreviations to track, Yahoo or NHL style (e.g. ["EDM", "NJ"])
         from_date:  First date to include, typically today
         to_date:    Last date to include, typically the fantasy week end date
 
     Returns:
         {team_abbr: count} — every input abbr is present; value is 0 if no games
     """
-    # Normalise Yahoo 2-letter abbrs to NHL API 3-letter abbrs.
-    # yahoo_to_nhl maps each input abbr to the abbr used in the API response.
-    yahoo_to_nhl = {a: _YAHOO_TO_NHL.get(a, a) for a in team_abbrs}
-    nhl_abbr_set = set(yahoo_to_nhl.values())
-    nhl_counts: dict[str, int] = {nhl: 0 for nhl in nhl_abbr_set}
+    return count_games(team_abbrs, get_nightly_slate(from_date, to_date))
 
-    fetch_dates = [from_date]
-    if (to_date - from_date).days >= 7:
-        fetch_dates.append(from_date + timedelta(days=7))
 
-    seen_game_ids: set[int] = set()
-
-    for fetch_date in fetch_dates:
-        data = _nhl_get(f"{NHL_SCHEDULE_BASE}/{fetch_date.isoformat()}")
-        for day in data.get("gameWeek", []):
-            game_date_str = day.get("date", "")
-            if not game_date_str:
-                continue
-            game_date = date.fromisoformat(game_date_str)
-            if game_date < from_date or game_date > to_date:
-                continue
-            for game in day.get("games", []):
-                game_id = game.get("id")
-                if game_id is not None and game_id in seen_game_ids:
-                    continue
-                if game_id is not None:
-                    seen_game_ids.add(game_id)
-                if game.get("gameType") not in _COUNTED_GAME_TYPES:
-                    continue
-                if game.get("gameState") in _FINAL_STATES:
-                    continue
-                for side in ("awayTeam", "homeTeam"):
-                    nhl_abbr = game.get(side, {}).get("abbrev", "")
-                    if nhl_abbr in nhl_abbr_set:
-                        nhl_counts[nhl_abbr] += 1
-
-    # Return results keyed by the original input abbrs (Yahoo format).
-    return {yahoo: nhl_counts[yahoo_to_nhl[yahoo]] for yahoo in team_abbrs}
+def count_games(team_abbrs: list[str], slate: dict[str, list[str]]) -> dict[str, int]:
+    """{abbr: number of slate nights the team plays}, keyed by the input (Yahoo) abbrs."""
+    return {
+        abbr: sum(1 for teams in slate.values() if to_nhl_abbr(abbr) in teams)
+        for abbr in team_abbrs
+    }

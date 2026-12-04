@@ -52,6 +52,13 @@ def _week_table_context(df: pd.DataFrame, week: int, my_team: str | None) -> dic
     """The ranked-table keys shared by the full page and the week fragment."""
     ranked = weekly_scores_ranked(df, week)
     cols = stat_columns(df)
+    if ranked.empty or not ranked[cols].fillna(0).ne(0).any().any():
+        # No games played yet (every stat zero or missing): a table of zeros
+        # ranks nobody, so show the empty state instead.
+        return {
+            "ranked": None, "shades": {}, "stat_cols": cols, "team_count": len(ranked),
+            "week": week, "my_team": my_team, "no_games": True, **_format_helpers(),
+        }
     shades = rank_shade_levels(ranked[cols])
     return {
         "ranked": ranked,

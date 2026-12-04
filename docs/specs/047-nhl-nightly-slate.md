@@ -3,7 +3,7 @@
 # 047 — NHL per-night slate: expose the dates `get_remaining_games` throws away
 
 ## Status
-ready
+done (2026-12-02)
 
 ## Type
 feature

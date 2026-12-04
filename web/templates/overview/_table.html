@@ -68,6 +68,6 @@
 </div>
 {% else %}
 <div class="grid-panel">
-  <p class="px-4 py-8 text-sm text-muted text-center">No data for this week.</p>
+  <p class="px-4 py-8 text-sm text-muted text-center">{% if no_games %}No games played in week {{ week }} yet.{% else %}No data for this week.{% endif %}</p>
 </div>
 {% endif %}

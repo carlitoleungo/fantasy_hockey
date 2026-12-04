@@ -15,6 +15,7 @@
 {% set last30 = period in ("Last 30 days", "Rest of week") %}
 {% set projected = period == "Rest of week" and not projection_unavailable %}
 {% set has_gr = "games_remaining" in rows.columns %}
+{% set has_off = has_gr and "off_night_games" in rows.columns %}
 {% set period_label = "projected rest of week" if projected else ("last 30 days" if last30 else "season") %}
 {% macro stat_value(stat, v, projected) -%}
   {%- if is_rate_stat(stat) %}{{ "%.2f"|format(v) }}{% elif projected %}{{ "%.1f"|format(v) }}{% else %}{{ "%.0f"|format(v) }}{% endif -%}
@@ -40,6 +41,7 @@
           <th class="l" scope="col">Status</th>
           {% if last30 %}<th scope="col" title="Games played, last 30 days">GP</th>{% endif %}
           {% if has_gr %}<th scope="col" title="Games remaining this week">GR</th>{% endif %}
+          {% if has_off %}<th scope="col" title="Games left on off-nights this week: nights when fewer than half the NHL plays, so your lineup likely has open slots">OFF</th>{% endif %}
           {% for stat in stats %}
             <th class="ranked" scope="col" title="{{ stat }}">{{ stat_abbrev.get(stat, stat) }}</th>
           {% endfor %}
@@ -67,6 +69,10 @@
             {% if has_gr %}
               {% set gr = row.get("games_remaining") %}
               <td>{% if gr is not none and gr == gr %}{{ gr | int }}{% else %}<span class="dash">—</span>{% endif %}</td>
+            {% endif %}
+            {% if has_off %}
+              {% set off = row.get("off_night_games") %}
+              <td{% if off and off == off and off > 0 %} class="off-hit"{% endif %}>{% if off is not none and off == off %}{{ off | int }}{% else %}<span class="dash">—</span>{% endif %}</td>
             {% endif %}
             {% for stat in stats %}
               {% set v = row.get(stat) %}
@@ -105,6 +111,8 @@
                 {%- if last30 %}<span title="Games played, last 30 days">{% if gp is not none and gp == gp %}{{ gp | int }}{% else %}–{% endif %} GP</span>{% endif %}
                 {%- if last30 and gr_known %} · {% endif %}
                 {%- if gr_known %}<span title="Games remaining this week" class="text-fg">{{ gr | int }} left</span>{% endif -%}
+                {%- set off = row.get("off_night_games") -%}
+                {%- if gr_known and has_off and off is not none and off == off and off > 0 %} · <span title="Games left on off-nights, when fewer than half the NHL plays" class="text-accent font-semibold">{{ off | int }} off</span>{% endif -%}
               </span>
             {% endif %}
             {{ status_tag(row.get("status", ""), false) }}

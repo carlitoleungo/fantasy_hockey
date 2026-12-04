@@ -1,4 +1,5 @@
 import sqlite3
+import time
 from pathlib import Path
 from contextlib import asynccontextmanager
 
@@ -10,7 +11,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from db.connection import get_db, init_db
+from data import cache
+from db.connection import get_db, init_db, prune_expired
 from web.middleware.session import RequiresLogin
 from web.routes.auth import router as auth_router
 from web.routes.common import unknown_auth_shell_context
@@ -35,8 +37,10 @@ async def lifespan(app: FastAPI):
             conn.commit()
         except sqlite3.OperationalError:
             pass  # column already exists
+        prune_expired(conn, time.time())
     finally:
         conn.close()
+    cache.sweep_stale_temp_files()
     yield
 
 

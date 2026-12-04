@@ -31,8 +31,12 @@ and, if it needs more than a few sentences, a full entry in the history file.
 - **The parquet cache stays keyed by league, not user** (2026-07-23). It holds no user-private
   data, and per-user keys would multiply Yahoo calls. Writes use temp-file + `os.replace()`,
   and read-modify-write paths take a per-league `threading.Lock`.
-- **League-independent data (`ww_lastmonth`, NHL schedule) should move to a shared tier
-  (`CACHE_DIR/_shared/`) before wider launch** (2026-07-23). Not built yet.
+- **League-independent data is shared across leagues** (2026-07-23 plan, built 2026-12-02 on
+  the owner's go-ahead). Last-30-day player stats live in `CACHE_DIR/_shared/` as
+  `ww_lastmonth__<scope>.parquet`, one file per scoring-category set (`cache.lastmonth_scope`),
+  so leagues with the same categories share one file. The NHL schedule is a 10-minute
+  in-process memo shared by every league. Season pools stay per league: "available" depends on
+  the league's rosters.
 - **Matchups: the current week is always re-fetched; earlier weeks are delta-fetched using
   `max(week)` in the cached data** (2026-05-31, 2026-03-03). The previous week is re-fetched
   once per calendar day (marker `matchups_refetch_week_{n}` in `last_updated.json`) to pick up
@@ -57,6 +61,8 @@ and, if it needs more than a few sentences, a full entry in the history file.
   once per session and kept in memory** (`web/routes/common.my_team_key`, 2026-12-02). Not
   stored in SQLite so the session schema stays unchanged; a restart costs one call per active
   session. Pages match it by team name via the matchups frame.
+- **Stat categories are memoised in process for a day; weeks are never cached** (2026-12-02,
+  option A of spec 046 without the disk tier). `current_week` stays live per 2026-05-31.
 - **One `/settings` call per page**: `get_settings_and_categories()` when both the weeks and
   the categories are needed, and pass the categories down instead of re-fetching
   (2026-12-02).
@@ -78,6 +84,15 @@ and, if it needs more than a few sentences, a full entry in the history file.
   per day instead of one per filter change; safe because of the single worker. The "Rest of
   week" period projects last-30 per-game pace × games left (`project_rest_of_week`), the same
   maths as the Projection page, from data Last 30 days already fetches.
+- **Off-nights: fewer than half the NHL's teams play that night, judged on the full week's
+  slate (finished games included); the Waiver Wire OFF column counts each player's
+  remaining games on those nights** (2026-07-23 rule, built 2026-12-02 from specs 047 to 049).
+  One NHL schedule fetch (`get_week_slates`) feeds both GR and OFF; display only, not a ranking
+  input. OFF shows in every period, like GR (the spec predates GR showing in Season).
+- **Projection: injured (IR, OUT, NA, SUSP) players count 0; day-to-day (DTD, GTD) players
+  have a toggle, "Count them" (default) or "Leave out", applied to both teams at once**
+  (owner, 2026-12-02). Both outcomes render server-side and Alpine switches them, so the
+  toggle costs no Yahoo calls.
 - **The visual design system is `docs/design-system.md`** (2026-11-05). Tailwind is a built
   stylesheet, not the CDN: sources in `web/styles/`, output committed to `web/static/app.css`
   so the Docker image needs no Node. Fonts are self-hosted from `web/static/fonts/` (no Google
