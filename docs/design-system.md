@@ -98,6 +98,7 @@ copied from `@fontsource` by `web/styles/copy-fonts.mjs`.
 | **App bar** | 52 px, `--panel`, bottom `--line`. Brand = "FH" position block + "Fantasy Hockey". League name in a mono outlined chip. Nav in condensed caps; active item has a 2 px `--accent` underline. |
 | **Position puck** | 26 px circle, DM Mono 500 12 px, `--pos-bg`/`--pos-fg`. Accent for the top pick or your own team. Leads every ranked list. |
 | **Filter chip** | Mono 12.5 px, 1 px border, 4 px radius. Selected: `--accent-soft` fill + `--accent` border. |
+| **Filter sheet** (Waiver Wire, below `md`) | The filters fold into one summary bar (`.wf-sum`): position and period in muted mono, then the ranked categories (`SOG · HIT · BLK`), and an accent **Edit**. Edit opens the same form as a bottom sheet (`.wf-sheet.wf-open`) over a scrim, with bigger chips and a **Done** button; Escape or a tap on the scrim closes it. The table updates live behind the sheet. Desktop keeps every pill inline. Chosen over dropdowns and a scrolling pill row (mockups: https://claude.ai/artifact/LSLHxFhVzVdHodVxSShqAB). |
 | **Segmented toggle** | Season / Last 30 days / Rest of week, week ‹ › picker. Selected segment filled `--accent`, `--accent-fg` text. |
 | **Tabs** | Condensed caps with a mono count (`SCREEN 248`). Active = `--strong` + accent underline. |
 | **Data grid** | Panel with a mono status bar on top (count, filters, period, legend) and a footer (pagination, notes). First column sticky. Ranked-on columns get an accent underline in the header. |

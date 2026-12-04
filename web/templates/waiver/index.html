@@ -1,6 +1,23 @@
 {% extends "base.html" %}
 
-{% block title %}Waiver Wire{% endblock %}
+{% block title %}Waiver Wire<script>
+  // Phone summary bar for the waiver filters: reads the form, never writes it.
+  document.addEventListener("alpine:init", () => {
+    Alpine.data("waiverFilters", () => ({
+      open: false, scope: "", cats: "",
+      init() { this.read(); },
+      read() {
+        const f = this.$root.querySelector("form");
+        const on = (n) => [...f.querySelectorAll(`input[name=${n}]:checked`)];
+        const pos = on("positions").map((i) => i.value).filter((v) => v !== "All");
+        const period = on("period").map((i) => i.value)[0] || "Season";
+        this.scope = (pos.length ? pos.join(", ") : "All positions") + " · " + period;
+        this.cats = on("stats").map((i) => i.nextElementSibling.textContent.trim()).join(" · ");
+      },
+    }));
+  });
+</script>
+{% endblock %}
 
 {% block content %}
 <main class="max-w-6xl mx-auto px-4 pt-5 pb-10 flex flex-col gap-4">
@@ -15,8 +32,21 @@
     </p>
   {% endif %}
 
+  {# Phones: the filters fold into one summary bar; Edit opens them in a bottom sheet.
+     Desktop shows the same form inline. One form either way, so htmx sees one set of inputs. #}
+  <div class="contents" x-data="waiverFilters" @keydown.escape.window="open = false">
+  <button type="button" class="wf-sum md:hidden" data-testid="waiver-filter-summary"
+    @click="open = true" :aria-expanded="open.toString()" aria-controls="waiver-filters">
+    <span class="wf-sum-t" x-text="scope">All positions · Season</span>
+    <span class="wf-sum-c" :class="!cats && 'wf-sum-empty'" x-text="cats || 'Pick categories to rank on'">Pick categories to rank on</span>
+    <span class="wf-sum-e" aria-hidden="true">Edit</span>
+  </button>
+  <div class="wf-scrim md:hidden" x-show="open" x-cloak @click="open = false" aria-hidden="true"></div>
+
   <form id="waiver-filters"
-    class="flex flex-wrap items-center gap-x-5 gap-y-3"
+    class="wf-sheet md:flex md:flex-wrap md:items-center md:gap-x-5 md:gap-y-3"
+    :class="open && 'wf-open'"
+    @change="read()"
     hx-post="{{ form_action }}"
     hx-target="#waiver-table-container"
     hx-trigger="change"
@@ -24,6 +54,12 @@
     hx-on:change="document.getElementById('page-input').value='0'">
 
     <input type="hidden" name="page" id="page-input" value="0">
+
+    <div class="wf-head md:hidden">
+      <i class="wf-grab" aria-hidden="true"></i>
+      <span>Filters</span>
+      <button type="button" class="wf-done" @click="open = false">Done</button>
+    </div>
 
     <!-- Position: "All" (no filter) or one/more specific positions -->
     <fieldset class="flex items-center gap-2 min-w-0 max-w-full">
@@ -74,6 +110,7 @@
       </div>
     </fieldset>
   </form>
+  </div>
 
   <div id="waiver-table-container" class="[&.htmx-request]:opacity-60 transition-opacity">
     <div class="grid-panel">
@@ -83,4 +120,21 @@
     </div>
   </div>
 </main>
+<script>
+  // Phone summary bar for the waiver filters: reads the form, never writes it.
+  document.addEventListener("alpine:init", () => {
+    Alpine.data("waiverFilters", () => ({
+      open: false, scope: "", cats: "",
+      init() { this.read(); },
+      read() {
+        const f = this.$root.querySelector("form");
+        const on = (n) => [...f.querySelectorAll(`input[name=${n}]:checked`)];
+        const pos = on("positions").map((i) => i.value).filter((v) => v !== "All");
+        const period = on("period").map((i) => i.value)[0] || "Season";
+        this.scope = (pos.length ? pos.join(", ") : "All positions") + " · " + period;
+        this.cats = on("stats").map((i) => i.nextElementSibling.textContent.trim()).join(" · ");
+      },
+    }));
+  });
+</script>
 {% endblock %}
