@@ -109,7 +109,12 @@ def _player_breakdown(roster, lastmonth_stats, games_remaining, enabled_stats):
     return rows
 
 
-def _matchup_impl(request: Request, session, league_key: str, my_team_key: str):
+def _live_matchup_inputs(session, league_key: str, my_team_key: str) -> dict:
+    """Fetch everything a week projection needs for `my_team_key` (live).
+
+    Returns the keyword arguments _render_matchup takes, plus "has_matchup". Used by
+    the Projection page and by the Waiver Wire's move icons.
+    """
     settings, stat_categories = get_settings_and_categories(session, league_key)
     current_week = settings["current_week"]
     enabled_stats = [c["stat_name"] for c in stat_categories if c["is_enabled"]]
@@ -135,15 +140,7 @@ def _matchup_impl(request: Request, session, league_key: str, my_team_key: str):
     )
 
     if opponent_key is None:
-        return templates.TemplateResponse(
-            request,
-            "projection/_matchup.html",
-            {
-                "has_matchup": False,
-                "current_week": current_week,
-                "my_team_name": my_team_name,
-            },
-        )
+        return {"has_matchup": False, "current_week": current_week, "my_team_name": my_team_name}
 
     opponent_name = next(
         (t["team_name"] for t in teams if t["team_key"] == opponent_key),
@@ -176,8 +173,8 @@ def _matchup_impl(request: Request, session, league_key: str, my_team_key: str):
     my_current = {s: float(live_by_key.get(my_team_key, {}).get(s, 0.0)) for s in enabled_stats}
     opp_current = {s: float(live_by_key.get(opponent_key, {}).get(s, 0.0)) for s in enabled_stats}
 
-    return _render_matchup(
-        request,
+    return dict(
+        has_matchup=True,
         current_week=current_week,
         week_start=scoreboard_data["week_start"],
         week_end=scoreboard_data["week_end"],
@@ -194,8 +191,40 @@ def _matchup_impl(request: Request, session, league_key: str, my_team_key: str):
         # Cached weekly totals for the swing and season ranks: no Yahoo call here.
         matchups=get_cached_matchups(league_key),
         today=date.today(),
-        waiver_url="/waiver",
     )
+
+
+def _matchup_impl(request: Request, session, league_key: str, my_team_key: str):
+    inputs = _live_matchup_inputs(session, league_key, my_team_key)
+    if not inputs.pop("has_matchup"):
+        return templates.TemplateResponse(request, "projection/_matchup.html", {"has_matchup": False, **inputs})
+    return _render_matchup(request, **inputs, waiver_url="/waiver")
+
+
+def week_projection(inputs: dict) -> dict | None:
+    """Projected week totals for both teams plus what win chance needs, from the
+    inputs _live_matchup_inputs (or the demo) assembles. None without a matchup or
+    without cached weekly totals for the swing. Day-to-day players count."""
+    if not inputs.get("has_matchup", True):
+        return None
+    matchups = inputs.get("matchups")
+    if matchups is None or matchups.empty:
+        return None
+    cats = inputs["stat_categories"]
+    lower = lower_is_better_from_categories(cats)
+    mine = project_team_stats(inputs["my_current"], inputs["my_roster"], inputs["lastmonth_stats"],
+                              inputs["games_remaining"], cats)
+    theirs = project_team_stats(inputs["opp_current"], inputs["opp_roster"], inputs["lastmonth_stats"],
+                                inputs["games_remaining"], cats)
+    weeks = [w for w in completed_weeks(matchups) if w < inputs["current_week"]] or completed_weeks(matchups)
+    dates = _week_dates(inputs["week_start"], inputs["week_end"], inputs.get("today"))
+    return {
+        "mine": mine,
+        "theirs": theirs,
+        "swing": weekly_swing(matchups, weeks),
+        "days": dates["days_to_play"],
+        "lower": lower,
+    }
 
 
 def _fmt_stat(name: str, value) -> str:
@@ -457,7 +486,13 @@ def demo_projection_matchup(
     selected = team_key
     if not selected:
         return RedirectResponse("/demo/projection", status_code=302)
+    return _render_matchup(request, **demo_matchup_inputs(selected), waiver_url="/demo/waiver")
 
+
+def demo_matchup_inputs(selected: str | None = None) -> dict:
+    """The demo counterpart of _live_matchup_inputs: the fixed demo pair, from the
+    snapshot. `selected` picks which side is "mine" (default: the demo team)."""
+    selected = selected or demo_module.get_my_team_key()
     ctx = demo_module.get_projection_context()
     pair = demo_module.get_projection_pair_data()
 
@@ -493,8 +528,7 @@ def demo_projection_matchup(
     my_current = {s: float(live_by_key.get(my_team_key, {}).get(s, 0.0)) for s in enabled_stats}
     opp_current = {s: float(live_by_key.get(opponent_key, {}).get(s, 0.0)) for s in enabled_stats}
 
-    return _render_matchup(
-        request,
+    return dict(
         current_week=ctx["current_week"],
         week_start=scoreboard["week_start"],
         week_end=scoreboard["week_end"],
@@ -511,5 +545,4 @@ def demo_projection_matchup(
         # The demo snapshot was taken at the start of its week: show it as Monday.
         matchups=demo_module.get_matchups(),
         today=date.fromisoformat(scoreboard["week_start"]),
-        waiver_url="/demo/waiver",
     )

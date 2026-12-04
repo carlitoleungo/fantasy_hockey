@@ -164,6 +164,13 @@ and, if it needs more than a few sentences, a full entry in the history file.
   (2026-12-04). Weak and still in play: the categories a pickup can change. They feed
   Find pickups, which links to the Waiver Wire with `?stats=…&period=Rest+of+week`.
 
+- **Waiver move icons fetch the week projection only while Moves is on** (Carlin,
+  2026-12-04). They need both teams' projected totals: about six Yahoo calls (scoreboard,
+  teams, week stats, two rosters, last-30 stats). Fetched on demand, kept in memory for
+  10 minutes per league and team (`web/routes/waiver.py`). Only Rest of week shows icons,
+  since only there is a cell the player's line for this week. Who you'd drop is ignored for
+  now (backlog: add/drop week-win comparison).
+
 ## Testing
 
 - **Fixtures only, no live Yahoo calls in tests.** There is no runtime "pretend it's week N"

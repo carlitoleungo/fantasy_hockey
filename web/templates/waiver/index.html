@@ -12,6 +12,7 @@
         const pos = on("positions").map((i) => i.value).filter((v) => v !== "All");
         const period = on("period").map((i) => i.value)[0] || "Season";
         this.scope = (pos.length ? pos.join(", ") : "All positions") + " · " + period;
+        if (f.querySelector("input[name=moves]")?.checked) this.scope += " · Moves on";
         this.cats = on("stats").map((i) => i.nextElementSibling.textContent.trim()).join(" · ");
       },
     }));
@@ -19,6 +20,7 @@
 </script>
 {% endblock %}
 
+{% from "_components.html" import icon %}
 {% block content %}
 <main class="max-w-6xl mx-auto px-4 pt-5 pb-10 flex flex-col gap-4">
   <div>
@@ -114,6 +116,11 @@
         {% endfor %}
       </div>
     </fieldset>
+    <!-- Moves: icons for pickups that lift a category this week (Rest of week only) -->
+    <label class="wv-moves" title="Show which pickups lift your categories this week">
+      <input type="checkbox" name="moves" value="1" class="sr-only peer">
+      <span class="wv-tog">{{ icon("shield") }}<span>Moves</span></span>
+    </label>
   </form>
   </div>
 
@@ -137,6 +144,7 @@
         const pos = on("positions").map((i) => i.value).filter((v) => v !== "All");
         const period = on("period").map((i) => i.value)[0] || "Season";
         this.scope = (pos.length ? pos.join(", ") : "All positions") + " · " + period;
+        if (f.querySelector("input[name=moves]")?.checked) this.scope += " · Moves on";
         this.cats = on("stats").map((i) => i.nextElementSibling.textContent.trim()).join(" · ");
       },
     }));

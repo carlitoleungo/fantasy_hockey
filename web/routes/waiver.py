@@ -1,4 +1,6 @@
 import logging
+import time
+from collections.abc import Callable
 from datetime import date
 
 import pandas as pd
@@ -9,6 +11,7 @@ from fastapi.responses import RedirectResponse
 from analysis.off_nights import off_night_games, off_nights
 from analysis.projection import is_rate_stat
 from analysis.team_scores import stat_columns
+from analysis.win_chance import move_level
 from analysis.waiver_ranking import (
     filter_by_position,
     project_rest_of_week,
@@ -27,7 +30,8 @@ from data.scoreboard import get_current_matchup
 from db.connection import db_dep
 from web.middleware.session import CurrentUser, require_user
 from web.routes.common import STAT_FALLBACK_ABBREV as _STAT_FALLBACK_ABBREV
-from web.routes.common import get_league_key, shell_context
+from web.routes.common import get_league_key, my_team_key, shell_context
+from web.routes.projection import _live_matchup_inputs, demo_matchup_inputs, week_projection
 from web.templates import templates
 
 logger = logging.getLogger(__name__)
@@ -138,6 +142,49 @@ def _merge_pool(existing: pd.DataFrame, new_rows: pd.DataFrame) -> pd.DataFrame:
     return pd.concat([existing, fresh], ignore_index=True)
 
 
+# Move icons need this week's projection for both teams: about six Yahoo calls, so
+# they're fetched only while the Moves switch is on and kept for 10 minutes
+# (Carlin, 2026-12-04). In memory is safe: one worker (CLAUDE.md rule 5).
+_MOVES_TTL_SECONDS = 600
+_week_projection_cache: dict[tuple[str, str], tuple[float, dict | None]] = {}
+
+
+def _cached_week_projection(session, league_key: str, team_key: str) -> dict | None:
+    key = (league_key, team_key)
+    hit = _week_projection_cache.get(key)
+    if hit and time.time() - hit[0] < _MOVES_TTL_SECONDS:
+        return hit[1]
+    try:
+        proj = week_projection(_live_matchup_inputs(session, league_key, team_key))
+    except (requests.RequestException, ValueError, KeyError):
+        logger.warning("week projection unavailable for %s", league_key, exc_info=True)
+        return None
+    _week_projection_cache[key] = (time.time(), proj)
+    return proj
+
+
+def _page_moves(page_df: pd.DataFrame, stats: list[str], proj: dict | None) -> dict:
+    """{row index: {stat: level}} for each cell where adding the player moves that
+    category up a level this week (analysis.win_chance.move_level)."""
+    if proj is None:
+        return {}
+    out: dict = {}
+    for idx, row in page_df.iterrows():
+        cells = {}
+        for stat in stats:
+            if is_rate_stat(stat) or stat not in proj["mine"]:
+                continue
+            lv = move_level(
+                proj["mine"][stat], proj["theirs"].get(stat, 0.0), row.get(stat),
+                proj["swing"].get(stat), proj["days"], stat in proj["lower"],
+            )
+            if lv:
+                cells[stat] = lv
+        if cells:
+            out[idx] = cells
+    return out
+
+
 def _waiver_post_impl(
     positions: list[str],
     stats: list[str],
@@ -148,6 +195,8 @@ def _waiver_post_impl(
     demo: bool = False,
     session=None,
     league_key: str | None = None,
+    moves: bool = False,
+    week_projection_fn: Callable[[], dict | None] | None = None,
 ):
     form_action = "/demo/api/waiver/players" if demo else "/api/waiver/players"
 
@@ -330,6 +379,13 @@ def _waiver_post_impl(
         if shades is not None
         else {}
     )
+    # Move icons: only for Rest of week, where each cell is the player's line for
+    # this week, so it can be added to my projected total.
+    moves_need_rest_of_week = moves and period != REST_OF_WEEK
+    page_moves = {}
+    if moves and period == REST_OF_WEEK and not projection_unavailable and week_projection_fn:
+        page_moves = _page_moves(page_df, safe_cats, week_projection_fn())
+
     stat_abbrev = {
         **_STAT_FALLBACK_ABBREV,
         **{c["stat_name"]: c["abbreviation"] for c in cats if c.get("is_enabled") and c.get("abbreviation")},
@@ -351,6 +407,9 @@ def _waiver_post_impl(
             "shades": page_shades,
             "stat_abbrev": stat_abbrev,
             "projection_unavailable": projection_unavailable,
+            "moves_on": moves,
+            "moves_need_rest_of_week": moves_need_rest_of_week,
+            "moves": page_moves,
         },
     )
 
@@ -366,6 +425,7 @@ def waiver_players(
     stats: list[str] = Form([]),
     period: str = Form("Season"),
     page: int = Form(0),
+    moves: str = Form(""),
     current_user: CurrentUser = Depends(require_user),
     db=Depends(db_dep),
 ):
@@ -373,9 +433,15 @@ def waiver_players(
     if not league_key:
         return RedirectResponse("/", status_code=302)
     session = make_session(current_user.access_token)
+
+    def week_projection_fn():
+        team_key = my_team_key(current_user, league_key)
+        return _cached_week_projection(session, league_key, team_key) if team_key else None
+
     return _waiver_post_impl(
         positions, stats, period, page, request,
         demo=False, session=session, league_key=league_key,
+        moves=bool(moves), week_projection_fn=week_projection_fn,
     )
 
 
@@ -386,8 +452,10 @@ def demo_waiver_players(
     stats: list[str] = Form([]),
     period: str = Form("Season"),
     page: int = Form(0),
+    moves: str = Form(""),
 ):
     return _waiver_post_impl(
         positions, stats, period, page, request,
-        demo=True,
+        demo=True, moves=bool(moves),
+        week_projection_fn=lambda: week_projection(demo_matchup_inputs()),
     )

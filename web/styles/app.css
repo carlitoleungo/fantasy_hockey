@@ -416,16 +416,31 @@
   }
 }
 
-/* Win-chance levels. Outside @layer: the class names are built in templates
-   (lv-{{ key }}), so Tailwind can't see them to keep layered rules. */
-.lv { display: inline-flex; vertical-align: middle; }
-.lv-safe, .lv-likely, .lv-protect { color: var(--up); }
-.lv-chase { color: var(--down); }
-.lv-long { color: var(--dim); }
+
+/* Waiver Wire move icons and the Moves switch */
+.wv-mv { margin-right: 5px; }
+.wv-mv .ico { width: 13px; height: 13px; vertical-align: -2px; }
+/* phone cells are grids of spans: keep the icon inline beside the number */
+.pg-cells > span { grid-auto-flow: column; column-gap: 3px; justify-content: center; }
+.pg-cells .wv-mv { display: inline-flex; height: auto; margin: 0; border: 0; background: none; }
+.pg-cells .wv-mv .ico { width: 11px; height: 11px; }
+.wv-moves { margin-left: auto; cursor: pointer; }
+.wv-tog { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 4px;
+  background: var(--panel); color: var(--muted); font: 500 12.5px theme("fontFamily.mono"); }
+.wv-tog .ico { width: 13px; height: 13px; }
+.peer:checked + .wv-tog { border-color: var(--accent); background: var(--accent-soft); color: var(--strong); }
+.peer:checked + .wv-tog .ico { color: var(--accent); }
+.peer:focus-visible + .wv-tog { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 767px) { .wv-moves { margin-left: 0; } .wv-tog { padding: 7px 11px; font-size: 13px; } }
 
 /* ---------- projection: scoreboard, categories strip, range table ----------
    docs/design-system.md "Scoreboard (Projection)", "Categories strip", "Range table". */
 @layer components {
+  /* win-chance levels; lv-{key} is built in templates, so it is in the safelist */
+  .lv { display: inline-flex; vertical-align: middle; }
+  .lv-safe, .lv-likely, .lv-protect { color: var(--up); }
+  .lv-chase { color: var(--down); }
+  .lv-long { color: var(--dim); }
 
   .pj-score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 12px; padding: 14px 18px 16px; }
   .pj-side { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
