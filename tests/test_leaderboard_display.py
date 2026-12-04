@@ -112,7 +112,7 @@ def test_leaderboard_has_phone_grid_with_every_stat(client):
 
 def test_overview_page_follows_system_theme_and_has_week_stepper(client):
     with patch("data.demo.get_matchups", return_value=_df()):
-        body = client.get("/demo/overview").text
+        body = client.get("/demo/overview?view=week").text
     assert 'data-theme="light"' not in body
     assert 'aria-label="Previous week"' in body
     assert 'aria-label="Next week"' in body

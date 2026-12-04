@@ -142,6 +142,17 @@ and, if it needs more than a few sentences, a full entry in the history file.
   of hundreds) would leave the leader of an 8-team league un-bolded, and `min` ranks would
   shade nine teams tied on 0 shutouts as if they were near the top.
 
+- **Season leaderboard = ranks of mean weekly totals over completed weeks** (2026-12-04,
+  `analysis/season.py`). The latest week in the matchups cache is always the in-progress one,
+  so it is left out of season means, movement and all-play. Movement (▲▼) compares a team's
+  position with and without the latest completed week. These are our rankings on Yahoo's
+  weekly totals, not Yahoo's standings: standings are W-L against scheduled opponents, so the
+  two differ by schedule luck. All-play (every team against every team, every week) is shown
+  beside them for the same reason. No extra Yahoo calls: all of it comes from cached matchups.
+- **Overview opens on Season, with a Week toggle** (2026-12-04). The You card (percentile per
+  category, all-play record by week) sits above the season table and answers "how am I doing
+  against the league?"; the week table and stepper move to `?view=week`.
+
 ## Testing
 
 - **Fixtures only, no live Yahoo calls in tests.** There is no runtime "pretend it's week N"

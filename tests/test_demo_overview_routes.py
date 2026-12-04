@@ -80,7 +80,7 @@ def test_demo_overview_no_auth_required(client):
 def test_demo_overview_table_url_targets_demo(client):
     df = _make_matchups_df()
     with patch("data.demo.get_matchups", return_value=df):
-        response = client.get("/demo/overview")
+        response = client.get("/demo/overview?view=week")
 
     body = response.text
     # The template renders table_url as hx-get="{{ table_url }}".

@@ -34,3 +34,20 @@
     {%- if no is not none %}<span class="card-bar-no">No. {{ no }}</span>{% endif %}
   </div>
 {%- endmacro %}
+
+
+{# Line icons, 16-unit grid, drawn in currentColor. `you` marks the signed-in user's team.
+   Decorative unless a label is passed. #}
+{% macro icon(name, label=none, cls="") -%}
+  <svg class="ico {{ cls }}" viewBox="0 0 16 16" {% if label %}role="img" aria-label="{{ label }}"{% else %}aria-hidden="true"{% endif %}>
+    {%- if label %}<title>{{ label }}</title>{% endif -%}
+    {%- if name == "you" -%}<circle cx="8" cy="5.2" r="2.7" class="ico-f"/><path d="M2.8 14.2c.6-2.9 2.6-4.4 5.2-4.4s4.6 1.5 5.2 4.4z" class="ico-f"/>
+    {%- elif name == "lock" -%}<rect x="3.2" y="7.2" width="9.6" height="6.8" rx="1.4"/><path d="M5.4 7.2V5.2a2.6 2.6 0 0 1 5.2 0v2"/>
+    {%- elif name == "check" -%}<circle cx="8" cy="8" r="6"/><path d="M5.3 8.2l1.8 1.8 3.6-3.8"/>
+    {%- elif name == "shield" -%}<path d="M8 1.8l5 1.9v4c0 3.2-2.1 5.4-5 6.5-2.9-1.1-5-3.3-5-6.5v-4z"/>
+    {%- elif name == "chase" -%}<path d="M4 12L12 4M6.2 4H12v5.8"/>
+    {%- elif name == "long" -%}<circle cx="8" cy="8" r="6"/><path d="M3.8 12.2l8.4-8.4"/>
+    {%- elif name == "info" -%}<circle cx="8" cy="8" r="6"/><path d="M8 7.3v4M8 4.9v.1"/>
+    {%- endif -%}
+  </svg>
+{%- endmacro %}

@@ -95,7 +95,7 @@ def test_overview_returns_200_with_leaderboard(ctx):
         patch("web.routes.overview.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.overview.get_matchups", return_value=df),
     ):
-        response = client.get("/overview", cookies={"session_id": "sid-test"})
+        response = client.get("/overview?view=week", cookies={"session_id": "sid-test"})
 
     assert response.status_code == 200
     body = response.text
@@ -316,7 +316,7 @@ def test_week_with_no_games_shows_empty_state_not_zero_rows(ctx):
         patch("web.routes.overview.get_league_name", return_value=LEAGUE_A["league_name"]),
         patch("web.routes.overview.get_matchups", return_value=df),
     ):
-        response = client.get("/overview", cookies={"session_id": "sid-test"})
+        response = client.get("/overview?view=week", cookies={"session_id": "sid-test"})
 
     assert response.status_code == 200
     assert "No games played in week 2 yet." in response.text

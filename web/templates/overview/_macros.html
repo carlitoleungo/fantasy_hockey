@@ -15,3 +15,20 @@
 {% macro stat_label(stat, stat_abbrev) -%}
   <span title="{{ stat }}">{{ stat_abbrev.get(stat, stat) }}</span>
 {%- endmacro %}
+
+{# Season values are mean weekly totals: whole numbers, except one decimal under 1
+   (so 0.4 shutouts a week doesn't read as 0). Shading carries the finer ranking. Rate stats keep stat_value's format. #}
+{% macro season_value(stat, v, is_rate_stat) -%}
+  {%- if v is none or v != v -%}<span class="dash">—</span>
+  {%- elif is_rate_stat(stat) or "%" in stat -%}{{ stat_value(stat, v, is_rate_stat) }}
+  {%- else -%}
+    {%- set fmt = "%.1f" if (v > -1 and v < 1) else "%.0f" -%}
+    {{- ("+" if stat == "Plus/Minus" and v >= 0.5 else "") ~ (fmt | format(v)) -}}
+  {%- endif -%}
+{%- endmacro %}
+
+{# ▲2 / ▼1 since the previous week; nothing when unchanged. #}
+{% macro move(m) -%}
+  {%- if m > 0 %}<span class="mv mv-up" title="Up {{ m }} since last week">▲{{ m }}</span>
+  {%- elif m < 0 %}<span class="mv mv-dn" title="Down {{ -m }} since last week">▼{{ -m }}</span>{% endif -%}
+{%- endmacro %}
