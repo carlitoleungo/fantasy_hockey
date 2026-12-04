@@ -39,11 +39,24 @@ The previous trackers (`docs/ROADMAP.md`, `docs/backlog.md`, `docs/improvements.
 
 ## Known issues
 
-- [ ] `ww_lastmonth` and the NHL schedule are cached per league (or not at all) though they
-      are league-independent. A shared cache tier is planned for wider launch.
-- [ ] Yahoo tokens are stored unencrypted in SQLite. Acceptable for friends; revisit before
-      opening to strangers (needs a key env var and a crypto dependency). Sessions past the
-      30-day cookie are pruned at startup.
+- None open. Add new ones here.
+
+## Backlog
+
+- [ ] Waiver "Rest of week": show how each number was reached (owner idea, 2026-12-02), e.g.
+      on hover or tap, "0.4 goals/game (last 30) × 3 games left = 1.2". Today only the result
+      shows, so a high number can't be told apart from a hot streak or a heavy schedule.
+
+- [ ] Rethink the Projection CLOSE tag (owner considering, 2026-12-02). Today it marks gaps under
+      10% of the larger total. Checked against weeks 1 to 9: one waiver pickup moves G, A, P,
+      PPP, SOG and BLK by about 4 to 8% of a team-week (10% fits), FW, Hits and PIM by 12 to 18%
+      (10% is too tight), and a percentage doesn't work for +/-, Wins or Shutouts (+/- is CLOSE
+      in 3% of pairs). Options: a per-category "one pickup" yardstick, or show the spread
+      (variance) of each roster's projected contribution instead of a CLOSE flag.
+
+- [ ] Encrypt the Yahoo tokens stored in SQLite (owner: backlog, 2026-12-02). Fine for friends;
+      do before opening to strangers. Needs a key env var and a crypto dependency, so check with
+      the owner on both. Sessions past the 30-day cookie are already pruned at startup.
 
 ## Test and code tidy-ups
 

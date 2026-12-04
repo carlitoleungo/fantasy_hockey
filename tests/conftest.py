@@ -26,3 +26,13 @@ def _empty_stat_category_memo():
     client._categories_memo.clear()
     yield
     client._categories_memo.clear()
+
+
+@pytest.fixture(autouse=True)
+def _empty_schedule_memo():
+    """Each test sees a cold NHL schedule memo (data/schedule.py)."""
+    from data import schedule
+
+    schedule._schedule_memo.clear()
+    yield
+    schedule._schedule_memo.clear()

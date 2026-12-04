@@ -5,6 +5,7 @@ Uses the public NHL schedule API — no authentication required.
 """
 from __future__ import annotations
 
+import time
 from datetime import date, timedelta
 
 import requests
@@ -27,11 +28,28 @@ _YAHOO_TO_NHL: dict[str, str] = {
 }
 
 
+# url -> (fetched_at, response). The NHL schedule is the same for every league
+# and user, so one process-wide memo serves them all. Ten minutes keeps game
+# states (scheduled / live / final) fresh enough for "games left" counts.
+_SCHEDULE_TTL_SECONDS = 600
+_schedule_memo: dict[str, tuple[float, dict]] = {}
+
+
 def _nhl_get(url: str) -> dict:
     """Plain HTTP GET — the NHL public API requires no auth."""
     response = requests.get(url, timeout=10)
     response.raise_for_status()
     return response.json()
+
+
+def _schedule_get(url: str) -> dict:
+    """_nhl_get through the shared in-process memo."""
+    hit = _schedule_memo.get(url)
+    if hit and time.time() - hit[0] < _SCHEDULE_TTL_SECONDS:
+        return hit[1]
+    data = _nhl_get(url)
+    _schedule_memo[url] = (time.time(), data)
+    return data
 
 
 def to_nhl_abbr(yahoo_abbr: str) -> str:
@@ -57,7 +75,7 @@ def _fetch_games(from_date: date, to_date: date) -> list[dict]:
     seen_game_ids: set[int] = set()
     games: list[dict] = []
     for fetch_date in fetch_dates:
-        data = _nhl_get(f"{NHL_SCHEDULE_BASE}/{fetch_date.isoformat()}")
+        data = _schedule_get(f"{NHL_SCHEDULE_BASE}/{fetch_date.isoformat()}")
         for day in data.get("gameWeek", []):
             game_date_str = day.get("date", "")
             if not game_date_str:

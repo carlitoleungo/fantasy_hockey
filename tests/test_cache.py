@@ -487,3 +487,21 @@ def test_sweep_removes_only_old_temp_files(tmp_path):
 
     assert cache.sweep_stale_temp_files() == 1
     assert not old.exists() and new.exists() and keep.exists()
+
+
+# ---------------------------------------------------------------------------
+# Shared last-30-day tier
+# ---------------------------------------------------------------------------
+
+def test_lastmonth_cache_is_shared_by_leagues_with_the_same_categories(tmp_path):
+    scope_a = cache.lastmonth_scope({"1": "Goals", "2": "Assists"})
+    scope_b = cache.lastmonth_scope(["2", "1"])  # same categories, another league
+    other = cache.lastmonth_scope(["1", "31"])
+
+    cache.upsert_lastmonth_cache(scope_a, pd.DataFrame({"player_key": ["465.p.1"], "Goals": [3.0]}))
+
+    assert scope_a == scope_b and scope_a != other
+    assert cache.read_lastmonth_cache(scope_b)["Goals"].tolist() == [3.0]
+    assert cache.read_lastmonth_cache(other) is None
+    assert (tmp_path / "_shared" / f"ww_lastmonth__{scope_a}.parquet").exists()
+    assert not cache.is_lastmonth_stale(scope_b)

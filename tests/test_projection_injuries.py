@@ -74,3 +74,81 @@ def test_breakdown_shows_tag_and_dashes_for_ruled_out_player(client):  # noqa: F
     assert "DTD" in fine_row
     assert "3.0" in fine_row  # 10 goals / 10 GP × 3 EDM games left
     assert "ruled-out players count 0" in body
+
+
+# ---------------------------------------------------------------------------
+# Day-to-day toggle: count DTD/GTD players or leave them out, both teams at once
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("status", ["DTD", "GTD"])
+def test_skip_day_to_day_leaves_them_out(status):
+    roster = [{"player_key": "p.1", "team_abbr": "EDM", "status": status}]
+    counted = projection.project_team_stats({"Goals": 5.0}, roster, LASTMONTH, REMAINING, CATEGORIES)
+    skipped = projection.project_team_stats(
+        {"Goals": 5.0}, roster, LASTMONTH, REMAINING, CATEGORIES, skip_day_to_day=True
+    )
+    assert counted["Goals"] == pytest.approx(7.0)
+    assert skipped["Goals"] == pytest.approx(5.0)
+
+
+def _verdicts(body: str) -> dict[str, list[str]]:
+    """{"count"|"skip": [my wins, ties, their wins]} from each rendered outcome."""
+    out = {}
+    for key in ("count", "skip"):
+        m = re.search(rf'data-categories="{key}"', body)
+        if not m:
+            continue
+        head = body[: m.start()]
+        verdict = head[head.rfind('class="pj-verdict"'):]
+        out[key] = re.findall(r'<span class="pj-n">(\d+)</span>', verdict)
+    return out
+
+
+def test_toggle_renders_both_outcomes_when_someone_is_day_to_day(client):  # noqa: F811
+    # p.one (DTD, 3 EDM games, 1 goal/game) flips Goals: 5 + 3 = 8 vs opp 5 + 1 = 6.
+    my_roster = [
+        {"player_key": "p.one", "player_name": "Maybe Player", "team_abbr": "EDM",
+         "display_position": "C", "roster_slot": "C", "status": "DTD"},
+    ]
+    body = _run(client, my_roster).text
+
+    assert "Day-to-day (1)" in body and "Applies to both teams." in body
+    verdicts = _verdicts(body)
+    assert verdicts["count"][0] == "1"   # Goals won when he counts
+    assert verdicts["skip"][2] == "1"    # lost when he's left out
+    assert "pj-dtd" in body
+
+
+def test_no_toggle_without_day_to_day_players(client):  # noqa: F811
+    my_roster = [
+        {"player_key": "p.one", "player_name": "Fine Player", "team_abbr": "EDM",
+         "display_position": "C", "roster_slot": "C", "status": ""},
+    ]
+    body = _run(client, my_roster).text
+
+    assert "Day-to-day (" not in body
+    assert 'data-categories="skip"' not in body
+    assert 'id="pj-categories"' in body
+
+
+# ---------------------------------------------------------------------------
+# IR-slot players: shown on the page, counting nothing
+# ---------------------------------------------------------------------------
+
+def test_ir_slot_player_adds_nothing_even_when_healthy():
+    roster = [{"player_key": "p.1", "team_abbr": "EDM", "status": "", "on_ir": True}]
+    result = projection.project_team_stats({"Goals": 5.0}, roster, LASTMONTH, REMAINING, CATEGORIES)
+    assert result["Goals"] == pytest.approx(5.0)
+
+
+def test_ir_slot_player_is_listed_tagged_and_dimmed(client):  # noqa: F811
+    my_roster = [
+        {"player_key": "p.one", "player_name": "Stashed Player", "team_abbr": "EDM",
+         "display_position": "C", "roster_slot": "IR+", "status": "", "on_ir": True},
+        {"player_key": "p.wing", "player_name": "Fine Player", "team_abbr": "EDM",
+         "display_position": "LW", "roster_slot": "LW", "status": ""},
+    ]
+    body = _run(client, my_roster).text
+
+    row = re.search(r"<tr[^>]*>\s*<td[^>]*title=\"Stashed Player\".*?</tr>", body, flags=re.S).group(0)
+    assert "pj-idle" in row and ">IR<" in row and "—" in row

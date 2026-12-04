@@ -374,6 +374,7 @@ def test_http_call_count_unchanged_for_short_and_long_ranges():
     with patch("data.schedule._nhl_get", return_value={"gameWeek": []}) as mock_get:
         schedule.get_remaining_games(["EDM"], date(2026, 3, 24), date(2026, 3, 26))
     assert mock_get.call_count == 1
+    schedule._schedule_memo.clear()
     with patch("data.schedule._nhl_get", return_value={"gameWeek": []}) as mock_get:
         schedule.get_remaining_games(["EDM"], date(2026, 3, 24), date(2026, 4, 2))
     assert mock_get.call_count == 2
@@ -387,3 +388,16 @@ def test_to_nhl_abbr_maps_yahoo_two_letter_codes():
 def test_count_games_keys_by_yahoo_abbr():
     slate = {"2026-03-25": ["LAK", "NJD"], "2026-03-26": ["NJD"]}
     assert schedule.count_games(["NJ", "LA", "EDM"], slate) == {"NJ": 2, "LA": 1, "EDM": 0}
+
+
+def test_schedule_memo_serves_repeat_fetches_for_ten_minutes(monkeypatch):
+    """Every league and user shares one fetch per schedule week for ten minutes."""
+    with patch("data.schedule._nhl_get", return_value={"gameWeek": []}) as mock_get:
+        schedule.get_nightly_slate(FROM, TO)
+        schedule.get_remaining_games(["EDM"], FROM, TO)
+        assert mock_get.call_count == 1
+
+        real_time = schedule.time.time
+        monkeypatch.setattr(schedule.time, "time", lambda: real_time() + 601)
+        schedule.get_nightly_slate(FROM, TO)
+        assert mock_get.call_count == 2
