@@ -2,6 +2,7 @@
 
 {% block title %}Week Projection{% endblock %}
 
+{% from "_components.html" import skeleton %}
 {% block content %}
 {% set team_keys = teams | map(attribute="team_key") | list %}
 {% set default_key = my_team_key if my_team_key in team_keys else (teams[0].team_key if teams else none) %}
@@ -36,10 +37,8 @@
       class="flex flex-col gap-4 [&.htmx-request]:opacity-60 transition-opacity"
       hx-get="{{ matchup_url }}?team_key={{ default_key }}"
       hx-trigger="load">
-      <div class="grid-panel">
-        <div class="grid-bar border-b border-line"><span>Loading…</span></div>
-        <p class="px-4 py-8 text-sm text-muted text-center">Loading matchup projection…</p>
-      </div>
+      {{ skeleton("This week", 4) }}
+      {{ skeleton("Categories", 8) }}
     </div>
   {% endif %}
 </main>

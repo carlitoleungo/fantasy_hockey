@@ -1,26 +1,8 @@
 {% extends "base.html" %}
 
-{% block title %}Waiver Wire<script>
-  // Phone summary bar for the waiver filters: reads the form, never writes it.
-  document.addEventListener("alpine:init", () => {
-    Alpine.data("waiverFilters", () => ({
-      open: false, scope: "", cats: "",
-      init() { this.read(); },
-      read() {
-        const f = this.$root.querySelector("form");
-        const on = (n) => [...f.querySelectorAll(`input[name=${n}]:checked`)];
-        const pos = on("positions").map((i) => i.value).filter((v) => v !== "All");
-        const period = on("period").map((i) => i.value)[0] || "Season";
-        this.scope = (pos.length ? pos.join(", ") : "All positions") + " · " + period;
-        if (f.querySelector("input[name=moves]")?.checked) this.scope += " · Moves on";
-        this.cats = on("stats").map((i) => i.nextElementSibling.textContent.trim()).join(" · ");
-      },
-    }));
-  });
-</script>
-{% endblock %}
+{% block title %}Waiver Wire{% endblock %}
 
-{% from "_components.html" import icon %}
+{% from "_components.html" import icon, skeleton %}
 {% block content %}
 <main class="max-w-6xl mx-auto px-4 pt-5 pb-10 flex flex-col gap-4">
   <div>
@@ -116,20 +98,26 @@
         {% endfor %}
       </div>
     </fieldset>
-    <!-- Moves: icons for pickups that lift a category this week (Rest of week only) -->
-    <label class="wv-moves" title="Show which pickups lift your categories this week">
-      <input type="checkbox" name="moves" value="1" class="sr-only peer">
-      <span class="wv-tog">{{ icon("shield") }}<span>Moves</span></span>
+    <!-- Week impact: icons for pickups that lift a category this week. They need Rest of
+         week numbers, so switching it on also switches the period. -->
+    <label class="wv-moves" title="Mark the pickups that would lift one of your categories in this week's matchup">
+      <input type="checkbox" name="moves" value="1" class="sr-only peer"
+        onchange="if(this.checked){const r=this.form.querySelector('input[name=period][value=\'Rest of week\']'); if(r) r.checked=true}">
+      <span class="wv-tog">{{ icon("shield") }}<span>Week impact</span></span>
     </label>
   </form>
   </div>
 
   <div id="waiver-table-container" class="[&.htmx-request]:opacity-60 transition-opacity">
+    {% if pre_stats %}
+      {{ skeleton("Waiver Wire", 10) }}
+    {% else %}
     <div class="grid-panel">
       <p class="px-4 py-8 text-sm text-muted text-center">
         Select one or more stat categories above to rank available players.
       </p>
     </div>
+    {% endif %}
   </div>
 </main>
 <script>
@@ -144,7 +132,7 @@
         const pos = on("positions").map((i) => i.value).filter((v) => v !== "All");
         const period = on("period").map((i) => i.value)[0] || "Season";
         this.scope = (pos.length ? pos.join(", ") : "All positions") + " · " + period;
-        if (f.querySelector("input[name=moves]")?.checked) this.scope += " · Moves on";
+        if (f.querySelector("input[name=moves]")?.checked) this.scope += " · Week impact";
         this.cats = on("stats").map((i) => i.nextElementSibling.textContent.trim()).join(" · ");
       },
     }));

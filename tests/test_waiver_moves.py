@@ -49,18 +49,39 @@ def test_moves_off_shows_no_icons():
 def test_moves_on_marks_cells_in_rest_of_week():
     body = _post(moves="1")
     assert body.count('class="lv lv-') > 0
-    assert "lifts that category a level this week" in body
+    assert 'data-testid="week-impact-legend"' in body
+    assert "adding him lifts that category" in body
+
+
+def test_week_impact_says_so_when_no_pickup_lifts_anything():
+    with patch.object(waiver_routes, "_page_moves", return_value={}):
+        body = _post(moves="1")
+    assert 'data-testid="week-impact-legend"' in body
+    assert "no one on this page lifts" in body
 
 
 def test_moves_on_other_periods_asks_for_rest_of_week():
     body = _post(moves="1", period="Season")
     assert "wv-mv" not in body
-    assert "Moves shows for <b>Rest of week</b>" in body
+    assert "Week impact works on <b>Rest of week</b>" in body
 
 
 def test_switch_is_in_the_form_and_off_by_default():
     page = client.get("/demo/waiver").text
-    assert re.search(r'<input type="checkbox" name="moves" value="1" class="sr-only peer">', page)
+    assert re.search(r'<input type="checkbox" name="moves" value="1" class="sr-only peer"\s', page)
+    assert not re.search(r'name="moves"[^>]*\schecked[\s>]', page)
+    assert "Week impact" in page
+
+
+def test_switching_week_impact_on_also_picks_rest_of_week():
+    tag = re.search(r'<input type="checkbox" name="moves"[^>]*>', client.get("/demo/waiver").text).group(0)
+    assert "Rest of week" in tag and "r.checked=true" in tag
+
+
+def test_waiver_tab_title_is_plain_text():
+    page = client.get("/demo/waiver").text
+    title = re.search(r"<title>(.*?)</title>", page, re.S).group(1)
+    assert title == "Waiver Wire"
 
 
 def test_live_week_projection_is_cached_for_ten_minutes():

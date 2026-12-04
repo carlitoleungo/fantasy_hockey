@@ -156,3 +156,6 @@ the fallback is captured fixtures, listed as an idea in `docs/TODO.md`.
   by about 1.5 px and phone rows shrink the puck and meta line (`.pg-top`); check long names on a
   390 px phone after touching that row. Weights the font files don't have (DM Mono 600/700) are
   not faked because `body` sets `font-synthesis-weight: none`, so they render at 500.
+- **Put page scripts outside `{% block title %}`.** base.html wraps that block in `<title>`, so
+  a `<script>` inside it is shown as text in the browser tab and never runs. Put page scripts in
+  `{% block head %}` or at the end of `{% block content %}`.

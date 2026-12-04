@@ -61,6 +61,27 @@
       {% endif %}
     </nav>
   </header>
+  <div class="nav-progress" aria-hidden="true"></div>
   {% block content %}{% endblock %}
+  <script>
+    // Loading bar: on while the next page or an htmx panel loads (docs/design-system.md "Loading").
+    (() => {
+      const root = document.documentElement;
+      let pending = 0;
+      const sync = () => root.classList.toggle("is-loading", pending > 0);
+      document.addEventListener("click", (e) => {
+        const a = e.target.closest("a[href]");
+        if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if ((a.target && a.target !== "_self") || a.hasAttribute("download")) return;
+        const u = new URL(a.href, location.href);
+        if (u.origin !== location.origin || (u.pathname === location.pathname && u.search === location.search)) return;
+        pending += 1; sync();
+      });
+      document.addEventListener("htmx:beforeRequest", () => { pending += 1; sync(); });
+      document.addEventListener("htmx:afterRequest", () => { pending = Math.max(0, pending - 1); sync(); });
+      // Coming back with the browser's Back button restores the page as it was left.
+      window.addEventListener("pageshow", () => { pending = 0; sync(); });
+    })();
+  </script>
 </body>
 </html>

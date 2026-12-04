@@ -19,7 +19,7 @@
 {% set period_label = "projected rest of week" if projected else ("last 30 days" if last30 else "season") %}
 {% macro move_mark(row_moves, stat) -%}
   {%- set mv = row_moves.get(stat) -%}
-  {%- if mv %}<span class="lv lv-{{ mv.key }} wv-mv" title="Adding him moves this up to {{ mv.label | lower }}">{{ icon(mv.icon, "Moves to " ~ (mv.label | lower)) }}</span>{% endif -%}
+  {%- if mv %}<span class="lv lv-{{ mv.key }} wv-mv" title="Adding him lifts this category to {{ mv.label | lower }}">{{ icon(mv.icon, "Lifts to " ~ (mv.label | lower)) }}</span>{% endif -%}
 {%- endmacro %}
 {% macro stat_value(stat, v, projected) -%}
   {%- if is_rate_stat(stat) %}{{ "%.2f"|format(v) }}{% elif projected %}{{ "%.1f"|format(v) }}{% else %}{{ "%.0f"|format(v) }}{% endif -%}
@@ -30,7 +30,7 @@
 </p>
 {% endif %}
 {% if moves_need_rest_of_week %}
-<p class="mb-3 text-sm text-muted border border-line bg-panel rounded px-3 py-2">Moves shows for <b>Rest of week</b>: switch the period to see which pickups lift your categories this week.</p>
+<p class="mb-3 text-sm text-muted border border-line bg-panel rounded px-3 py-2">Week impact works on <b>Rest of week</b> numbers: switch the period back to see which pickups lift your categories.</p>
 {% endif %}
 <div class="grid-panel">
   {{ card_bar("Waiver Wire", total_rows) }}
@@ -38,6 +38,21 @@
     <span><b>{{ total_rows }}</b> available · stats: <b>{{ period_label }}</b></span>
     <span class="legend" aria-label="Cell shading: darker is better">worse <i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i> better</span>
   </div>
+  {% if moves_on and projected %}
+    {% set any_moves = moves.values() | select | list %}
+    <div class="wv-impact grid-bar border-b border-line" data-testid="week-impact-legend">
+      {% if any_moves %}
+        <span>Week impact: an icon in a cell means adding him lifts that category in your matchup to</span>
+        <span class="wv-impact-keys">
+          {% for key, ic, label in [("protect", "shield", "Protect"), ("likely", "check", "Likely"), ("safe", "lock", "Safe")] %}
+            <span class="lv lv-{{ key }}">{{ icon(ic) }}<span>{{ label }}</span></span>
+          {% endfor %}
+        </span>
+      {% else %}
+        <span>Week impact: no one on this page lifts one of your categories a level this week. Try other categories or the next page.</span>
+      {% endif %}
+    </div>
+  {% endif %}
   {# Desktop: one row per player. Phones get layout B2 below, so no sideways scrolling. #}
   <div class="hidden md:block overflow-x-auto">
     <table class="dt">
@@ -143,7 +158,7 @@
     {% endfor %}
   </div>
   <div class="grid-bar border-t border-line">
-    <span>{{ total_rows }} players · {{ "projected rest of week (last-30 pace × games left)" if projected else ("last 30 days stats" if last30 else "season stats") }}{% if moves_on and projected %} · icon = adding him lifts that category a level this week{% endif %}</span>
+    <span>{{ total_rows }} players · {{ "projected rest of week (last-30 pace × games left)" if projected else ("last 30 days stats" if last30 else "season stats") }}</span>
     <span class="flex items-center gap-2">
       <button type="button" class="pager-btn"
         {% if current_page == 0 %}disabled{% endif %}
