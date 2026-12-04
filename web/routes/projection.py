@@ -270,17 +270,23 @@ def _render_matchup(
     # Roster-breakdown columns, split by Yahoo's stat group so goalie-only
     # categories never render against skaters (and vice versa). `name` keys
     # into each player's stats dict; `abbr` is the column header.
-    enabled_categories = [
-        {
-            "name": c["stat_name"],
-            "abbr": c.get("abbreviation", c["stat_name"]),
-            "group": c["stat_group"],
-        }
-        for c in stat_categories
-        if c["is_enabled"]
+    # Yahoo's position types say which group a category counts for ("P", "G",
+    # or both, e.g. Assists); the stat group is the fallback when they're absent.
+    def applies_to(c: dict, pos_type: str) -> bool:
+        types = c.get("position_types")
+        if types:
+            return pos_type in types
+        return (c["stat_group"] == "goaltending") == (pos_type == "G")
+
+    enabled_categories = [c for c in stat_categories if c["is_enabled"]]
+    skater_columns = [
+        {"name": c["stat_name"], "abbr": c.get("abbreviation", c["stat_name"])}
+        for c in enabled_categories if applies_to(c, "P")
     ]
-    skater_columns = [c for c in enabled_categories if c["group"] != "goaltending"]
-    goalie_columns = [c for c in enabled_categories if c["group"] == "goaltending"]
+    goalie_columns = [
+        {"name": c["stat_name"], "abbr": c.get("abbreviation", c["stat_name"])}
+        for c in enabled_categories if applies_to(c, "G")
+    ]
 
     abbr = {c["stat_name"]: c.get("abbreviation", c["stat_name"]) for c in stat_categories}
 

@@ -3,7 +3,7 @@
 # 048 — Off-night rule: derive off-nights from a week's slate
 
 ## Status
-ready
+done (2026-12-02)
 
 ## Type
 feature

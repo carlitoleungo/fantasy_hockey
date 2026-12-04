@@ -57,6 +57,8 @@ and, if it needs more than a few sentences, a full entry in the history file.
   once per session and kept in memory** (`web/routes/common.my_team_key`, 2026-12-02). Not
   stored in SQLite so the session schema stays unchanged; a restart costs one call per active
   session. Pages match it by team name via the matchups frame.
+- **Stat categories are memoised in process for a day; weeks are never cached** (2026-12-02,
+  option A of spec 046 without the disk tier). `current_week` stays live per 2026-05-31.
 - **One `/settings` call per page**: `get_settings_and_categories()` when both the weeks and
   the categories are needed, and pass the categories down instead of re-fetching
   (2026-12-02).
@@ -78,6 +80,11 @@ and, if it needs more than a few sentences, a full entry in the history file.
   per day instead of one per filter change; safe because of the single worker. The "Rest of
   week" period projects last-30 per-game pace × games left (`project_rest_of_week`), the same
   maths as the Projection page, from data Last 30 days already fetches.
+- **Off-nights: fewer than half the NHL's teams play that night, judged on the full week's
+  slate (finished games included); the Waiver Wire OFF column counts each player's
+  remaining games on those nights** (2026-07-23 rule, built 2026-12-02 from specs 047 to 049).
+  One NHL schedule fetch (`get_week_slates`) feeds both GR and OFF; display only, not a ranking
+  input. OFF shows in every period, like GR (the spec predates GR showing in Season).
 - **The visual design system is `docs/design-system.md`** (2026-11-05). Tailwind is a built
   stylesheet, not the CDN: sources in `web/styles/`, output committed to `web/static/app.css`
   so the Docker image needs no Node. Fonts are self-hosted from `web/static/fonts/` (no Google

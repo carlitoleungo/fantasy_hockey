@@ -421,6 +421,20 @@ def _make_matchup_dict() -> dict:
         "matchups": [],
     }
 
+def _slates_for(games_remaining: dict[str, int]) -> dict:
+    """Week slates in which each team plays its given number of remaining nights,
+    all of them busy nights (so no off-night games), in a 32-team league."""
+    from data.schedule import to_nhl_abbr
+
+    filler = [f"F{i:02d}" for i in range(30)]
+    nights = {f"2026-03-{23 + i}": list(filler) for i in range(7)}
+    for abbr, n in games_remaining.items():
+        for i in range(n):
+            nights[f"2026-03-{23 + i}"].append(to_nhl_abbr(abbr))
+    slate = {d: sorted(set(teams)) for d, teams in nights.items()}
+    return {"full": slate, "remaining": slate}
+
+
 
 # ---------------------------------------------------------------------------
 # TC10 — POST with period="Last 30 days": games_played column, footer text
@@ -445,7 +459,7 @@ def test_waiver_post_lastmonth_returns_gp_column_and_footer(ctx):
         patch("web.routes.waiver.cache.upsert_lastmonth_cache"),
         patch("web.routes.waiver.get_league_settings", return_value={"current_week": 14, "start_week": 1, "end_week": 25}),
         patch("web.routes.waiver.get_current_matchup", return_value=_make_matchup_dict()),
-        patch("web.routes.waiver.get_remaining_games", return_value={"TOR": 3}),
+        patch("web.routes.waiver.get_week_slates", return_value=_slates_for({"TOR": 3})),
     ):
         response = client.post(
             "/api/waiver/players",
@@ -508,7 +522,7 @@ def test_waiver_post_season_shows_games_remaining(ctx):
         patch("web.routes.waiver.cache.write_player_pool"),
         patch("web.routes.waiver.get_league_settings", return_value={"current_week": 14, "start_week": 1, "end_week": 25}),
         patch("web.routes.waiver.get_current_matchup", return_value=_make_matchup_dict()),
-        patch("web.routes.waiver.get_remaining_games", return_value={"TOR": 3}),
+        patch("web.routes.waiver.get_week_slates", return_value=_slates_for({"TOR": 3})),
     ):
         response = client.post(
             "/api/waiver/players",
@@ -537,7 +551,7 @@ def test_week_dates_are_fetched_once_per_day(ctx):
         patch("web.routes.waiver.cache.write_player_pool"),
         patch("web.routes.waiver.get_league_settings", return_value={"current_week": 14, "start_week": 1, "end_week": 25}),
         patch("web.routes.waiver.get_current_matchup", return_value=_make_matchup_dict()) as mock_matchup,
-        patch("web.routes.waiver.get_remaining_games", return_value={"TOR": 3}),
+        patch("web.routes.waiver.get_week_slates", return_value=_slates_for({"TOR": 3})),
     ):
         for _ in range(3):
             response = client.post(
@@ -569,7 +583,7 @@ def test_demo_rest_of_week_projects_last30_pace(ctx):
     with (
         patch("data.demo.load_season_pool", return_value=season_pool),
         patch("data.demo.load_lastmonth_pool", return_value=lm_pool),
-        patch("data.demo.get_games_remaining", return_value={"TOR": 2, "EDM": 4}),
+        patch("data.demo.load_week_slates", return_value=_slates_for({"TOR": 2, "EDM": 4})),
         patch("data.demo.get_stat_categories", return_value=_make_stat_categories()),
     ):
         response = client.post(
@@ -592,7 +606,7 @@ def test_rest_of_week_without_games_remaining_says_so(ctx):
     with (
         patch("data.demo.load_season_pool", return_value=_make_season_pool(3)),
         patch("data.demo.load_lastmonth_pool", return_value=_make_lastmonth_pool(3)),
-        patch("data.demo.get_games_remaining", return_value={}),
+        patch("data.demo.load_week_slates", return_value=None),
     ):
         response = client.post(
             "/demo/api/waiver/players",
@@ -617,7 +631,7 @@ def test_demo_waiver_post_lastmonth_no_yahoo_no_cache(ctx):
     with (
         patch("data.demo.load_season_pool", return_value=season_pool),
         patch("data.demo.load_lastmonth_pool", return_value=lm_pool),
-        patch("data.demo.get_games_remaining", return_value={"TOR": 3}),
+        patch("data.demo.load_week_slates", return_value=_slates_for({"TOR": 3})),
         patch("web.routes.waiver.cache.upsert_lastmonth_cache") as mock_upsert,
         patch("web.routes.waiver.fetch_lastmonth_batch") as mock_fetch,
         patch("web.routes.waiver.get_current_matchup") as mock_matchup,
@@ -644,7 +658,7 @@ def test_demo_waiver_post_lastmonth_shows_player_names(ctx):
     with (
         patch("data.demo.load_season_pool", return_value=_make_season_pool(5)),
         patch("data.demo.load_lastmonth_pool", return_value=lm_pool),
-        patch("data.demo.get_games_remaining", return_value={"TOR": 3}),
+        patch("data.demo.load_week_slates", return_value=_slates_for({"TOR": 3})),
     ):
         response = client.post(
             "/demo/api/waiver/players",
@@ -740,7 +754,7 @@ def test_waiver_post_nhl_schedule_failure_still_renders_table(ctx):
         patch("web.routes.waiver.fetch_season_pool", return_value=_make_season_pool(5)),
         patch("web.routes.waiver.cache.write_player_pool"),
         patch("web.routes.waiver._current_week_dates", return_value=(date(2026, 3, 23), date(2026, 3, 29))),
-        patch("web.routes.waiver.get_remaining_games", side_effect=requests.ConnectionError("down")),
+        patch("web.routes.waiver.get_week_slates", side_effect=requests.ConnectionError("down")),
     ):
         response = client.post(
             "/api/waiver/players",
@@ -773,7 +787,7 @@ def test_waiver_post_lastmonth_empty_lm_pool_falls_back_to_season(ctx):
         patch("web.routes.waiver.fetch_lastmonth_batch", return_value=pd.DataFrame()),
         patch("web.routes.waiver.get_league_settings", return_value={"current_week": 14, "start_week": 1, "end_week": 25}),
         patch("web.routes.waiver.get_current_matchup", return_value=_make_matchup_dict()),
-        patch("web.routes.waiver.get_remaining_games", return_value={"TOR": 2}),
+        patch("web.routes.waiver.get_week_slates", return_value=_slates_for({"TOR": 2})),
     ):
         response = client.post(
             "/api/waiver/players",

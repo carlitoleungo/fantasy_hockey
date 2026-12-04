@@ -182,3 +182,26 @@ def test_league_without_goaltending_categories_still_lists_goalies(client):
     assert labels == ["Skaters", "Goalies", "Skaters"]
     assert _headers(sections[1][1]) == ["Player", "GR"]
     assert "J. Allen" in re.sub(r"\s+", " ", sections[1][1])
+
+
+def test_goalie_table_includes_categories_shared_with_skaters(client):
+    """Assists counts for goalies too (Yahoo position types P and G), so it shows
+    in both tables; Goals stays skaters-only and GAA goalies-only."""
+    categories = [
+        {"stat_id": "1", "stat_name": "Goals", "abbreviation": "G",
+         "stat_group": "offense", "is_enabled": True, "position_types": ["P"]},
+        {"stat_id": "2", "stat_name": "Assists", "abbreviation": "A",
+         "stat_group": "offense", "is_enabled": True, "position_types": ["P", "G"]},
+        {"stat_id": "23", "stat_name": "Goals Against Average", "abbreviation": "GAA",
+         "stat_group": "goaltending", "is_enabled": True, "position_types": ["G"]},
+    ]
+    roster = [
+        {"player_key": "p.one", "player_name": "Sam Skater", "team_abbr": "EDM",
+         "display_position": "C", "roster_slot": "C"},
+        {"player_key": "p.goalie", "player_name": "Gil Goalie", "team_abbr": "EDM",
+         "display_position": "G", "roster_slot": "G"},
+    ]
+    sections = dict(_sections(_run(client, roster, categories).text))
+
+    assert _headers(sections["Skaters"])[2:] == ["G", "A"]
+    assert _headers(sections["Goalies"])[2:] == ["A", "GAA"]

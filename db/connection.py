@@ -44,3 +44,21 @@ def init_db(conn: sqlite3.Connection) -> None:
     """Apply schema.sql to conn. Safe to call on every startup (CREATE TABLE IF NOT EXISTS)."""
     conn.executescript(_SCHEMA_PATH.read_text())
     conn.commit()
+
+
+# Matches the session cookie's max-age in web/routes/auth.py: after this the
+# browser has dropped the cookie, so the row can never be used again.
+SESSION_MAX_AGE_SECONDS = 30 * 24 * 3600
+
+
+def prune_expired(conn: sqlite3.Connection, now: float) -> tuple[int, int]:
+    """
+    Delete sessions older than the cookie lifetime and expired OAuth nonces.
+    Returns (sessions_deleted, states_deleted). Run at startup.
+    """
+    sessions = conn.execute(
+        "DELETE FROM user_sessions WHERE created_at < ?", (now - SESSION_MAX_AGE_SECONDS,)
+    ).rowcount
+    states = conn.execute("DELETE FROM oauth_states WHERE expires_at < ?", (now,)).rowcount
+    conn.commit()
+    return sessions, states

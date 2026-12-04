@@ -135,6 +135,8 @@
   .tag-dtd { color: var(--dtd); }
   .tag-out { background: var(--inj); border-color: var(--inj); color: var(--panel); }
   .tag-you { color: var(--accent); }
+  /* waiver OFF column: games on off-nights, accent when there are any */
+  .dt td.off-hit { color: var(--accent); font-weight: 600; }
 
   /* the signed-in user's own team: accent-soft name cells, accent position block */
   .dt tr.me td.l, .dt tbody tr.me:hover td.l { background: var(--accent-soft); }

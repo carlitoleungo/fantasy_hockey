@@ -424,3 +424,66 @@ def test_cache_dir_env_var_overrides_default(tmp_path, monkeypatch):
     finally:
         monkeypatch.delenv("CACHE_DIR", raising=False)
         importlib.reload(cache)
+
+
+# ---------------------------------------------------------------------------
+# update(): read-modify-write under the league lock
+# ---------------------------------------------------------------------------
+
+def test_concurrent_updates_keep_every_row():
+    """Many threads each add one row; with the lock none of them is lost."""
+    cache.write("L", "rows", pd.DataFrame({"n": [-1]}))
+    barrier = threading.Barrier(8)
+
+    def add(n):
+        barrier.wait()
+        cache.update("L", "rows", lambda df: pd.concat([df, pd.DataFrame({"n": [n]})], ignore_index=True))
+
+    threads = [threading.Thread(target=add, args=(i,)) for i in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert sorted(cache.read("L", "rows")["n"].tolist()) == [-1, 0, 1, 2, 3, 4, 5, 6, 7]
+
+
+def test_update_passes_none_when_nothing_cached():
+    seen = []
+    cache.update("L", "fresh", lambda df: seen.append(df) or pd.DataFrame({"n": [1]}))
+    assert seen == [None]
+    assert cache.read("L", "fresh")["n"].tolist() == [1]
+
+
+# ---------------------------------------------------------------------------
+# Durability: fsync before rename, and stale temp files swept
+# ---------------------------------------------------------------------------
+
+def test_writes_fsync_before_rename(monkeypatch):
+    calls = []
+    real_fsync, real_replace = cache.os.fsync, cache.os.replace
+    monkeypatch.setattr(cache.os, "fsync", lambda fd: calls.append("fsync") or real_fsync(fd))
+    monkeypatch.setattr(cache.os, "replace", lambda a, b: calls.append("replace") or real_replace(a, b))
+
+    cache.write("L", "rows", pd.DataFrame({"n": [1]}))
+
+    assert calls[:2] == ["fsync", "replace"]
+
+
+def test_sweep_removes_only_old_temp_files(tmp_path):
+    import os
+    import time
+
+    league = tmp_path / "L"
+    league.mkdir()
+    old = league / ".matchups.parquet.abc.tmp"
+    new = league / ".matchups.parquet.def.tmp"
+    keep = league / "matchups.parquet"
+    for f in (old, new, keep):
+        f.write_bytes(b"x")
+    two_hours_ago = time.time() - 7200
+    os.utime(old, (two_hours_ago, two_hours_ago))
+    os.utime(keep, (two_hours_ago, two_hours_ago))
+
+    assert cache.sweep_stale_temp_files() == 1
+    assert not old.exists() and new.exists() and keep.exists()

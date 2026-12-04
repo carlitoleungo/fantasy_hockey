@@ -53,21 +53,28 @@ def rank_players(
         result["composite_rank"] = None
         return result
 
-    rank_sum = pd.Series(0.0, index=result.index)
+    # Rank each category only among the players it applies to, scaled to the
+    # whole list so a category with fewer eligible players (goalie stats) weighs
+    # the same as one every skater has. Each player is then scored on the mean of
+    # their applicable categories, times the number selected, so with no gaps the
+    # composite is exactly the sum of ranks. Without this, ranking on Goals and
+    # Wins together sank every skater (no Wins) and every goalie (no Goals).
+    n = len(result)
+    scaled = pd.DataFrame(index=result.index)
     for col in selected_categories:
+        col_values = pd.to_numeric(result[col], errors="coerce")
         ascending = col in lower_is_better
-        col_values = result[col]
         if ascending:
-            # A coerced 0.0 (from '-', i.e. non-goalies in GAA) must not
-            # outrank players with real values. Replace 0.0 with NaN and
-            # push NaN to the bottom of the ranking.
+            # A coerced 0.0 (from '-', i.e. non-goalies in GAA) is "no value",
+            # not the best possible value.
             col_values = col_values.replace(0.0, float("nan"))
-            rank_sum += col_values.rank(method="min", ascending=True, na_option="bottom")
-        else:
-            rank_sum += col_values.rank(method="min", ascending=False)
+        ranks = col_values.rank(method="min", ascending=ascending)
+        valid = ranks.notna().sum()
+        scaled[col] = ranks * (n / valid) if valid else ranks
+    rank_sum = scaled.mean(axis=1, skipna=True) * len(selected_categories)
 
     result["composite_rank"] = rank_sum
-    return result.sort_values("composite_rank").reset_index(drop=True)
+    return result.sort_values("composite_rank", na_position="last").reset_index(drop=True)
 
 
 # Percentile cut-offs for shade levels, best first: top 10% -> 4, top 25% -> 3,

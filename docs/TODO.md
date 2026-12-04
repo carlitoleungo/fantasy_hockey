@@ -33,31 +33,17 @@ The previous trackers (`docs/ROADMAP.md`, `docs/backlog.md`, `docs/improvements.
 
 ## Next features
 
-- [ ] **Off-night pickups**: show which nights a waiver player's team plays and flag off-night
-      games. Ready specs, in order: `docs/specs/047-nhl-nightly-slate.md`,
-      `048-off-night-analysis.md`, `049-waiver-off-night-column.md`.
 - [ ] **Rank waivers on projected stats** (schedule-aware) instead of raw recent production.
       Intended to surface "hidden gems": a 4-game journeyman outranking a 1-game star is the
       point. Likely supersedes a simpler "games this week" ranking weight.
 
 ## Known issues
 
-- [ ] League settings and stat categories are fetched from Yahoo on every page render
-      (2 calls). Fine for friends; cache them before strangers arrive. Analysis in
-      `docs/specs/046-scoping-brief-league-settings-cache.md`.
 - [ ] `ww_lastmonth` and the NHL schedule are cached per league (or not at all) though they
       are league-independent. A shared cache tier is planned for wider launch.
-- [ ] `data/matchups.py` `_merge_into_cache` reads and writes outside the per-league lock, so
-      two concurrent calls can briefly drop a week (self-heals on the next call).
-- [ ] `data/cache.py` `_atomic_write` doesn't `fsync`, so a machine restart mid-write could
-      leave a truncated parquet; stale `.tmp` files are never swept.
-- [ ] Waiver ranking: mixing a skater-only and a goalie-only stat buries one position group,
-      because NaN composites sink to the bottom (`analysis/waiver_ranking.py`).
-- [ ] Leaderboard: weeks with no activity still list every team with all-zero rows (now unshaded).
-- [ ] Goalie breakdown table on the projection page omits shared categories like Assists.
-- [ ] Error page "Back to home" link doesn't look clickable.
-- [ ] Yahoo tokens are stored unencrypted in SQLite and expired sessions are never pruned.
-      Acceptable for friends; revisit before opening to strangers.
+- [ ] Yahoo tokens are stored unencrypted in SQLite. Acceptable for friends; revisit before
+      opening to strangers (needs a key env var and a crypto dependency). Sessions past the
+      30-day cookie are pruned at startup.
 
 ## Test and code tidy-ups
 

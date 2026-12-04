@@ -7,7 +7,10 @@
       "abbreviation": "G",
       "stat_group": "offense",
       "is_enabled": true,
-      "lower_is_better": false
+      "lower_is_better": false,
+      "position_types": [
+        "P"
+      ]
     },
     {
       "stat_id": "2",
@@ -15,7 +18,11 @@
       "abbreviation": "A",
       "stat_group": "offense",
       "is_enabled": true,
-      "lower_is_better": false
+      "lower_is_better": false,
+      "position_types": [
+        "P",
+        "G"
+      ]
     },
     {
       "stat_id": "3",
@@ -23,7 +30,10 @@
       "abbreviation": "P",
       "stat_group": "offense",
       "is_enabled": true,
-      "lower_is_better": false
+      "lower_is_better": false,
+      "position_types": [
+        "P"
+      ]
     },
     {
       "stat_id": "4",
@@ -31,7 +41,10 @@
       "abbreviation": "+/-",
       "stat_group": "offense",
       "is_enabled": true,
-      "lower_is_better": false
+      "lower_is_better": false,
+      "position_types": [
+        "P"
+      ]
     },
     {
       "stat_id": "5",
@@ -39,7 +52,10 @@
       "abbreviation": "PIM",
       "stat_group": "offense",
       "is_enabled": true,
-      "lower_is_better": false
+      "lower_is_better": false,
+      "position_types": [
+        "P"
+      ]
     },
     {
       "stat_id": "8",
@@ -47,7 +63,10 @@
       "abbreviation": "PPP",
       "stat_group": "offense",
       "is_enabled": true,
-      "lower_is_better": false
+      "lower_is_better": false,
+      "position_types": [
+        "P"
+      ]
     },
     {
       "stat_id": "14",
@@ -55,7 +74,10 @@
       "abbreviation": "SOG",
       "stat_group": "offense",
       "is_enabled": true,
-      "lower_is_better": false
+      "lower_is_better": false,
+      "position_types": [
+        "P"
+      ]
     },
     {
       "stat_id": "16",
@@ -63,7 +85,10 @@
       "abbreviation": "FW",
       "stat_group": "offense",
       "is_enabled": true,
-      "lower_is_better": false
+      "lower_is_better": false,
+      "position_types": [
+        "P"
+      ]
     },
     {
       "stat_id": "31",
@@ -71,7 +96,10 @@
       "abbreviation": "HIT",
       "stat_group": "offense",
       "is_enabled": true,
-      "lower_is_better": false
+      "lower_is_better": false,
+      "position_types": [
+        "P"
+      ]
     },
     {
       "stat_id": "32",
@@ -79,7 +107,10 @@
       "abbreviation": "BLK",
       "stat_group": "offense",
       "is_enabled": true,
-      "lower_is_better": false
+      "lower_is_better": false,
+      "position_types": [
+        "P"
+      ]
     },
     {
       "stat_id": "19",
@@ -87,7 +118,10 @@
       "abbreviation": "W",
       "stat_group": "goaltending",
       "is_enabled": true,
-      "lower_is_better": false
+      "lower_is_better": false,
+      "position_types": [
+        "G"
+      ]
     },
     {
       "stat_id": "22",
@@ -95,7 +129,10 @@
       "abbreviation": "GA",
       "stat_group": "goaltending",
       "is_enabled": false,
-      "lower_is_better": true
+      "lower_is_better": true,
+      "position_types": [
+        "G"
+      ]
     },
     {
       "stat_id": "23",
@@ -103,7 +140,10 @@
       "abbreviation": "GAA",
       "stat_group": "goaltending",
       "is_enabled": true,
-      "lower_is_better": true
+      "lower_is_better": true,
+      "position_types": [
+        "G"
+      ]
     },
     {
       "stat_id": "25",
@@ -111,7 +151,10 @@
       "abbreviation": "SV",
       "stat_group": "goaltending",
       "is_enabled": true,
-      "lower_is_better": false
+      "lower_is_better": false,
+      "position_types": [
+        "G"
+      ]
     },
     {
       "stat_id": "27",
@@ -119,7 +162,10 @@
       "abbreviation": "SHO",
       "stat_group": "goaltending",
       "is_enabled": true,
-      "lower_is_better": false
+      "lower_is_better": false,
+      "position_types": [
+        "G"
+      ]
     }
   ],
   "teams": [
