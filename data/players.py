@@ -23,6 +23,7 @@ data/cache.py; nothing in this module caches.
 from __future__ import annotations
 
 import pandas as pd
+import requests
 
 from data.client import BASE_URL, _as_list, _coerce, _get, get_stat_categories
 
@@ -142,11 +143,16 @@ def fetch_prev_season_batch(
 
     Asks for the same player id under last season's game key, then maps the rows back
     to this season's keys. Players with no response (rookies) are omitted.
+
+    Yahoo answers 400 for the whole batch when any key in it didn't exist last season
+    (a rookie), so a rejected batch is split in half until the unknown keys are
+    isolated and dropped (docs/LEARNINGS.md). The caller caches the result for good,
+    so the extra calls happen once per player.
     """
     if not player_keys:
         return pd.DataFrame()
     back = {previous_season_key(k, prev_game_key): k for k in player_keys}
-    df = _batched(session, list(back), id_to_name, "")
+    df = _batched(session, list(back), id_to_name, "", skip_unknown=True)
     if df.empty:
         return df
     df["player_key"] = df["player_key"].map(back).fillna(df["player_key"])
@@ -168,13 +174,42 @@ def get_previous_game_key(session, game_key: str) -> str | None:
     return str(found[0]["game_key"]) if found else None
 
 
-def _batched(session, player_keys: list[str], id_to_name: dict, stat_type: str) -> pd.DataFrame:
+def _batched(
+    session,
+    player_keys: list[str],
+    id_to_name: dict,
+    stat_type: str,
+    skip_unknown: bool = False,
+) -> pd.DataFrame:
+    """Stats for player_keys, 25 per call. skip_unknown: drop keys Yahoo rejects (400)."""
+    fetch = _fetch_skipping_unknown if skip_unknown else _fetch_page_stats
     rows = []
     for i in range(0, len(player_keys), 25):
         chunk = player_keys[i : i + 25]
-        for pk, stats in _fetch_page_stats(session, chunk, id_to_name, stat_type).items():
+        got = fetch(session, chunk, id_to_name, stat_type)
+        if skip_unknown and not got and len(chunk) > 2:
+            # Every key rejected: more likely a bad request than a batch of rookies.
+            # Raise so the caller doesn't remember them all as "no last season".
+            raise ValueError(f"Yahoo rejected all {len(chunk)} player keys")
+        for pk, stats in got.items():
             rows.append({"player_key": pk, **stats})
     return pd.DataFrame(rows) if rows else pd.DataFrame()
+
+
+def _fetch_skipping_unknown(session, player_keys: list[str], id_to_name: dict, stat_type: str) -> dict[str, dict]:
+    """_fetch_page_stats, but a 400 (some key unknown to Yahoo) splits the batch in half
+    and retries each half; a single rejected key is left out. Other errors propagate."""
+    try:
+        return _fetch_page_stats(session, player_keys, id_to_name, stat_type)
+    except requests.HTTPError as exc:
+        if exc.response is None or exc.response.status_code != 400:
+            raise
+        if len(player_keys) == 1:
+            return {}
+    mid = len(player_keys) // 2
+    out = _fetch_skipping_unknown(session, player_keys[:mid], id_to_name, stat_type)
+    out.update(_fetch_skipping_unknown(session, player_keys[mid:], id_to_name, stat_type))
+    return out
 
 
 # ---------------------------------------------------------------------------

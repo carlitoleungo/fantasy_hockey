@@ -1,4 +1,4 @@
-{% from "_components.html" import pos_chips, status_tag, card_bar, icon, trend_mark %}
+{% from "_components.html" import pos_chips, status_tag, card_bar, icon, trend_mark, slot_label %}
 {# Swapped into #projection-matchup (a flex column) by htmx, so every top-level element
    here is one block of the page. #}
 {% if not has_matchup %}
@@ -77,8 +77,8 @@
         <tr>
           <th class="l" scope="col">Cat</th>
           <th scope="col" title="{{ my_team_name }}">You</th>
-          <th scope="col" title="{{ opponent_name }}">Them</th>
           <th class="pj-gap-h" scope="col">Likely gap</th>
+          <th scope="col" title="{{ opponent_name }}">Them</th>
           <th scope="col">Win</th>
           <th scope="col"><span class="sr-only">Level</span></th>
         </tr>
@@ -91,17 +91,20 @@
           <tr data-category="{{ r.category }}"{% if w %} class="pj-tap" tabindex="0" role="button" :aria-expanded="(open === '{{ r.category }}').toString()" @click="open = open === '{{ r.category }}' ? null : '{{ r.category }}'" @keydown.enter.prevent="$el.click()" :class="open === '{{ r.category }}' && 'pj-open'"{% endif %}>
             <td class="l"><span class="label-cond text-[12.5px] text-strong" title="{{ r.category }}">{{ abbr.get(r.category, r.category) }}</span></td>
             <td class="{{ a_cls }}">{{ fmt(r.category, r.team_a) }}{% if w %} <span class="pj-i">{{ icon("info") }}</span>{% endif %}</td>
-            <td class="{{ b_cls }}">{{ fmt(r.category, r.team_b) }}</td>
             <td class="pj-gap-c">
               {% if r.gap %}
-                {# The band grows out of the centre line on first load: transform-origin sits on it. #}
+                {# Mirrored so each side leans toward its own column: you lead = left, toward
+                   You; they lead = right, toward Them. gap.* is on a you-lead-right scale.
+                   The band grows out of the centre line on first load: transform-origin sits on it. #}
+                {% set lo = 100 - r.gap.hi %}
                 {% set span = [r.gap.hi - r.gap.lo, 0.1] | max %}
                 <span class="pj-rng" aria-hidden="true" style="--mo-k: {{ loop.index0 }}">
-                  <span class="pj-band" style="left: {{ '%.1f' | format(r.gap.lo) }}%; width: {{ '%.1f' | format(r.gap.hi - r.gap.lo) }}%; transform-origin: {{ '%.0f' | format((([[50 - r.gap.lo, 0] | max, span] | min) / span) * 100) }}% 50%"></span>
-                  <span class="pj-dot{% if r.gap.mid > 50 %} pj-dot-me{% endif %}" style="left: {{ '%.1f' | format(r.gap.mid) }}%"></span>
+                  <span class="pj-band" style="left: {{ '%.1f' | format(lo) }}%; width: {{ '%.1f' | format(r.gap.hi - r.gap.lo) }}%; transform-origin: {{ '%.0f' | format((([[50 - lo, 0] | max, span] | min) / span) * 100) }}% 50%"></span>
+                  <span class="pj-dot{% if r.gap.mid > 50 %} pj-dot-me{% endif %}" style="left: {{ '%.1f' | format(100 - r.gap.mid) }}%"></span>
                 </span>
               {% else %}<span class="dash">—</span>{% endif %}
             </td>
+            <td class="{{ b_cls }}">{{ fmt(r.category, r.team_b) }}</td>
             <td data-roll="pj-win-{{ key }}-{{ loop.index0 }}" class="pj-win">{% if r.chance is not none %}{{ (r.chance * 100) | round | int }}%{% else %}<span class="dash">—</span>{% endif %}</td>
             <td class="pj-lv">{{ level_icon(r.level) }}</td>
           </tr>
@@ -126,7 +129,7 @@
       </tbody>
     </table>
     <div class="grid-bar border-t border-line">
-      <span>◀ they lead · you lead ▶</span>
+      <span>◀ you lead · they lead ▶</span>
       <span>Tap a row for the working</span>
     </div>
   </div>
@@ -183,6 +186,7 @@
           <thead>
             <tr>
               <th class="l sticky-col" scope="col">Player</th>
+              <th scope="col" title="Roster slot">Slot</th>
               <th scope="col" title="Games remaining this week">GR</th>
               {% for c in columns %}
                 <th scope="col" title="{{ c.name }}">{{ c.abbr }}</th>
@@ -196,9 +200,9 @@
                   <span class="font-sans font-semibold text-sm text-strong">{{ short_name(p.player_name) }}</span>
                   <span class="label-cond text-[11.5px] text-muted ml-1.5">{{ p.team_abbr }}</span>
                   <span class="ml-1.5">{{ pos_chips(p.position) }}</span>
-                  {% if p.on_ir and not p.status.startswith("IR") %}<span class="ml-1.5" title="In an IR roster slot: scores nothing">{{ status_tag("IR", false) }}</span>{% endif %}
                   {% if p.status %}<span class="ml-1.5">{{ status_tag(p.status, false) }}</span>{% endif %}{{ trend_mark(marks.get(p.player_key)) }}{{ activate_btn(p, mine) }}
                 </td>
+                <td>{{ slot_label(p) }}</td>
                 <td>{{ p.games_left }}</td>
                 {% for c in columns %}
                   <td>{% if p.out %}<span class="dash">—</span>{% else %}{{ fmt(c.name, p.stats[c.name]) }}{% endif %}</td>
@@ -209,6 +213,7 @@
             {% set live = rows | rejectattr("out") | list %}
             <tr class="tot" data-row="totals">
               <td class="l sticky-col">Totals</td>
+              <td></td>
               <td>{{ live | sum(attribute="games_left") }}</td>
               {% for c in columns %}
                 <td>{% if is_rate_stat(c.name) %}<span class="dash">—</span>{% else %}{{ fmt(c.name, live | map(attribute="stats") | map(attribute=c.name) | sum) }}{% endif %}</td>
@@ -227,10 +232,10 @@
         {% for p in rows %}
           <div class="pg-row{% if p.out or not p.games_left %} pj-idle{% endif %}{% if p.dtd %} pj-dtd{% endif %}{% if mine and move_url and not p.on_ir %} pv-tap{% endif %}"{{ move_attrs(p, mine) }}>
             <div class="pg-top">
+              {% if p.slot %}<span class="flex-none">{{ slot_label(p) }}</span>{% endif %}
               <span class="pg-name font-semibold text-[13.5px] text-strong" title="{{ p.player_name }}">{{ short_name(p.player_name) }}</span>
               <span class="label-cond text-[11px] text-muted flex-none">{{ p.team_abbr }}</span>
               <span class="flex-none">{{ pos_chips(p.position) }}</span>
-              {% if p.on_ir and not p.status.startswith("IR") %}<span class="flex-none" title="In an IR roster slot: scores nothing">{{ status_tag("IR", false) }}</span>{% endif %}
               {% if p.status %}<span class="flex-none">{{ status_tag(p.status, false) }}</span>{% endif %}
               {% set mk = marks.get(p.player_key) %}{% if mk and mk.player %}<span class="flex-none">{{ trend_mark(mk) }}</span>{% endif %}
               <span class="ml-auto flex-none font-mono text-[11px] whitespace-nowrap" title="Games remaining this week">{{ p.games_left }} left</span>{{ activate_btn(p, mine) }}

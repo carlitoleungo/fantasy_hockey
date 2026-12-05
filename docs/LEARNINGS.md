@@ -144,8 +144,15 @@ Yahoo player ids carry over between seasons but keys are game-scoped (`465.p.638
 season, `453.p.6386` last). `/players;player_keys=453.p.…/stats` returns last season's
 totals; `data/players.fetch_prev_season_batch` maps them back to this season's keys. Last
 season's game key comes from `/game/{key}` (its season) then
-`/games;game_codes=nhl;seasons={season-1}`. Not yet checked against a live response
-(2026-12-05): if it fails, the projection falls back to position averages, not an error.
+`/games;game_codes=nhl;seasons={season-1}`. Checked live 2026-12-05 (2026-27 = game 477,
+last season = 465).
+
+**One unknown key fails the whole batch.** A player with no last-season record (a rookie)
+appears to make Yahoo answer `400 Bad Request` for the whole call, not just leave him out (seen live: a 23-key roster batch failed every time while single-player calls worked). Until
+2026-12-05 that silently dropped every roster batch with a rookie in it, so priors fell back
+to position averages and nearly every good player showed a running-hot ↘ (projected pace
+dragged toward an average skater). `fetch_prev_season_batch` now splits a rejected batch in
+half until the unknown keys are isolated; they are cached as "no last season" for good.
 
 ### A player in an IR slot is `on_ir`; his `status` is separate
 
@@ -155,11 +162,15 @@ counts him as out. To plan bringing him back, copy him with `on_ir` false
 (`analysis.moves.roster_after`) rather than changing the roster dicts in place: the week
 inputs are memoised and shared.
 
-### Season pools include games_played now
+### League player lists leave games played out
 
-Stat 0 (games played) rides along in the season pool response and is parsed since spec 050.
-Season pools cached before that have no `games_played`; `web/outlook.season_rows` skips
-them, so marks and projected pace wait for the next pool refresh (at most 24 h).
+The league-scoped players call (`/leagues;league_keys=…/players;…;out=stats`, the Waiver
+pool) returns only the league's scoring stats: no stat 0, so no `games_played`, even though
+`_parse_stats` asks for it. The player-scoped call (`/players;player_keys=…/stats`) does
+include it. The Waiver route therefore takes season totals with games played from the
+shared season cache (`web/outlook.live_season_stats`) for the pool's skaters. Without it the
+Waiver page had no projected pace and no marks at all (2026-12-05). The fixture
+`players_page_season.json` does carry stat 0, so tests didn't catch it.
 
 ## Styles and demo data
 
@@ -178,6 +189,8 @@ them, so marks and projected pace wait for the next pool refresh (at most 24 h).
   derived (not real) last-30 rows for D and G, every Yahoo status code (`IR-LT`, `IR-NR`, `SUSP`,
   `GTD` and the rest), 0- and 4-game weeks and an accented name. Re-running
   `scripts/generate_demo_data.py` overwrites them, so run the edge-case script straight after.
+  Roster slots in `projection_pair_data.json` are hand-edited too: Jack McBain sits healthy
+  in IR+ (my team) and Zach Hyman is OUT in an IR slot (opponent), both with `on_ir: true`.
 - **Yahoo seems to strip accents from player names** ("Teuvo Teravainen", "Charle-Edouard
   D'Astous" in the snapshot). Don't rely on it: the demo carries one accented name
   so templates are checked against them.

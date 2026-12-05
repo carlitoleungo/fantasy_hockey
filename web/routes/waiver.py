@@ -357,6 +357,12 @@ def _waiver_post_impl(
     # the pool; last season is one call per 25 players never seen, then kept for good.
     pool_players = base_df[["player_key", "display_position"]].to_dict("records") if not base_df.empty else []
     season_stats = outlook_data.season_rows(season_pool)
+    if not demo and not season_stats and pool_players:
+        # Yahoo's league player list leaves games played out of its stats, so the pool
+        # can't give per-game pace. Season totals with games played come from the shared
+        # season cache instead (one call per 25 players, refreshed daily for everyone).
+        pool_skaters = [p["player_key"] for p in pool_players if "G" not in str(p["display_position"]).split(",")]
+        season_stats = outlook_data.live_season_stats(session, pool_skaters, id_to_name)
     skater_keys = [p["player_key"] for p in pool_players
                    if p["player_key"] in season_stats and "G" not in str(p["display_position"]).split(",")]
     if demo:

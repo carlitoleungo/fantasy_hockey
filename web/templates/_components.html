@@ -26,6 +26,18 @@
 {%- endmacro %}
 
 
+{# Roster slot (C, LW, Util, BN, IR+...) on the Projection roster grid. Kept apart from the
+   injury tag: a mono label, plain for scoring slots, dashed box for bench and IR slots,
+   accent when a healthy player sits in an IR slot. docs/design-system.md "Roster slot". #}
+{% macro slot_label(p) -%}
+  {%- if p.slot -%}
+    {%- set off = p.slot == "BN" or p.on_ir or p.slot == "NA" -%}
+    <span class="slot{% if off %} slot-off{% endif %}{% if p.activate %} slot-act{% endif %}" data-slot="{{ p.slot }}"
+      title="{% if p.activate %}In {{ p.slot }} but not injured: activate him to score{% elif p.on_ir %}Injured reserve slot: scores nothing{% elif p.slot == 'BN' %}Bench: scores nothing unless moved into the lineup{% else %}Lineup slot: {{ p.slot }}{% endif %}">{{ p.slot | upper }}</span>
+  {%- endif -%}
+{%- endmacro %}
+
+
 {# Card name bar: the title strip and "No." box from an O-Pee-Chee card back.
    Sits as the first child of a .grid-panel. #}
 {# `roll` names the "No." box so motion.js can roll it to a new value after an htmx swap. #}
