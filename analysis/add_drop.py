@@ -48,23 +48,59 @@ def swap_preview(
     chance_before, chance_after, level_before, level_after, changed}]}. Chances are
     None where the swing is unknown.
     """
-    stats = [c["stat_name"] for c in stat_categories if c["is_enabled"]]
     lm = {**lastmonth_stats, add["player_key"]: add_lastmonth}
-    sched = {"team_games_lastmonth": team_games_lastmonth, "games_played_week": games_played_week}
-    before = project_team_stats(my_current, my_roster, lm, games_remaining, stat_categories, **sched)
     roster_after = [p for p in my_roster if p["player_key"] != drop_key] + [add]
-    after = project_team_stats(my_current, roster_after, lm, games_remaining, stat_categories, **sched)
-    if theirs_sims is not None:
+    return compare_rosters(
+        my_roster, roster_after,
+        current=my_current, theirs=theirs, lastmonth_stats=lm, games=games_remaining,
+        stat_categories=stat_categories, swing=swing, days=days, lower=lower,
+        team_games_lastmonth=team_games_lastmonth, games_played_week=games_played_week,
+        theirs_sims=theirs_sims,
+    )
+
+
+def compare_rosters(
+    roster_before: list[dict],
+    roster_after: list[dict],
+    *,
+    current: dict[str, float],
+    theirs: dict[str, float] | None,
+    lastmonth_stats: dict[str, dict],
+    games: dict[str, int],
+    stat_categories: list[dict],
+    swing: dict | None,
+    days: int,
+    lower: frozenset[str],
+    team_games_lastmonth: dict[str, int] | None = None,
+    games_played_week: dict[str, int] | None = None,
+    theirs_sims: np.ndarray | None = None,
+) -> dict:
+    """Projected totals and win chances for my team with two rosters, before and
+    after a move. Shared by the add/drop preview and the move planner
+    (analysis.moves). `games` is games to play per team in the week being judged.
+
+    Returns {"week_before", "week_after", "rows": [{stat, before, after, delta,
+    chance_before, chance_after, level_before, level_after, changed}]}. Chances are
+    None where they can't be judged (no opponent, or no swing for that stat).
+    """
+    stats = [c["stat_name"] for c in stat_categories if c["is_enabled"]]
+    sched = {"team_games_lastmonth": team_games_lastmonth, "games_played_week": games_played_week}
+    before = project_team_stats(current, roster_before, lastmonth_stats, games, stat_categories, **sched)
+    after = project_team_stats(current, roster_after, lastmonth_stats, games, stat_categories, **sched)
+    swing = swing or {}
+    if theirs is None:
+        c0 = c1 = {s: None for s in stats}
+        w0 = w1 = None
+    elif theirs_sims is not None:
         # Player simulation (analysis/win_sim), the same draws before and after, so
-        # the difference is the swap, not simulation noise.
-        def sim(roster):
-            mine = win_sim.simulate_team(my_current, roster, lm, games_remaining, stats,
-                                         **sched)
+        # the difference is the move, not simulation noise.
+        def sim(roster, projected):
+            mine = win_sim.simulate_team(current, roster, lastmonth_stats, games, stats, **sched)
             per, week = win_sim.chances(mine, theirs_sims, stats, lower, days)
-            fallback = _chances(before if roster is my_roster else after, theirs, stats, swing, days, lower)
+            fallback = _chances(projected, theirs, stats, swing, days, lower)
             return {s: (per[s] if per[s] is not None else fallback[s]) for s in stats}, week
-        c0, w0 = sim(my_roster)
-        c1, w1 = sim(roster_after)
+        c0, w0 = sim(roster_before, before)
+        c1, w1 = sim(roster_after, after)
     else:
         c0 = _chances(before, theirs, stats, swing, days, lower)
         c1 = _chances(after, theirs, stats, swing, days, lower)

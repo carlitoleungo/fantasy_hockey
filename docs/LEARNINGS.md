@@ -154,6 +154,14 @@ to position averages and nearly every good player showed a running-hot ↘ (proj
 dragged toward an average skater). `fetch_prev_season_batch` now splits a rejected batch in
 half until the unknown keys are isolated; they are cached as "no last season" for good.
 
+### A player in an IR slot is `on_ir`; his `status` is separate
+
+`roster_slot` is where the manager put him (`IR+`, `BN`, `C`); `status` is Yahoo's injury
+code. A healthy player can sit in IR+ (`on_ir` true, status empty), and Projection then
+counts him as out. To plan bringing him back, copy him with `on_ir` false
+(`analysis.moves.roster_after`) rather than changing the roster dicts in place: the week
+inputs are memoised and shared.
+
 ### League player lists leave games played out
 
 The league-scoped players call (`/leagues;league_keys=…/players;…;out=stats`, the Waiver

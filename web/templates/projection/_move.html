@@ -1,0 +1,101 @@
+{# Move planner sheet (Projection). Swapped into #mv-body; x-init opens the sheet.
+   docs/design-system.md "Move planner". #}
+{% from "_components.html" import icon, pos_chips, week_strip %}
+{% macro pct(p) -%}{% if p is none %}–{% else %}{{ "%.0f" | format(p * 100) }}%{% endif %}{%- endmacro %}
+{% macro num(stat, v) -%}{% if v is none or v != v %}–{% elif is_rate_stat(stat) %}{{ "%.2f" | format(v) }}{% else %}{{ "%.1f" | format(v) }}{% endif %}{%- endmacro %}
+{% macro cell(stat, v) -%}{% if v is none or v != v or (not is_rate_stat(stat) and v | round(1) == 0) %}—{% else %}{{ num(stat, v) }}{% endif %}{%- endmacro %}
+{% macro delta_pts(before, after) -%}
+  {%- if before is not none and after is not none -%}
+    {%- set d = ((after - before) * 100) | round | int -%}
+    <span class="mv-pts {{ 'up' if d > 0 else ('dn' if d < 0 else 'z') }}">{{ "%+d" | format(d) if d else "±0" }}</span>
+  {%- endif -%}
+{%- endmacro %}
+{% macro slot(p) -%}{% if p.slot %}<span class="mv-slot{% if p.slot.startswith('IR') %} mv-slot-ir{% endif %}">{{ p.slot }}</span>{% endif %}{%- endmacro %}
+{% set q = ({"activate": activate_key} if activate_key else {}) %}
+<div class="pv mv" x-init="open = true" data-testid="move-planner">
+  {% if not available %}
+    <div class="pv-head">
+      <span class="label-cond text-[11px] text-muted">Plan a move</span>
+      <button type="button" class="pv-x" @click="open = false" aria-label="Close">×</button>
+    </div>
+    <p class="text-sm text-muted">Can't plan this move right now: it needs this week's matchup.</p>
+  {% else %}
+    <div class="pv-head">
+      <span class="label-cond text-[11px] text-strong">{{ "Activate" if mode == "activate" else "Drop" }} · {{ target.player_name }}</span>
+      <button type="button" class="pv-x" @click="open = false" aria-label="Close">×</button>
+    </div>
+    <div class="mv-bar">
+      <span class="mv-sub">{{ slot(target) }}{% if mode == "activate" %}<span>Healthy · needs a roster spot</span>{% else %}{{ pos_chips(target.position) }}<span>{{ target.team_abbr }}</span>{% endif %}</span>
+      <span class="seg mv-seg" role="group" aria-label="Week">
+        {% for key, label in [("tw", "Rest of week"), ("nw", "Next week")] %}
+          <button type="button" class="seg-opt{% if h == key %} mv-on{% endif %}" aria-pressed="{{ 'true' if h == key else 'false' }}"
+            hx-get="{{ move_url }}" hx-target="#mv-body" hx-vals='{{ dict(q, h=key, drop=pick) | tojson }}'>{{ label }}</button>
+        {% endfor %}
+      </span>
+    </div>
+    {% if no_next_week %}<p class="text-[12.5px] text-muted">There's no next week in this season.</p>{% endif %}
+
+    <div class="pv-week">
+      {% if result.week_before is not none %}
+        <span class="label-cond text-[11px] text-muted">{{ "Week" if h == "tw" else "Next wk" }}</span>
+        <b data-roll="mv-before">{{ pct(result.week_before) }}</b><span class="text-muted">→</span><b data-roll="mv-after">{{ pct(result.week_after) }}</b>
+        {{ delta_pts(result.week_before, result.week_after) }}
+      {% else %}
+        <span class="text-[12.5px] text-muted">Next week's opponent isn't set yet, so these are totals only.</span>
+      {% endif %}
+    </div>
+    <p class="mv-meta">{{ week_range }}{% if opponent_name %} · vs {{ opponent_name }}{% endif %}{% if mode == "drop" %} · spot left empty{% endif %}</p>
+
+    {% if mode == "activate" %}
+      <div class="mv-list" x-data="{ more: false }" style="--n: {{ [columns | length, 1] | max }}">
+        <div class="pg-head">{% for c in columns %}<span title="{{ c.name }}">{{ c.abbr }}</span>{% endfor %}</div>
+        <p class="mv-grp">In</p>
+        <div class="mv-row mv-in">
+          <div class="pg-top">
+            {{ slot(target) }}<span class="pg-name mv-name">{{ target.player_name }}</span>{{ pos_chips(target.position) }}
+            <span class="mv-right">{{ week_strip(target.strip) }}</span>
+          </div>
+          <div class="pg-cells">{% for c in columns %}<span>{{ cell(c.name, target.line.get(c.name)) }}</span>{% endfor %}</div>
+        </div>
+        <p class="mv-grp">Out · pick one</p>
+        {% for r in candidates %}
+          <button type="button" class="mv-row mv-pick{% if r.player_key == pick %} mv-sel{% endif %}" aria-pressed="{{ 'true' if r.player_key == pick else 'false' }}"
+            {% if loop.index > top and r.player_key != pick %}x-show="more" x-cloak{% endif %}
+            hx-get="{{ move_url }}" hx-target="#mv-body" hx-vals='{{ dict(q, h=h, drop=r.player_key) | tojson }}'>
+            <span class="pg-top">
+              <span class="mv-radio" aria-hidden="true"></span>{{ slot(r) }}<span class="pg-name mv-name">{{ r.player_name }}</span>{{ pos_chips(r.position) }}
+              <span class="mv-right">{{ week_strip(r.strip) }}{% if r.week_after is not none %}<span class="mv-pct">{{ pct(r.week_after) }}</span>{{ delta_pts(result.week_before, r.week_after) }}{% endif %}</span>
+            </span>
+            <span class="pg-cells">{% for c in columns %}<span class="{% if r.shade and r.shade.get(c.name) %}s{{ r.shade[c.name] }}{% endif %}">{{ cell(c.name, r.line.get(c.name)) }}</span>{% endfor %}</span>
+          </button>
+        {% endfor %}
+        {% if candidates | length > top %}
+          <button type="button" class="mv-more" x-show="!more" @click="more = true">+ {{ candidates | length - top }} more</button>
+        {% endif %}
+      </div>
+      <p class="mv-meta">Drops in order of your {{ "week" if h == "tw" else "next week" }} win chance after the move. Shaded = more of that stat {{ "the rest of this week" if h == "tw" else "next week" }}.</p>
+      {% set picked = candidates | selectattr("player_key", "equalto", pick) | first %}
+      <p class="mv-sum">Activate {{ target.player_name }}, drop {{ picked.player_name }}</p>
+    {% endif %}
+
+    <div class="pv-rows">
+      {% for r in result.rows %}
+        {% set dc = (r.chance_after or 0) - (r.chance_before or 0) %}
+        {% set tone = ('up' if dc > 0.005 else ('dn' if dc < -0.005 else 'z')) if r.chance_after is not none else ('up' if r.delta > 0.05 else ('dn' if r.delta < -0.05 else 'z')) %}
+        <div class="pv-row{% if r.changed %} pv-changed{% endif %}">
+          <span class="pv-c" title="{{ r.stat }}">{{ stat_abbrev.get(r.stat, r.stat) }}</span>
+          <span class="pv-v">{{ num(r.stat, r.before) }} → <b>{{ num(r.stat, r.after) }}</b></span>
+          {% set ad = r.delta | abs %}
+          <span class="pv-dl {{ tone }}">{% if ad < (0.005 if is_rate_stat(r.stat) else 0.05) %}0{% elif is_rate_stat(r.stat) %}{{ "%+.2f" | format(r.delta) }}{% else %}{{ "%+.1f" | format(r.delta) }}{% endif %}</span>
+          <span class="pv-lv">{% if r.level_after %}<span class="lv lv-{{ r.level_after.key if r.changed else 'long' }}" title="{{ r.level_after.label }}{% if r.changed %}, was {{ r.level_before.label | lower }}{% endif %}">{{ icon(r.level_after.icon, r.level_after.label) }}</span>{% endif %}</span>
+        </div>
+      {% endfor %}
+    </div>
+    <p class="pv-note">Projected {{ "end-of-week" if h == "tw" else "next week" }} totals{% if opponent_name %} vs {{ opponent_name }}{% endif %}. Coloured icons changed level.{% if h == "tw" %} What a dropped player already banked this week stays.{% endif %}</p>
+  {% endif %}
+  <div class="pv-cta">
+    {% if available and mode == "drop" %}<a class="btn btn-primary" href="{{ waiver_url }}">Find a replacement →</a>{% endif %}
+    {% if available and mode == "activate" and yahoo_url %}<a class="btn btn-primary" href="{{ yahoo_url }}" target="_blank" rel="noopener">Open Yahoo ↗</a>{% endif %}
+    <button type="button" class="btn" @click="open = false">Close</button>
+  </div>
+</div>

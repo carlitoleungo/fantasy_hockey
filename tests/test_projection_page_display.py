@@ -132,5 +132,5 @@ def test_player_with_no_games_left_is_dimmed(client):
     body = _render(client, pair=pair)
     mine = body[body.index('data-team="me"'):body.index('data-team="opp"')]
     theirs = body[body.index('data-team="opp"'):]
-    assert 'class="pj-idle"' in mine
+    assert re.search(r'class="pj-idle[ "]', mine)  # my rows also open the move planner (pv-tap)
     assert "pj-idle" not in theirs

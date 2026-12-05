@@ -159,11 +159,20 @@
   {# ------------------------------------------------------------------ #}
 
 
-  {% macro roster_grid(label, rows, columns) %}
+  {# Move planner entry points (my team only): Activate on a healthy player in an IR
+     slot, a tap on anyone else plans dropping him. #}
+  {% macro move_attrs(p, mine) -%}
+    {%- if mine and move_url and not p.on_ir %} role="button" tabindex="0" title="Plan dropping {{ p.player_name }}" hx-get="{{ move_url }}" hx-target="#mv-body" hx-trigger="click, keyup[key=='Enter']" hx-vals='{{ {"drop": p.player_key} | tojson }}'{% endif -%}
+  {%- endmacro %}
+  {% macro activate_btn(p, mine) -%}
+    {%- if mine and move_url and p.player_key in can_activate %}<button type="button" class="btn btn-primary mv-act" hx-get="{{ move_url }}" hx-target="#mv-body" hx-vals='{{ {"activate": p.player_key} | tojson }}' data-testid="activate">Activate</button>{% endif -%}
+  {%- endmacro %}
+
+  {% macro roster_grid(label, rows, columns, mine=false) %}
     <div class="grid-panel pj-roster" data-section="{{ label }}">
       {{ card_bar(label, rows | length) }}
       <div class="grid-bar border-b border-line">
-        <span>Projected rest of week{% if rows | selectattr("out") | list %} · ruled-out players count 0{% endif %}</span>
+        <span>Projected rest of week{% if rows | selectattr("out") | list %} · ruled-out players count 0{% endif %}{% if mine and move_url %} · tap a player to plan a move{% endif %}</span>
         {% set ns = namespace(hot=false) %}{% for r in rows %}{% if (marks.get(r.player_key) or {}).get("player") == "hot" %}{% set ns.hot = true %}{% endif %}{% endfor %}
         {% set hot_here = ns.hot %}
         <span class="flex items-center gap-3">
@@ -186,12 +195,12 @@
           </thead>
           <tbody>
             {% for p in rows %}
-              <tr class="{% if p.out or not p.games_left %}pj-idle{% endif %}{% if p.dtd %} pj-dtd{% endif %}">
+              <tr class="{% if p.out or not p.games_left %}pj-idle{% endif %}{% if p.dtd %} pj-dtd{% endif %}{% if mine and move_url and not p.on_ir %} pv-tap{% endif %}"{{ move_attrs(p, mine) }}>
                 <td class="l sticky-col" title="{{ p.player_name }}">
                   <span class="font-sans font-semibold text-sm text-strong">{{ short_name(p.player_name) }}</span>
                   <span class="label-cond text-[11.5px] text-muted ml-1.5">{{ p.team_abbr }}</span>
                   <span class="ml-1.5">{{ pos_chips(p.position) }}</span>
-                  {% if p.status %}<span class="ml-1.5">{{ status_tag(p.status, false) }}</span>{% endif %}{{ trend_mark(marks.get(p.player_key)) }}
+                  {% if p.status %}<span class="ml-1.5">{{ status_tag(p.status, false) }}</span>{% endif %}{{ trend_mark(marks.get(p.player_key)) }}{{ activate_btn(p, mine) }}
                 </td>
                 <td>{{ slot_label(p) }}</td>
                 <td>{{ p.games_left }}</td>
@@ -221,7 +230,7 @@
           </div>
         {% endif %}
         {% for p in rows %}
-          <div class="pg-row{% if p.out or not p.games_left %} pj-idle{% endif %}{% if p.dtd %} pj-dtd{% endif %}">
+          <div class="pg-row{% if p.out or not p.games_left %} pj-idle{% endif %}{% if p.dtd %} pj-dtd{% endif %}{% if mine and move_url and not p.on_ir %} pv-tap{% endif %}"{{ move_attrs(p, mine) }}>
             <div class="pg-top">
               {% if p.slot %}<span class="flex-none">{{ slot_label(p) }}</span>{% endif %}
               <span class="pg-name font-semibold text-[13.5px] text-strong" title="{{ p.player_name }}">{{ short_name(p.player_name) }}</span>
@@ -229,7 +238,7 @@
               <span class="flex-none">{{ pos_chips(p.position) }}</span>
               {% if p.status %}<span class="flex-none">{{ status_tag(p.status, false) }}</span>{% endif %}
               {% set mk = marks.get(p.player_key) %}{% if mk and mk.player %}<span class="flex-none">{{ trend_mark(mk) }}</span>{% endif %}
-              <span class="ml-auto flex-none font-mono text-[11px] whitespace-nowrap" title="Games remaining this week">{{ p.games_left }} left</span>
+              <span class="ml-auto flex-none font-mono text-[11px] whitespace-nowrap" title="Games remaining this week">{{ p.games_left }} left</span>{{ activate_btn(p, mine) }}
             </div>
             {% if columns %}
               <div class="pg-cells">
@@ -242,11 +251,11 @@
     </div>
   {% endmacro %}
 
-  {% macro team_breakdown(rows) %}
+  {% macro team_breakdown(rows, mine=false) %}
     {% set skaters = rows | rejectattr("is_goalie") | list %}
     {% set goalies = rows | selectattr("is_goalie") | list %}
-    {% if skaters %}{{ roster_grid("Skaters", skaters, skater_columns) }}{% endif %}
-    {% if goalies %}{{ roster_grid("Goalies", goalies, goalie_columns) }}{% endif %}
+    {% if skaters %}{{ roster_grid("Skaters", skaters, skater_columns, mine) }}{% endif %}
+    {% if goalies %}{{ roster_grid("Goalies", goalies, goalie_columns, mine) }}{% endif %}
     {% if not rows %}
       <div class="grid-panel"><p class="px-4 py-8 text-sm text-muted text-center">No rostered players found.</p></div>
     {% endif %}
@@ -263,11 +272,20 @@
       </button>
     </div>
     <div class="flex flex-col gap-3" data-team="me" role="tabpanel" x-show="tab === 'me'">
-      {{ team_breakdown(my_breakdown) }}
+      {{ team_breakdown(my_breakdown, true) }}
     </div>
     <div class="flex flex-col gap-3" data-team="opp" role="tabpanel" x-show="tab === 'opp'" x-cloak>
       {{ team_breakdown(opp_breakdown) }}
     </div>
   </section>
+  {% if move_url %}
+    {# Move planner: Activate or a tap on one of my players loads the sheet into #mv-body. #}
+    <div x-data="{ open: false }" @keydown.escape.window="open = false">
+      <div class="pv-scrim" x-show="open" x-cloak @click="open = false" aria-hidden="true"></div>
+      <div class="pv-sheet mv-sheet" :class="open && 'pv-open'" role="dialog" aria-modal="true" aria-label="Plan a move">
+        <div id="mv-body"></div>
+      </div>
+    </div>
+  {% endif %}
   </div>
 {% endif %}
