@@ -1,3 +1,4 @@
+import logging
 import time
 from pathlib import Path
 from contextlib import asynccontextmanager
@@ -34,15 +35,24 @@ if postgres.database_url():
     cache.set_store(postgres.PostgresCacheStore())
 
 
+logger = logging.getLogger(__name__)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Runs on every cold start on Vercel, so all of it must be cheap and repeatable.
-    conn = get_db()
+    # A database that can't be reached (e.g. Supabase paused in the off-season) must
+    # not stop the app from starting: demo pages and the landing page still work, and
+    # signed-in pages fail on their own request instead.
     try:
-        init_db(conn)
-        prune_expired(conn, time.time())
-    finally:
-        conn.close()
+        conn = get_db()
+        try:
+            init_db(conn)
+            prune_expired(conn, time.time())
+        finally:
+            conn.close()
+    except Exception:
+        logger.exception("session database unavailable at startup")
     cache.sweep_stale_temp_files()
     yield
 

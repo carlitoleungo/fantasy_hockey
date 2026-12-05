@@ -46,6 +46,8 @@ def get_pool() -> ConnectionPool:
                 # its connections; check each one before handing it out.
                 check=ConnectionPool.check_connection,
                 max_idle=120,
+                # Fail a request after 10 s rather than hang if Postgres is unreachable.
+                timeout=10,
                 kwargs={"prepare_threshold": None, "row_factory": dict_row},
                 open=True,
             )
@@ -58,21 +60,30 @@ class PgConnection:
     execute(sql, params) with `?` placeholders, commit(), close(), and rows
     readable by column name. Keeping that surface means the route handlers
     don't care which database is behind them.
+
+    The pooled connection is taken on first use, so a request that never touches
+    the database (a logged-out visitor on the landing page) never waits on it.
     """
 
     def __init__(self, pool: ConnectionPool):
         self._pool = pool
-        self._conn = pool.getconn()
+        self._conn = None
+
+    def _c(self):
+        if self._conn is None:
+            self._conn = self._pool.getconn()
+        return self._conn
 
     def execute(self, sql: str, params: tuple = ()):
-        return self._conn.execute(sql.replace("?", "%s"), params)
+        return self._c().execute(sql.replace("?", "%s"), params)
 
     def executescript(self, script: str) -> None:
         # No parameters, so psycopg sends it as one simple query: several statements are fine.
-        self._conn.execute(script)
+        self._c().execute(script)
 
     def commit(self) -> None:
-        self._conn.commit()
+        if self._conn is not None:
+            self._conn.commit()
 
     def close(self) -> None:
         if self._conn is None:

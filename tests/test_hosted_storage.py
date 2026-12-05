@@ -312,3 +312,33 @@ def test_pg_concurrent_upserts_from_two_copies_keep_every_row(pg_store):
     assert errors == []
     keys = set(cache.read_lastmonth_cache("x")["player_key"])
     assert keys == {f"p{i}" for i in range(8)}
+
+
+def test_app_starts_and_serves_demo_when_database_is_unreachable(monkeypatch):
+    """A paused or unreachable Supabase must not take down the demo or landing page."""
+    from db import postgres
+    from web.main import app
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://nobody@127.0.0.1:1/none?connect_timeout=1")
+    monkeypatch.setattr(postgres, "_pool", None)
+    monkeypatch.setattr(postgres.ConnectionPool, "__init__", _fast_failing_pool_init(postgres))
+    try:
+        with TestClient(app) as client:  # runs the lifespan
+            assert client.get("/health").status_code == 200
+            assert client.get("/demo/overview").status_code == 200
+            assert client.get("/").status_code == 200
+    finally:
+        if postgres._pool is not None:
+            postgres._pool.close()
+        postgres._pool = None
+
+
+def _fast_failing_pool_init(postgres):
+    original = postgres.ConnectionPool.__init__
+
+    def init(self, *args, **kwargs):
+        kwargs["timeout"] = 1
+        kwargs["min_size"] = 0
+        original(self, *args, **kwargs)
+
+    return init
