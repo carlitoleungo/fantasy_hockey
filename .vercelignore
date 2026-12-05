@@ -1,0 +1,11 @@
+# Keeps `vercel deploy` from a local checkout from uploading secrets or local state.
+# Git-connected deploys only see committed files, so this matters for CLI deploys.
+.env*
+!.env.example
+**/*.pem
+app.db*
+.cache/
+.venv/
+node_modules/
+**/__pycache__/
+.pytest_cache/

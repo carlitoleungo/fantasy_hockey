@@ -1,16 +1,16 @@
 # Fantasy Hockey Waiver Wire
 
-A FastAPI + HTMX web app that helps Yahoo Fantasy Hockey managers make waiver add/drop
+A FastAPI + HTMX web app, hosted on Vercel with Supabase Postgres, that helps Yahoo Fantasy Hockey managers make waiver add/drop
 decisions. Each user signs in with their own Yahoo account; a demo mode (`/demo/*`) serves a
 static snapshot to logged-out visitors. Audience today: the owner and a handful of friends.
 
 ## Commands
 
 ```bash
-uv venv .venv --python 3.11 && uv pip install -r requirements-dev.txt   # first time (locked versions)
+uv venv .venv --python 3.12 && uv pip install -r requirements-dev.txt   # first time (locked versions)
 .venv/bin/python -m uvicorn web.main:app --reload                        # run (needs .env, see RUNNING.md)
 .venv/bin/python -m pytest tests/                                        # test (bare python has no pytest)
-fly deploy                                                               # ship (fly.toml in repo)
+git push / merge to main                                                 # ship: Vercel deploys main (see RUNNING.md)
 ```
 
 Local OAuth needs an HTTPS tunnel (ngrok); see `RUNNING.md`. Env vars are listed in `.env.example`.
@@ -20,9 +20,10 @@ Local OAuth needs an HTTPS tunnel (ngrok); see `RUNNING.md`. Env vars are listed
 - `web/` FastAPI routes, session middleware, Jinja2 templates. Route handlers are the only
   place HTTP meets the data stack.
 - `data/` Yahoo API client, parsers, parquet cache, demo loader. `analysis/` ranking and
-  projection maths. `auth/` OAuth helpers. `db/` SQLite sessions.
-- `app.py`, `pages/`, `utils/`, `validate_api.py`, `requirements.txt`: the legacy Streamlit
-  prototype. Don't extend it; delete once the Fly app is live.
+  projection maths. `auth/` OAuth helpers. `db/` sessions (SQLite locally, Postgres when
+  `DATABASE_URL` is set) and the Postgres cache store.
+- `pyproject.toml` + `uv.lock` are the dependency source; `requirements-web.txt` is exported
+  from the lock. `vercel.json` holds the Vercel function settings.
 
 More detail: `docs/ARCHITECTURE.md` (structure, data flow, storage) and `docs/DECISIONS.md`
 (the rules below, with reasons).
@@ -37,8 +38,10 @@ More detail: `docs/ARCHITECTURE.md` (structure, data flow, storage) and `docs/DE
    the cache in `data/cache.py`. Rate limits are shared across all users of the app.
 4. **Demo parity.** Every live data function needs a `data/demo.py` counterpart, and live and
    demo routes share one compute/render helper (see `web/routes/projection.py`).
-5. **One machine, one worker.** Sessions and cache live on a single Fly volume; never add
-   `--workers N` or a second machine.
+5. **No local state in production.** On Vercel, copies of the app start, stop and run side
+   by side, and their disks don't last. Anything that must outlive a request goes in
+   Postgres (sessions via `db/connection.py`, cache via `data/cache.py`'s store). In-process
+   memos are fine only as a speed-up that is safe to lose.
 6. **Secrets only from env vars.** Never commit `.env`, tokens, or certs.
 
 ## Definition of done

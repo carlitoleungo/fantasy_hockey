@@ -21,7 +21,7 @@ from data import players as players_module
 
 logger = logging.getLogger(__name__)
 
-# NHL game key -> last season's game key. Never changes; one worker, so a dict will do.
+# NHL game key -> last season's game key. Never changes, so a per-copy dict will do.
 _PREV_GAME_KEY: dict[str, str | None] = {}
 
 

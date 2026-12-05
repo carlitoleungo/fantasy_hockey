@@ -9,23 +9,22 @@ The previous trackers (`docs/ROADMAP.md`, `docs/backlog.md`, `docs/improvements.
 
 ## Launch for friends (owner steps)
 
-- [ ] Add the production redirect URI (`https://<app>.fly.dev/auth/callback`) in the Yahoo
-      developer console. If it only accepts one URI, create a separate production app.
-- [ ] `fly apps create fantasy-hockey-waiver` (or rename `app` in `fly.toml` to match).
-- [ ] `fly config validate`, then `fly volumes create data --size 1 --region iad`.
-- [ ] `fly secrets set YAHOO_CLIENT_ID=… YAHOO_CLIENT_SECRET=… YAHOO_REDIRECT_URI=…`
-- [ ] `fly deploy`; check `fly status`, `/health`, and sign in.
-- [ ] While `fly.toml` is open: confirm `auto_stop_machines = false` is still accepted (newer
-      flyctl prefers `"off"`), and note that `min_machines_running` has no effect with
-      auto-stop off.
+Hosting is Vercel + Supabase at hockey.carlinleung.com (docs/DECISIONS.md 2026-12-05).
+Step-by-step in RUNNING.md "Deploying".
+
+- [ ] Create the Supabase project (region `us-east-1`) and copy its transaction pooler URL.
+- [ ] Create the Vercel project from this repo; set `DATABASE_URL`, `YAHOO_CLIENT_ID`,
+      `YAHOO_CLIENT_SECRET`, `YAHOO_REDIRECT_URI`, `HTTPS_ONLY=true`.
+- [ ] Add `hockey.carlinleung.com` to the Vercel project and its DNS record.
+- [ ] Add `https://hockey.carlinleung.com/auth/callback` in the Yahoo developer console.
+- [ ] Check `/health`, `/demo/overview`, and sign in.
 - [ ] Decommission the Streamlit Community Cloud app.
 
 ## After launch
 
-- [ ] Delete the Streamlit prototype: `app.py`, `pages/`, `utils/`, `validate_api.py`,
-      `requirements.txt`, and the Streamlit-only functions plus `_pending_states` in
-      `auth/oauth.py`.
-- [ ] Add CI: a GitHub Action that runs `pytest` and deploys to Fly on push to `main`.
+- [ ] Delete the Streamlit-only functions plus `_pending_states` in `auth/oauth.py` (the rest
+      of the Streamlit prototype was removed 2026-12-05).
+- [ ] Add CI: a GitHub Action that runs `pytest` (Vercel already deploys on push to `main`).
 - [ ] UI redesign, one page at a time, per `docs/ui-brief.md` (what each page does) and
       `docs/design-system.md` (how it looks). Waiver Wire, the app shell and the built
       stylesheet are done, plus Leaderboard, Head-to-Head and Projection (2026-11-15), and the

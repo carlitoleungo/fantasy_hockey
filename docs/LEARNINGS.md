@@ -194,3 +194,31 @@ them, so marks and projected pace wait for the next pool refresh (at most 24 h).
 - **Put page scripts outside `{% block title %}`.** base.html wraps that block in `<title>`, so
   a `<script>` inside it is shown as text in the browser tab and never runs. Put page scripts in
   `{% block head %}` or at the end of `{% block content %}`.
+
+### Supabase pooler: no prepared statements; store epoch seconds as DOUBLE PRECISION
+
+`DATABASE_URL` is Supabase's transaction pooler (port 6543), which can't keep prepared
+statements between transactions, so the pool sets `prepare_threshold=None`. Use the pooler
+URL, not the direct one: Vercel copies come and go and would exhaust direct connections.
+Token expiry times are float epoch seconds; Postgres `REAL` is 4-byte and would round them,
+so `db/schema_postgres.sql` uses `DOUBLE PRECISION`. Postgres tests in
+`tests/test_hosted_storage.py` run only with `TEST_DATABASE_URL` set (a scratch database;
+they drop the tables).
+
+### The Vercel bundle needs Large Functions (pyarrow is most of it)
+
+A trial `vercel build` (2026-12-05) came to ~285 MB: pyarrow 158 MB, pandas 68 MB, numpy 67 MB.
+That is over the standard function size (the build said 225 MB after optimising), so the
+project needs Large Functions (`VERCEL_SUPPORT_LARGE_FUNCTIONS=1`; on by default for new
+projects), which builds fine. Adding another heavy dependency makes cold starts slower; if
+they hurt, swapping pyarrow for a lighter parquet engine is the big lever.
+
+### Supabase pooler host is per project, and the error for a wrong one is misleading
+
+The shared pooler host is not always `aws-0-<region>`: this project's is
+`aws-2-us-east-1.pooler.supabase.com`. On the wrong host every login fails with
+`(ENOTFOUND) tenant/user <user>.<ref> not found`, which reads like a bad role name. The right
+host answers `password authentication failed` to a wrong password. Copy the host from the
+dashboard's *Connect* panel. The pooler can't be reached from the cloud dev container (raw TCP
+is blocked), so test connections from a Vercel deployment.
+
