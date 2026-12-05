@@ -251,6 +251,12 @@ and, if it needs more than a few sentences, a full entry in the history file.
   totals go through the shared cache). Made only when the planner's Next week is opened and
   memoised 10 minutes per copy (`web/routes/moves.py`). Games come from the NHL schedule.
   The demo replays its week's schedule a week later against the same opponent.
+- **Projections count only the games a player would be in the lineup for** (spec 051;
+  Carlin, 2026-12-05: lineups are daily). Each night fills the league's starting slots
+  best projected value first; the rest sit. Applies everywhere `project_team_stats` and
+  `simulate_team` run (pass `lineup=`; `schedule_kwargs` threads it). Slots come from the
+  `/settings` call already made; without them, or without the nightly schedule, every team
+  game counts as before.
 - **Season and last-season totals live in the shared cache** (Carlin, 2026-12-05).
   `ww_seasonstats__<scope>` refreshes daily; `ww_prevseasonstats__<prev game>_<scope>` never
   expires, since last season can't change. Only players missing from the file are fetched

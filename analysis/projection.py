@@ -93,6 +93,7 @@ def project_team_stats(
     skip_day_to_day: bool = False,
     team_games_lastmonth: dict[str, int] | None = None,
     games_played_week: dict[str, int] | None = None,
+    lineup: dict | None = None,
 ) -> dict[str, float]:
     """
     Compute projected final stats for a team for the current week.
@@ -121,6 +122,9 @@ def project_team_stats(
                               it goalies count every team game (the old behaviour)
         games_played_week:    {team_abbr: NHL games already played this week}; without
                               it the banked rate stat is not blended in
+        lineup:               {"nights", "slots", "team_of"} for the daily lineup fit
+                              (analysis.lineup, spec 051): a player counts only the
+                              nights he'd be in the lineup. Without it, every team game.
 
     Returns:
         {stat_name: projected_total} for each enabled category
@@ -134,6 +138,11 @@ def project_team_stats(
     rate_weight: dict[str, float] = {s: 0.0 for s in enabled if is_rate_stat(s)}
     banked_weight = 0.0  # expected goalie starts already behind the banked rate
 
+    from analysis.lineup import fit_games  # analysis.lineup imports this module
+    fitted = fit_games(roster, lastmonth_stats, lineup, enabled,
+                       team_games_lastmonth=team_games_lastmonth, skip_day_to_day=skip_day_to_day,
+                       games_remaining=games_remaining)
+
     for player in roster:
         if is_out(player, skip_day_to_day):
             continue
@@ -144,7 +153,8 @@ def project_team_stats(
         share = start_share(player, gp, team_games_lastmonth)
         if is_goalie(player) and games_played_week:
             banked_weight += share * games_played_week.get(player["team_abbr"], 0)
-        remaining = games_remaining.get(player["team_abbr"], 0)
+        remaining = (fitted.get(player["player_key"], 0) if fitted is not None
+                     else games_remaining.get(player["team_abbr"], 0))
         if remaining == 0:
             continue
 

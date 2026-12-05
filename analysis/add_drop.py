@@ -39,6 +39,7 @@ def swap_preview(
     drop_key: str,
     team_games_lastmonth: dict[str, int] | None = None,
     games_played_week: dict[str, int] | None = None,
+    lineup: dict | None = None,
     theirs_sims: np.ndarray | None = None,
 ) -> dict:
     """Before/after for adding `add` (a roster-style dict: player_key, team_abbr, ...)
@@ -54,7 +55,7 @@ def swap_preview(
         my_roster, roster_after,
         current=my_current, theirs=theirs, lastmonth_stats=lm, games=games_remaining,
         stat_categories=stat_categories, swing=swing, days=days, lower=lower,
-        team_games_lastmonth=team_games_lastmonth, games_played_week=games_played_week,
+        team_games_lastmonth=team_games_lastmonth, games_played_week=games_played_week, lineup=lineup,
         theirs_sims=theirs_sims,
     )
 
@@ -73,6 +74,7 @@ def compare_rosters(
     lower: frozenset[str],
     team_games_lastmonth: dict[str, int] | None = None,
     games_played_week: dict[str, int] | None = None,
+    lineup: dict | None = None,
     theirs_sims: np.ndarray | None = None,
 ) -> dict:
     """Projected totals and win chances for my team with two rosters, before and
@@ -84,7 +86,8 @@ def compare_rosters(
     None where they can't be judged (no opponent, or no swing for that stat).
     """
     stats = [c["stat_name"] for c in stat_categories if c["is_enabled"]]
-    sched = {"team_games_lastmonth": team_games_lastmonth, "games_played_week": games_played_week}
+    sched = {"team_games_lastmonth": team_games_lastmonth, "games_played_week": games_played_week,
+             "lineup": lineup}
     before = project_team_stats(current, roster_before, lastmonth_stats, games, stat_categories, **sched)
     after = project_team_stats(current, roster_after, lastmonth_stats, games, stat_categories, **sched)
     swing = swing or {}

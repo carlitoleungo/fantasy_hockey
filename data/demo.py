@@ -201,6 +201,21 @@ def get_team_games_lastmonth() -> dict[str, int]:
     return {k: int(v) for k, v in _load_json("team_games_lastmonth.json").items()}
 
 
+def get_roster_positions() -> list[dict]:
+    """The demo league's roster positions. Demo counterpart of the roster_positions
+    data.client parses from /settings. The snapshot didn't keep them, so they are read
+    off its rosters: 4 C, 4 LW, 4 RW, 6 D and 2 G starters, then bench and IR."""
+    return [
+        {"position": "C", "count": 4, "is_starting_position": "1"},
+        {"position": "LW", "count": 4, "is_starting_position": "1"},
+        {"position": "RW", "count": 4, "is_starting_position": "1"},
+        {"position": "D", "count": 6, "is_starting_position": "1"},
+        {"position": "G", "count": 2, "is_starting_position": "1"},
+        {"position": "BN", "count": 4, "is_starting_position": "0"},
+        {"position": "IR+", "count": 2, "is_starting_position": "0"},
+    ]
+
+
 def get_my_team_key() -> str | None:
     """The demo visitor's own team: the "my team" side of the projection pair.
 

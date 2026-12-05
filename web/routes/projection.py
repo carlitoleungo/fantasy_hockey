@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 
 from analysis.matchup_sim import tally
+from analysis.lineup import fit_games, starting_slots
 from analysis.moves import can_activate
 from analysis.outlook import paced_for_roster, player_marks
 from analysis.projection import (
@@ -71,18 +72,24 @@ def projection_shell(
 # Matchup fragment
 # ---------------------------------------------------------------------------
 
-def _player_breakdown(roster, lastmonth_stats, games_remaining, enabled_stats, team_games_lastmonth=None):
+def _player_breakdown(roster, lastmonth_stats, games_remaining, enabled_stats, team_games_lastmonth=None,
+                      fitted=None):
     """Per-player projected contribution for one team.
 
     Counting stat → lastmonth / games_played * start share * remaining_games
     (start share is 1 for skaters; see analysis.projection.start_share).
     Rate stat (GAA, SV%) → the lastmonth rate directly (never summed).
     Players ruled out (is_out) project nothing and sort to the bottom.
+    `fitted` ({player_key: games in the lineup}, spec 051) replaces team games left;
+    "sits" is how many of his team's games he'd sit out because the lineup is full.
     Ports pages/04_week_projection.py:504-527.
     """
     rows = []
     for player in roster:
-        remaining = games_remaining.get(player["team_abbr"], 0)
+        team_left = games_remaining.get(player["team_abbr"], 0)
+        remaining = team_left
+        if fitted is not None and player["player_key"] in fitted:
+            remaining = fitted[player["player_key"]]
         lm = lastmonth_stats.get(player["player_key"], {})
         gp = lm.get("games_played", 0)
         out = is_out(player)
@@ -104,6 +111,7 @@ def _player_breakdown(roster, lastmonth_stats, games_remaining, enabled_stats, t
             "position": position,
             "team_abbr": player.get("team_abbr", ""),
             "games_left": remaining,
+            "sits": max(0, team_left - remaining) if not out else 0,
             "stats": stats,
             "pace": pace,
             "is_goalie": "G" in position.split(","),
@@ -192,6 +200,9 @@ def _live_matchup_inputs(session, league_key: str, my_team_key: str) -> dict:
     team_games_lastmonth, games_played_week = schedule_module.get_goalie_schedule_context(
         all_abbrs, week_start, date.today()
     )
+    # Daily lineup fit (spec 051): the nights left and the league's starting slots.
+    lineup = make_lineup(schedule_module.get_lineup_nights(from_date, week_end),
+                         settings.get("roster_positions"))
 
     my_current = {s: float(live_by_key.get(my_team_key, {}).get(s, 0.0)) for s in enabled_stats}
     opp_current = {s: float(live_by_key.get(opponent_key, {}).get(s, 0.0)) for s in enabled_stats}
@@ -216,6 +227,7 @@ def _live_matchup_inputs(session, league_key: str, my_team_key: str) -> dict:
         games_remaining=games_remaining,
         team_games_lastmonth=team_games_lastmonth,
         games_played_week=games_played_week,
+        lineup=lineup,
         # Cached weekly totals for the swing and season ranks: no Yahoo call here.
         matchups=get_cached_matchups(league_key),
         today=date.today(),
@@ -231,12 +243,22 @@ def _matchup_impl(request: Request, session, league_key: str, my_team_key: str, 
                            move_url="/api/projection/move" if mine else None)
 
 
+def make_lineup(nights: dict | None, roster_positions: list[dict] | None) -> dict | None:
+    """The lineup argument project_team_stats and simulate_team take (spec 051), or
+    None when either the nights or the league's starting slots are unknown."""
+    slots = starting_slots(roster_positions or [])
+    if not nights or not slots:
+        return None
+    return {"nights": nights, "slots": slots, "team_of": schedule_module.to_nhl_abbr}
+
+
 def schedule_kwargs(inputs: dict) -> dict:
     """The schedule maps project_team_stats takes beyond games left (goalie start
     shares, banked GAA/SV% weight), from matchup inputs."""
     return {
         "team_games_lastmonth": inputs.get("team_games_lastmonth"),
         "games_played_week": inputs.get("games_played_week"),
+        "lineup": inputs.get("lineup"),
     }
 
 
@@ -375,6 +397,7 @@ def _render_matchup(
     prev_stats: dict | None = None,
     opp_team_key: str | None = None,
     move_url: str | None = None,
+    lineup: dict | None = None,
 ):
     """Project both teams, tally categories, and render the matchup fragment.
 
@@ -405,7 +428,8 @@ def _render_matchup(
 
     def outcome(skip_day_to_day: bool) -> dict:
         """Projected comparison and tally, counting or leaving out DTD/GTD players."""
-        sched = {"team_games_lastmonth": team_games_lastmonth, "games_played_week": games_played_week}
+        sched = {"team_games_lastmonth": team_games_lastmonth, "games_played_week": games_played_week,
+                 "lineup": lineup}
         my_projected = project_team_stats(
             my_current, my_roster, lastmonth_stats, games_remaining, stat_categories,
             skip_day_to_day=skip_day_to_day, **sched,
@@ -471,8 +495,11 @@ def _render_matchup(
     if dtd_count:
         outcomes["skip"] = outcome(True)
 
-    my_breakdown = _player_breakdown(my_roster, lastmonth_stats, games_remaining, enabled_stats, team_games_lastmonth)
-    opp_breakdown = _player_breakdown(opp_roster, lastmonth_stats, games_remaining, enabled_stats, team_games_lastmonth)
+    fit_kw = dict(team_games_lastmonth=team_games_lastmonth, games_remaining=games_remaining)
+    my_fit = fit_games(my_roster, lastmonth_stats, lineup, enabled_stats, **fit_kw)
+    opp_fit = fit_games(opp_roster, lastmonth_stats, lineup, enabled_stats, **fit_kw)
+    my_breakdown = _player_breakdown(my_roster, lastmonth_stats, games_remaining, enabled_stats, team_games_lastmonth, my_fit)
+    opp_breakdown = _player_breakdown(opp_roster, lastmonth_stats, games_remaining, enabled_stats, team_games_lastmonth, opp_fit)
 
     # Roster-breakdown columns, split by Yahoo's stat group so goalie-only
     # categories never render against skaters (and vice versa). `name` keys
@@ -637,6 +664,8 @@ def demo_matchup_inputs(selected: str | None = None) -> dict:
         team_games_lastmonth=demo_module.get_team_games_lastmonth(),
         # Shown as Monday: no games played yet, so nothing banked to blend.
         games_played_week={},
+        # Daily lineup fit (spec 051) over the demo week's remaining nights.
+        lineup=make_lineup(demo_module.load_week_slates()["remaining"], demo_module.get_roster_positions()),
         # The demo snapshot was taken at the start of its week: show it as Monday.
         matchups=demo_module.get_matchups(),
         today=date.fromisoformat(scoreboard["week_start"]),

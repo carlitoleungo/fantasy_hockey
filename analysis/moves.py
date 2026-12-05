@@ -62,13 +62,15 @@ def player_line(
     games: dict[str, int],
     stats: list[str],
     team_games_lastmonth: dict[str, int] | None = None,
+    n_games: int | None = None,
 ) -> dict[str, float | None]:
     """What one player is projected to add in the week: per-game pace x start share x
     games for counting stats, his rate for GAA/SV% (None if he doesn't play). Ignores
-    his roster slot, so an IR player shows what he'd bring once activated."""
+    his roster slot, so an IR player shows what he'd bring once activated. `n_games`
+    overrides his team's games (the daily lineup fit's count, spec 051)."""
     lm = lastmonth_stats.get(player["player_key"], {})
     gp = lm.get("games_played", 0) or 0
-    n = int(games.get(player.get("team_abbr", ""), 0) or 0)
+    n = int(games.get(player.get("team_abbr", ""), 0) or 0) if n_games is None else n_games
     if gp <= 0 or (player.get("status") or "") in OUT_STATUSES:
         return {s: (None if is_rate_stat(s) else 0.0) for s in stats}
     share = start_share(player, gp, team_games_lastmonth)

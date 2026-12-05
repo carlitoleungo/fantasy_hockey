@@ -33,6 +33,7 @@ import zlib
 
 import numpy as np
 
+from analysis.lineup import fit_games
 from analysis.projection import is_out, start_share
 
 N_SIMS = 500
@@ -91,6 +92,7 @@ def simulate_team(
     team_games_lastmonth: dict[str, int] | None = None,
     games_played_week: dict[str, int] | None = None,
     pace: dict[str, dict[str, float]] | None = None,
+    lineup: dict | None = None,
     seed: int = SEED,
     n_sims: int = N_SIMS,
 ) -> np.ndarray:
@@ -115,6 +117,10 @@ def simulate_team(
     # goalie aggregates for the rate stats
     ga = np.zeros(S); minutes = np.zeros(S); sa = np.zeros(S); sv = np.zeros(S)
     banked_starts = 0.0
+    # Daily lineup fit (spec 051): games each player would be in the lineup for.
+    fitted = fit_games(roster, lastmonth_stats, lineup, stats,
+                       team_games_lastmonth=team_games_lastmonth, skip_day_to_day=skip_day_to_day,
+                       games_remaining=games_remaining)
 
     for p in roster:
         if is_out(p, skip_day_to_day):
@@ -123,7 +129,10 @@ def simulate_team(
         gp = lm.get("games_played", 0) or 0
         if gp <= 0:
             continue
-        n = int(games_remaining.get(p.get("team_abbr", ""), 0) or 0)
+        if fitted is not None:
+            n = int(fitted.get(p["player_key"], 0))
+        else:
+            n = int(games_remaining.get(p.get("team_abbr", ""), 0) or 0)
         rng = np.random.default_rng([seed, zlib.crc32(str(p["player_key"]).encode())])
         if _is_goalie(p):
             share = start_share(p, gp, team_games_lastmonth)

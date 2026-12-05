@@ -60,7 +60,7 @@
     aria-label="{{ games | length }} game{{ '' if games | length == 1 else 's' }} this week{% if plays_today %}, plays today{% endif %}"
     title="This week: {% for d in days %}{{ d.letter }}{{ '●' if d.game else '·' }}{{ ' ' if not loop.last }}{% endfor %}{% if plays_today %} · plays today{% endif %}">
     {%- for d in days -%}
-      <i class="{{ 'g' if d.game }}{{ ' o' if d.off }}{{ ' p' if d.past }}{{ ' t' if d.today }}">{{ d.letter }}</i>
+      <i class="{{ 'g' if d.game }}{{ ' o' if d.off }}{{ ' p' if d.past }}{{ ' t' if d.today }}{{ ' s' if d.sit }}"{% if d.sit %} title="Lineup full: sits"{% endif %}>{{ d.letter }}</i>
     {%- endfor -%}
   </span>
 {%- endmacro %}

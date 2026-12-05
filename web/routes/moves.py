@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import RedirectResponse
 
 from analysis import moves, win_sim
+from analysis.lineup import fit_days
 from analysis.off_nights import off_nights, week_strip
 from analysis.outlook import paced_for_roster
 from analysis.projection import is_rate_stat, project_team_stats
@@ -85,7 +86,11 @@ def next_week(inputs: dict, proj: dict, nxt: dict) -> dict:
     }
     abbrs = sorted({p["team_abbr"] for p in inputs["my_roster"] + opp if p.get("team_abbr")})
     games = schedule_module.count_games(abbrs, nxt["slate"])
-    sched = {"team_games_lastmonth": inputs.get("team_games_lastmonth"), "games_played_week": None}
+    lineup = inputs.get("lineup")
+    if lineup:
+        lineup = {**lineup, "nights": nxt["slate"]}  # next week's nights, same slots
+    sched = {"team_games_lastmonth": inputs.get("team_games_lastmonth"), "games_played_week": None,
+             "lineup": lineup}
     theirs = sims = None
     if opp:
         theirs = project_team_stats({}, opp, paced, games, cats, **sched)
@@ -165,8 +170,24 @@ def _move_impl(
     abbrev = {**STAT_FALLBACK_ABBREV, **{c["stat_name"]: c["abbreviation"] for c in cats if c.get("abbreviation")}}
     tg = week.get("team_games_lastmonth")
 
+    # Daily lineup fit (spec 051) for the roster as shown (the activated player in):
+    # nights a player would sit are hatched on his strip and left out of his line.
+    lineup = week.get("lineup")
+    shown = moves.roster_after(roster, target["player_key"] if target else None)
+    fit = None
+    if lineup:
+        fit = fit_days(shown, week["lastmonth_stats"], lineup["nights"], lineup["slots"],
+                       [c["stat_name"] for c in cats if c["is_enabled"]], team_games_lastmonth=tg,
+                       team_of=lineup["team_of"])
+
     def row(p: dict, columns: list[dict]) -> dict:
-        line = moves.player_line(p, week["lastmonth_stats"], week["games"], [c["name"] for c in columns], tg)
+        in_lineup = set(fit[p["player_key"]]) if fit is not None and p["player_key"] in fit else None
+        strip = strips.get(p.get("team_abbr", ""), [])
+        if in_lineup is not None:
+            nights = set(lineup["nights"])
+            strip = [{**d, "sit": d["game"] and d["date"] in nights and d["date"] not in in_lineup} for d in strip]
+        line = moves.player_line(p, week["lastmonth_stats"], week["games"], [c["name"] for c in columns], tg,
+                                 n_games=len(in_lineup) if in_lineup is not None else None)
         return {
             "player_key": p["player_key"],
             "player_name": p.get("player_name", ""),
@@ -174,7 +195,7 @@ def _move_impl(
             "team_abbr": p.get("team_abbr", ""),
             "slot": p.get("roster_slot") or ("IR" if p.get("on_ir") else ""),
             "games": int(week["games"].get(p.get("team_abbr", ""), 0) or 0),
-            "strip": strips.get(p.get("team_abbr", ""), []),
+            "strip": strip,
             "line": line,
         }
 
@@ -199,8 +220,10 @@ def _move_impl(
             lv = moves.shade_levels([r["line"].get(c["name"]) for r in cands], c["name"] in lower)
             for r, k in zip(cands, lv):
                 r.setdefault("shade", {})[c["name"]] = k
-        ctx.update(mode="activate", target=row(target, columns), columns=columns, candidates=cands,
-                   pick=pick, top=TOP_DROPS)
+        tgt = row(target, columns)
+        ctx.update(mode="activate", target=tgt, columns=columns, candidates=cands,
+                   pick=pick, top=TOP_DROPS,
+                   any_sit=any(d.get("sit") for r in [tgt, *cands] for d in r["strip"]))
     else:
         result = moves.preview(roster, week, drop_key=dropped["player_key"])
         ctx.update(mode="drop", target=row(dropped, []), columns=[], candidates=[], pick=dropped["player_key"])
