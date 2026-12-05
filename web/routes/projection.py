@@ -267,7 +267,7 @@ def week_projection(inputs: dict) -> dict | None:
         # The opponent's simulated weeks, for the add/drop preview's win chances.
         "stats": stats,
         "theirs_sims": win_sim.simulate_team(
-            inputs["opp_current"], inputs["opp_roster"], inputs["lastmonth_stats"],
+            inputs["opp_current"], inputs["opp_roster"], paced,
             inputs["games_remaining"], stats, **sched,
         ),
         "swing": weekly_swing(matchups, weeks),
