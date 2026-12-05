@@ -114,6 +114,9 @@
                   {% if w.more %}<span class="n m">+ {{ w.more }} more</span><span></span><span></span><span>{{ "%.1f" | format(w.rest) }}</span>{% endif %}
                 </div>
                 <p class="pj-wf">{{ "%.1f" | format(w.banked) }} so far + {{ "%.1f" | format(w.to_come) }} to come = {{ fmt(r.category, w.banked + w.to_come) }}. Pace = per game over the last 30 days.</p>
+                {% if r.range_a and r.range_b and r.range_a[0] == r.range_a[0] %}
+                  <p class="pj-wf" data-range="{{ r.category }}">Likely range, 8 weeks in 10: you {{ "%.0f" | format(r.range_a[0]) }}–{{ "%.0f" | format(r.range_a[1]) }}, them {{ "%.0f" | format(r.range_b[0]) }}–{{ "%.0f" | format(r.range_b[1]) }}.</p>
+                {% endif %}
               </td>
             </tr>
           {% endif %}

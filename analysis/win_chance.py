@@ -123,23 +123,29 @@ def add_chances(
     for r in comparison:
         cat = r["category"]
         p = category_chance(r["team_a"], r["team_b"], swing.get(cat), days_left, cat in lower_is_better)
-        r["chance"] = p
-        r["level"] = level(p)
-        # z = margin / uncertainty, clipped to +-3; the bar shows z +-1 (about 68 %).
-        if p is None or p in (0.0, 1.0):
-            z = 3.0 if p == 1.0 else (-3.0 if p == 0.0 else None)
-        else:
-            z = max(-3.0, min(3.0, _inv_phi(p)))
-        if z is None:
-            r["gap"] = None
-        else:
-            r["gap"] = {
-                "mid": (z + 3) / 6 * 100,
-                "lo": max(0.0, (z + 2) / 6 * 100),
-                "hi": min(100.0, (z + 4) / 6 * 100),
-            }
+        set_chance(r, p)
         chances.append(p)
     return week_chance(chances)
+
+
+def set_chance(r: dict, p: float | None) -> None:
+    """Put a category chance on a compare_projections() row: `chance`, `level`, and
+    `gap` (the likely margin as a z-scale position for the range bar)."""
+    r["chance"] = p
+    r["level"] = level(p)
+    # z = margin / uncertainty, clipped to +-3; the bar shows z +-1 (about 68 %).
+    if p is None or p in (0.0, 1.0):
+        z = 3.0 if p == 1.0 else (-3.0 if p == 0.0 else None)
+    else:
+        z = max(-3.0, min(3.0, _inv_phi(p)))
+    if z is None:
+        r["gap"] = None
+    else:
+        r["gap"] = {
+            "mid": (z + 3) / 6 * 100,
+            "lo": max(0.0, (z + 2) / 6 * 100),
+            "hi": min(100.0, (z + 4) / 6 * 100),
+        }
 
 
 def _inv_phi(p: float) -> float:

@@ -17,7 +17,8 @@ from analysis.projection import (
 )
 from analysis.season import category_ranks, completed_weeks, season_table
 from analysis.team_scores import lower_is_better_from_categories
-from analysis.win_chance import LEVELS, add_chances, weekly_swing
+from analysis import win_sim
+from analysis.win_chance import LEVELS, category_chance, set_chance, weekly_swing
 from auth.oauth import make_session
 from data import demo as demo_module
 from data import players as players_module
@@ -259,9 +260,16 @@ def week_projection(inputs: dict) -> dict | None:
                                 inputs["games_remaining"], cats, **sched)
     weeks = [w for w in completed_weeks(matchups) if w < inputs["current_week"]] or completed_weeks(matchups)
     dates = _week_dates(inputs["week_start"], inputs["week_end"], inputs.get("today"))
+    stats = [c["stat_name"] for c in cats if c["is_enabled"]]
     return {
         "mine": mine,
         "theirs": theirs,
+        # The opponent's simulated weeks, for the add/drop preview's win chances.
+        "stats": stats,
+        "theirs_sims": win_sim.simulate_team(
+            inputs["opp_current"], inputs["opp_roster"], paced,
+            inputs["games_remaining"], stats, **sched,
+        ),
         "swing": weekly_swing(matchups, weeks),
         "days": dates["days_to_play"],
         "lower": lower,
@@ -411,12 +419,24 @@ def _render_matchup(
             for r in comparison
         ]
         counts = tally(pd.DataFrame(sim_rows), my_team_name, opponent_name)
-        week_chance = None
-        if swing:
-            week_chance = add_chances(comparison, swing, dates["days_to_play"], lower)
-        else:
-            for r in comparison:
-                r.update({"chance": None, "level": None, "gap": None})
+        # Win chances from simulating every player's remaining games (analysis/win_sim).
+        # A rate stat the simulation doesn't model falls back to the swing formula.
+        days = dates["days_to_play"]
+        sim_kw = dict(skip_day_to_day=skip_day_to_day, **sched)
+        my_sims = win_sim.simulate_team(my_current, my_roster, lastmonth_stats, games_remaining,
+                                        enabled_stats, **sim_kw)
+        opp_sims = win_sim.simulate_team(opp_current, opp_roster, lastmonth_stats, games_remaining,
+                                         enabled_stats, **sim_kw)
+        per_cat, week_chance = win_sim.chances(my_sims, opp_sims, enabled_stats, lower, days)
+        my_range = win_sim.ranges(my_sims, enabled_stats)
+        opp_range = win_sim.ranges(opp_sims, enabled_stats)
+        for r in comparison:
+            cat = r["category"]
+            p = per_cat.get(cat)
+            if p is None and swing:
+                p = category_chance(r["team_a"], r["team_b"], swing.get(cat), days, cat in lower)
+            set_chance(r, p)
+            r["range_a"], r["range_b"] = my_range.get(cat), opp_range.get(cat)
         # Targets: weak spots over the season (bottom third) that are still in play
         # this week (Protect or Chase). They feed "Find pickups".
         weak_from = -(-2 * n_teams // 3)  # ceil(2n/3)

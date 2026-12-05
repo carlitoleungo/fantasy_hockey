@@ -162,6 +162,22 @@ and, if it needs more than a few sentences, a full entry in the history file.
   (2026-12-05 fix; the old 7.5 bar showed an even matchup as ~39 %). Replaced the 10 %
   `CLOSE` tag, which ignored how much each category swings. Rate stats (GAA, SV%) use the
   same formula on their weekly values; rough, but in the right direction.
+- **Win chance by player simulation** (2026-12-05, `analysis/win_sim.py`; replaces the
+  swing formula above for the Projection page and the add/drop preview). Each player's
+  remaining games are drawn from his per-game rates 500 times (Poisson goals and assists,
+  points = their sum, PPP a share of points, lumpier PIM, goalies start by start share and
+  win less when they allow more), and both teams' totals are compared. One simulated week
+  holds every category, so linked categories move together and the week chance comes
+  straight from the draws. Backtest on two real seasons: week Brier 0.182 (old) → 0.155,
+  and in simulated leagues it was the best of eight methods. Raw draws are overconfident
+  early in the week (lineup moves, injuries), so chances are widened by a temperature
+  c = 1 + k x (days left − 1)/6, k = 1.35 categories / 1.17 week, fitted on the real weeks
+  (held out by season: Monday Brier improved both ways). Fixed seed per player key: the same
+  page gives the same numbers, and a swap only redraws the players swapped. About 20 ms per
+  team. No league swing needed, so chances show before any week is cached; a rate stat it
+  doesn't model falls back to the swing formula. The waiver move icons still use the swing
+  formula (cheap, per cell). Skater rates are last-30 pace until spec 050's projected pace
+  lands (`pace=` argument). The working panel shows each side's 10th–90th percentile range.
 - **Goalie starts and banked GAA/SV% in the projection** (2026-12-05, win-chance backtest:
   2 seasons of real league weeks, week Brier 0.182 → 0.161 with these fixes). A goalie's
   per-game line is scaled by his start share: last-30 games played over his team's NHL games

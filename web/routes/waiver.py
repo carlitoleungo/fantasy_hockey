@@ -566,6 +566,7 @@ def _preview_impl(
         lower=proj["lower"],
         add=add,
         add_lastmonth=add_lastmonth,
+        theirs_sims=proj.get("theirs_sims"),
         **schedule_kwargs(inputs),
     )
     roster = [p for p in inputs["my_roster"] if p["player_key"] != add["player_key"]]
