@@ -30,6 +30,7 @@ from web.routes.common import (
     shell_context,
     team_name_for_key,
 )
+from web.routes.season import my_season_context
 from web.templates import templates
 
 router = APIRouter()
@@ -74,7 +75,33 @@ def _week_table_context(df: pd.DataFrame, week: int, my_team: str | None) -> dic
         "team_count": len(ranked),
         "week": week,
         "my_team": my_team,
+        "you": _week_you(df, ranked, week, my_team, cols),
         **_format_helpers(),
+    }
+
+
+def _week_you(df: pd.DataFrame, ranked: pd.DataFrame, week: int, my_team: str | None, cols: list[str]) -> dict | None:
+    """The You card for one week: percentiles on that week's totals and that week's
+    all-play record (against every other team that week)."""
+    if not my_team or my_team not in set(ranked["team_name"]):
+        return None
+    mine = ranked[ranked["team_name"] == my_team].iloc[0]
+    ap = all_play(df, [week])
+    ap_me = ap[ap["team_name"] == my_team].iloc[0]
+    # Week position by that week's avg category rank, as the table shows it.
+    position = int((ranked["avg_rank"] < mine["avg_rank"]).sum()) + 1
+    games = ap["w"] + ap["l"] + ap["t"]
+    pct = (ap["w"] + 0.5 * ap["t"]) / games.where(games > 0, 1)
+    my_pct = float(pct[ap["team_name"] == my_team].iloc[0])
+    return {
+        "team": my_team,
+        "position": position,
+        "pct": percentiles(ranked, my_team, cols),
+        "vals": {c: mine[c] for c in cols},
+        "ap_w": int(ap_me["w"]), "ap_l": int(ap_me["l"]), "ap_t": int(ap_me["t"]),
+        "ap_position_label": _ordinal(int((pct > my_pct).sum()) + 1),
+        "weeks": [{"week": int(week), "w": int(ap_me["w"]), "l": int(ap_me["l"]), "t": int(ap_me["t"])}],
+        "single_week": True,
     }
 
 
@@ -138,10 +165,9 @@ def _render_overview(
     else:
         weeks = sorted(df["week"].unique().tolist())
         context.update({"weeks": weeks, "selected_week": weeks[-1]})
-        season_ctx = _season_context(df, my_team)
-        context["you"] = season_ctx["you"]
         if view == "season":
-            context.update(season_ctx)
+            context.update(_season_context(df, my_team))
+            context["ms"] = my_season_context(df, my_team)
         else:
             context.update(_week_table_context(df, weeks[-1], my_team))
     return templates.TemplateResponse(request, "overview/index.html", context)

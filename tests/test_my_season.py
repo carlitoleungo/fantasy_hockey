@@ -1,4 +1,5 @@
-"""My season page: weekly history and trend maths, then the demo page. No network."""
+"""My season (on the Overview Season view since 2026-12-05): weekly history and trend
+maths, then the demo Overview. No network."""
 
 from __future__ import annotations
 
@@ -44,19 +45,19 @@ def test_rank_chart_puts_rank_one_at_the_top():
     assert c["path"].startswith("M")
 
 
-def test_demo_page_has_kpis_chart_heat_grid_and_explainer():
-    resp = client.get("/demo/season")
-    assert resp.status_code == 200
-    body = resp.text
-    assert "My season" in body
-    for label in ("Season rank", "All-play", "Last 4 wks"):
-        assert label in body
-    assert 'aria-label="Weekly rank' in body and "<path d=\"M" in body
+def test_overview_season_view_shows_weekly_rank_and_heat_grid():
+    body = client.get("/demo/overview").text
+    assert 'id="my-season"' in body
+    assert 'aria-label="Your weekly rank' in body and '<path d="M' in body
     assert body.count('class="ms-rl"') == 1 + 14  # All + one row per category
-    assert "schedule luck" in body
-    assert 'href="/demo/season"' in body  # nav item
+    assert 'href="/demo/season"' not in body  # no separate nav item any more
 
 
-def test_live_route_requires_login():
-    resp = TestClient(app, follow_redirects=False).get("/season")
-    assert resp.status_code in (302, 303, 307, 401)
+def test_week_view_has_no_my_season_sections():
+    assert 'id="my-season"' not in client.get("/demo/overview?view=week").text
+
+
+def test_old_season_urls_redirect_to_overview():
+    c = TestClient(app, follow_redirects=False)
+    assert c.get("/demo/season").headers["location"] == "/demo/overview#my-season"
+    assert c.get("/season").headers["location"] == "/overview#my-season"

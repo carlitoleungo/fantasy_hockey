@@ -402,6 +402,10 @@
   .ap-c i { display: block; height: 7px; border-radius: 1px; border: 1px solid var(--muted); opacity: .55; }
   .ap-c i.w, .ap-key .w { background: var(--accent); border-color: var(--accent); opacity: 1; }
   .ap-c i.t, .ap-key .t { border-color: var(--accent); background: linear-gradient(135deg, var(--accent) 50%, transparent 50%); opacity: 1; }
+  .ap-row { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; }
+  .ap-row i { display: block; height: 14px; border-radius: 2px; border: 1px solid var(--muted); opacity: .55; }
+  .ap-row i.w { background: var(--accent); border-color: var(--accent); opacity: 1; }
+  .ap-row i.t { border-color: var(--accent); background: linear-gradient(135deg, var(--accent) 50%, transparent 50%); opacity: 1; }
   .ap-wk { margin-top: 4px; font: 10px theme("fontFamily.mono"); color: var(--muted); text-align: center; }
   .ap-key { display: flex; align-items: center; gap: 5px; font: 11px theme("fontFamily.mono"); color: var(--muted); }
   .ap-key i { display: inline-block; width: 10px; height: 8px; border: 1px solid var(--muted); border-radius: 1px; }

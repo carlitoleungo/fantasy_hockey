@@ -1,6 +1,7 @@
 {% from "overview/_macros.html" import stat_value, stat_label %}
 {% from "_components.html" import card_bar, icon %}
 {% if ranked is not none and not ranked.empty %}
+{% if you %}<div class="mb-4">{% include "overview/_you_card.html" %}</div>{% endif %}
 {% set n = stat_cols | length %}
 {% set flipped = [] %}
 {% for col in stat_cols if col in lower_is_better %}{% set _ = flipped.append(stat_abbrev.get(col, col)) %}{% endfor %}

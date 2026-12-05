@@ -110,3 +110,21 @@ def test_demo_overview_week_view_keeps_the_stepper_and_no_you_card():
     assert 'aria-label="Previous week"' in body
     assert 'aria-current="page">Week' in body
     assert 'aria-label="Your season"' not in body
+
+
+# ---------------------------------------------------------------------------
+# You card in Week view (Carlin, 2026-12-05): that week's percentiles and all-play
+# ---------------------------------------------------------------------------
+
+def test_week_view_shows_you_card_for_that_week():
+    import re
+    from fastapi.testclient import TestClient
+    from web.main import app
+    c = TestClient(app)
+    page = c.get("/demo/overview?view=week").text
+    assert 'aria-label="Your week"' in page
+    m = re.search(r'aria-label="Against each other team this week: (\d+) won, (\d+) tied, (\d+) lost"', page)
+    assert m and sum(int(x) for x in m.groups()) == 11  # 12-team demo league
+    # the week fragment carries it too, so stepping weeks updates the card
+    frag = c.get("/demo/overview/table", params={"week": 3}).text
+    assert 'aria-label="Your week"' in frag and "Wk 3 · " in frag

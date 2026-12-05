@@ -1,31 +1,19 @@
 """My season: how the signed-in team has changed week to week.
 
-Everything comes from the weekly team totals in the matchups cache (get_matchups
-refreshes it the same way the Overview does), so the page adds no Yahoo calls of its own.
+Shown on the Overview's Season view since 2026-12-05 (Carlin merged the pages); the old
+/season URLs redirect there. Everything comes from the weekly team totals in the
+matchups cache, so it adds no Yahoo calls of its own.
 """
 
 from __future__ import annotations
 
 import pandas as pd
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter
 from fastapi.responses import RedirectResponse
 
 from analysis.season import completed_weeks, season_table, trend, weekly_history
-from analysis.team_scores import rank_shade_levels, stat_columns
-from auth.oauth import make_session
-from data import demo as demo_module
-from data.leagues import get_league_name
-from data.matchups import get_matchups
-from db.connection import db_dep
-from web.middleware.session import CurrentUser, require_user
-from web.routes.common import (
-    STAT_FALLBACK_ABBREV,
-    get_league_key,
-    my_team_key,
-    shell_context,
-    team_name_for_key,
-)
-from web.templates import templates
+from analysis.team_scores import stat_columns
+from web.routes.common import STAT_FALLBACK_ABBREV
 
 router = APIRouter()
 public_router = APIRouter()
@@ -80,7 +68,7 @@ def rank_chart(positions: list[int], weeks: list[int], n_teams: int, width: int,
     }
 
 
-def _season_context(df: pd.DataFrame | None, my_team: str | None) -> dict:
+def my_season_context(df: pd.DataFrame | None, my_team: str | None) -> dict:
     if df is None or df.empty or not my_team:
         return {"has_data": False, "my_team": my_team}
     weeks = completed_weeks(df)
@@ -122,30 +110,11 @@ def _season_context(df: pd.DataFrame | None, my_team: str | None) -> dict:
     }
 
 
-def _render(request: Request, df, my_team: str | None, shell: dict):
-    return templates.TemplateResponse(
-        request, "season/index.html", {**_season_context(df, my_team), **shell}
-    )
-
-
 @router.get("/season")
-def my_season(
-    request: Request,
-    current_user: CurrentUser = Depends(require_user),
-    db=Depends(db_dep),
-):
-    league_key = get_league_key(db, current_user.session_id)
-    if not league_key:
-        return RedirectResponse("/", status_code=302)
-    session = make_session(current_user.access_token)
-    shell = shell_context(current_user, league_name=get_league_name(session, league_key))
-    df = get_matchups(session, league_key)
-    my_team = team_name_for_key(df, my_team_key(current_user, league_key))
-    return _render(request, df, my_team, shell)
+def my_season():
+    return RedirectResponse("/overview#my-season", status_code=301)
 
 
 @public_router.get("/demo/season")
-def demo_my_season(request: Request):
-    df = demo_module.get_matchups()
-    my_team = team_name_for_key(df, demo_module.get_my_team_key())
-    return _render(request, df, my_team, shell_context(None, demo=True, league_name="Demo League"))
+def demo_my_season():
+    return RedirectResponse("/demo/overview#my-season", status_code=301)
