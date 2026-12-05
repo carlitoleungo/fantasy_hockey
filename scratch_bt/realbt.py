@@ -265,7 +265,7 @@ chk = np.array(chk)
 say("\nRebuilt weekly totals (NHL logs x Yahoo daily lineups) vs Yahoo scoreboard:")
 for i, c in enumerate(CATS):
     y, x = chk[:, i], chk[:, NCAT + i]; ok = ~np.isnan(y) & ~np.isnan(x)
-    say(f"  {c:4s} exact {np.mean(np.isclose(y[ok], x[ok], atol={"GAA": 0.006, "SVP": 0.0006}.get(c, 0.5))):.0%}  "
+    say(f"  {c:4s} exact {np.mean(np.isclose(y[ok], x[ok], atol={'GAA': 0.006, 'SVP': 0.0006}.get(c, 0.5))):.0%}  "
         f"mean abs diff {np.mean(np.abs(y[ok] - x[ok])):.3f}  (yahoo mean {np.mean(y[ok]):.2f})")
 
 # ---------------- backtest ----------------
