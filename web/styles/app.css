@@ -716,6 +716,7 @@ body > main { animation: page-in .18s ease-out; }
 .wk i.g { background: var(--wk-game); color: var(--wk-game-fg); border: 1px solid var(--muted); font-weight: 600; }
 .wk i.o { background: var(--wk-off); color: var(--wk-off-fg); border-color: var(--wk-off); }
 .wk i.p { opacity: .35; }
+.wk i.s { background: repeating-linear-gradient(135deg, var(--wk-game) 0 2.5px, var(--muted) 2.5px 3.5px); }
 .wk i.t { opacity: 1; box-shadow: 0 0 0 1.5px var(--strong); }
 .wk-key { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .wk-key .wk { margin-left: 6px; }
@@ -778,6 +779,9 @@ body > main { animation: page-in .18s ease-out; }
 .tc-cold::after { border-right-color: var(--up); }
 .trend-key { display: inline-flex; align-items: center; gap: 4px; }
 .trend-key .ico { width: 12px; height: 12px; }
+/* Daily lineup fit (spec 051): games he would sit out because the lineup is full */
+.pj-sits { margin-left: 5px; padding: 0 3px; border-radius: 2px; font-size: 10.5px; color: var(--muted);
+  background: repeating-linear-gradient(135deg, transparent 0 2.5px, var(--line-2) 2.5px 3.5px); }
 /* Move planner (Projection): docs/design-system.md "Move planner" */
 .mv { white-space: normal; }
 .mv-act { padding: 2px 8px; font-size: 12px; margin-left: 8px; }

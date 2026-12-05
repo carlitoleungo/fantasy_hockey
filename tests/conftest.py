@@ -55,6 +55,8 @@ def _no_goalie_schedule_calls(request, monkeypatch):
     from data import schedule
 
     monkeypatch.setattr(schedule, "get_goalie_schedule_context", lambda *a, **k: ({}, {}))
+    # Same for the daily lineup fit's nights: none, so live route tests count every game.
+    monkeypatch.setattr(schedule, "get_lineup_nights", lambda *a, **k: {})
 
 
 def pytest_configure(config):

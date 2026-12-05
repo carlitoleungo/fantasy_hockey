@@ -40,12 +40,8 @@ Step-by-step in RUNNING.md "Deploying".
       2026-12-05). Still to do: check the last-season call (`{prev_game_key}.p.{id}`) against a
       live Yahoo response on the owner's Mac; goalies still use last-30 rates.
 
-- [ ] **Daily lineup fit** (Carlin, 2026-12-05: lineups are daily, set until each game
-      starts). Projection counts every healthy player for every game, even on nights with
-      more players than active slots. Fill each night's lineup by projected value using the
-      league's roster positions (should be in the `/settings` response already fetched; check
-      live), so "would sit" nights stop counting, on Projection and in the move planner
-      (hatched days in the mockups). Needs a short spec first: it changes Projection's numbers.
+- [x] **Daily lineup fit** (spec 051, built 2026-12-05). Still to do: check `roster_positions`
+      against a live `/settings` response on the owner's Mac.
 
 ## Known issues
 

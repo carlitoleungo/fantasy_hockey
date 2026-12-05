@@ -80,6 +80,22 @@ def _parse_weeks(league: dict) -> dict:
     }
 
 
+def _parse_roster_positions(league: dict) -> list[dict]:
+    """[{"position", "count", "is_starting_position"}] from settings.roster_positions;
+    empty when Yahoo leaves it out. is_starting_position is None when absent."""
+    raw = (league.get("settings") or {}).get("roster_positions") or {}
+    out = []
+    for rp in _as_list(raw.get("roster_position", []) if isinstance(raw, dict) else raw):
+        if not isinstance(rp, dict) or not rp.get("position"):
+            continue
+        out.append({
+            "position": rp["position"],
+            "count": int(rp["count"]) if str(rp.get("count", "")).isdigit() else 0,
+            "is_starting_position": rp.get("is_starting_position"),
+        })
+    return out
+
+
 # Stat names/abbreviations where a lower value is better (e.g. goalie "against" stats).
 # Used as a heuristic when the Yahoo API does not provide sort_order information.
 _LOWER_IS_BETTER_NAMES: frozenset[str] = frozenset({
@@ -175,11 +191,12 @@ def get_settings_and_categories(
     Return league settings and stat categories from one /settings call.
 
     Returns:
-        settings:   {current_week, start_week, end_week}
+        settings:   {current_week, start_week, end_week, roster_positions}
         categories: same list as get_stat_categories()
+    roster_positions feeds the daily lineup fit (spec 051).
     """
     league = _get_settings(session, league_key)
-    return _parse_weeks(league), _parse_categories(league)
+    return {**_parse_weeks(league), "roster_positions": _parse_roster_positions(league)}, _parse_categories(league)
 
 
 def get_teams(session, league_key: str) -> list[dict]:

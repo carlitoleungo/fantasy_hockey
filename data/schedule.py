@@ -190,6 +190,16 @@ def get_goalie_schedule_context(
         return {}, {}
 
 
+def get_lineup_nights(from_date: date, to_date: date) -> dict[str, list[str]]:
+    """The slate of games still to play in [from_date, to_date], for the daily lineup
+    fit (spec 051). Empty if the NHL API can't be reached: projections then count
+    every team game, as before."""
+    try:
+        return get_nightly_slate(from_date, to_date)
+    except requests.RequestException:
+        return {}
+
+
 def count_games(team_abbrs: list[str], slate: dict[str, list[str]]) -> dict[str, int]:
     """{abbr: number of slate nights the team plays}, keyed by the input (Yahoo) abbrs."""
     return {

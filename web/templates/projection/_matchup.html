@@ -177,7 +177,7 @@
         {% set hot_here = ns.hot %}
         <span class="flex items-center gap-3">
           {% if hot_here %}<span class="trend-key" data-testid="trend-legend"><span class="trend-hot">{{ icon("trend-down") }}</span> running hot</span>{% endif %}
-          <span class="hidden md:inline">GR = games left</span>
+          <span class="hidden md:inline">GR = games he'd play{% if rows | selectattr("sits") | list %} · sit = lineup full that night{% endif %}</span>
         </span>
       </div>
       {# Desktop and tablet: one row per player. #}
@@ -203,7 +203,7 @@
                   {% if p.status %}<span class="ml-1.5">{{ status_tag(p.status, false) }}</span>{% endif %}{{ trend_mark(marks.get(p.player_key)) }}{{ activate_btn(p, mine) }}
                 </td>
                 <td>{{ slot_label(p) }}</td>
-                <td>{{ p.games_left }}</td>
+                <td{% if p.sits %} title="Sits {{ p.sits }} of his team's {{ p.games_left + p.sits }} games: lineup full"{% endif %}>{{ p.games_left }}{% if p.sits %}<span class="pj-sits">{{ p.sits }} sit</span>{% endif %}</td>
                 {% for c in columns %}
                   <td>{% if p.out %}<span class="dash">—</span>{% else %}{{ fmt(c.name, p.stats[c.name]) }}{% endif %}</td>
                 {% endfor %}
@@ -238,7 +238,7 @@
               <span class="flex-none">{{ pos_chips(p.position) }}</span>
               {% if p.status %}<span class="flex-none">{{ status_tag(p.status, false) }}</span>{% endif %}
               {% set mk = marks.get(p.player_key) %}{% if mk and mk.player %}<span class="flex-none">{{ trend_mark(mk) }}</span>{% endif %}
-              <span class="ml-auto flex-none font-mono text-[11px] whitespace-nowrap" title="Games remaining this week">{{ p.games_left }} left</span>{{ activate_btn(p, mine) }}
+              <span class="ml-auto flex-none font-mono text-[11px] whitespace-nowrap" title="Games he'd play this week{% if p.sits %}; sits {{ p.sits }}, lineup full{% endif %}">{{ p.games_left }} left{% if p.sits %}<span class="pj-sits">{{ p.sits }} sit</span>{% endif %}</span>{{ activate_btn(p, mine) }}
             </div>
             {% if columns %}
               <div class="pg-cells">

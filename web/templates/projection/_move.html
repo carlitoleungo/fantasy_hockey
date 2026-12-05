@@ -73,7 +73,7 @@
           <button type="button" class="mv-more" x-show="!more" @click="more = true">+ {{ candidates | length - top }} more</button>
         {% endif %}
       </div>
-      <p class="mv-meta">Drops in order of your {{ "week" if h == "tw" else "next week" }} win chance after the move. Shaded = more of that stat {{ "the rest of this week" if h == "tw" else "next week" }}.</p>
+      <p class="mv-meta">Drops in order of your {{ "week" if h == "tw" else "next week" }} win chance after the move. Shaded = more of that stat {{ "the rest of this week" if h == "tw" else "next week" }}.{% if any_sit %} Hatched day = lineup full, he'd sit.{% endif %}</p>
       {% set picked = candidates | selectattr("player_key", "equalto", pick) | first %}
       <p class="mv-sum">Activate {{ target.player_name }}, drop {{ picked.player_name }}</p>
     {% endif %}
