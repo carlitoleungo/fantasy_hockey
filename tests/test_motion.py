@@ -46,3 +46,24 @@ def test_motion_respects_reduced_motion():
 def test_loading_puck_and_zamboni_skeletons_are_in_the_stylesheet():
     for keyframes in ("mo-puck", "mo-zamboni", "mo-deal", "mo-row", "mo-sheet"):
         assert f"@keyframes {keyframes}" in CSS, keyframes
+
+
+def test_draw_ins_get_their_stagger_indexes_from_the_templates():
+    overview = client.get("/demo/overview").text
+    assert 'class="pct-row" style="--mo-k: 0"' in overview
+    assert re.search(r'class="ap-c" style="--mo-k: \d+"', overview)
+    assert re.search(r'<i class="l" style="--mo-j: \d+"></i>', overview)
+
+    season = client.get("/demo/season").text
+    assert 'class="ms-line" pathLength="1"' in season
+    assert season.count('class="ms-ring"') == 2  # desktop and phone charts, latest week only
+    assert re.search(r'class="ms-hc[^"]*" style="--mo-k: \d+"', season)
+
+
+def test_projection_bands_grow_from_the_centre_line():
+    shell = client.get("/demo/projection").text
+    url = re.search(r'hx-get="(/demo/projection/matchup\?team_key=[^"]+)"', shell).group(1)
+    page = client.get(url).text
+    origins = [int(o) for o in re.findall(r'class="pj-band" style="[^"]*transform-origin: (-?\d+)% 50%"', page)]
+    assert origins and all(0 <= o <= 100 for o in origins)
+    assert re.search(r'class="pj-tile[^"]*" title="[^"]*" style="--mo-k: \d+"', page)

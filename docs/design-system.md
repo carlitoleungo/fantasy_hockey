@@ -145,6 +145,8 @@ before the first paint.
 | **Sheets** | Phone sheets (filters, add/drop) rise with a small overshoot (340 ms, `cubic-bezier(.32,1.3,.5,1)`); the desktop preview card pops in (220 ms); scrims fade (180 ms). They close instantly. |
 | **Nav underline** | Desktop: one `.nav-ul` under the current page (links carry `data-nav-page`, the current one `aria-current="page"`) that glides to the tapped page while it loads. |
 | **Loading** | Puck bar and Zamboni skeletons, see "Empty / loading". |
+| **Draw-ins** | Charts draw themselves once, the first time they are on screen (`.mo-in` on the block, paused by `.mo-wait` until an IntersectionObserver sees it, removed after 2.6 s so nothing replays). You card: percentile fill grows and the dot slides out from the 50 line; all-play boxes stack up week by week. Projection: category tiles flip face-up (32 ms apart), targets pulse once; likely-gap bands grow out of the centre line and dots slide to the margin. My season: the rank line draws (1 s), weekly dots pop on, the latest week pings twice; heat-grid cells shade in a week-column at a time. Waiver Wire: week-strip boxes pop on left to right, row after row. Stagger indexes (`--mo-k`, `--mo-j`) are set in the templates. |
+| **The working** | Opening a Projection row's working types it out: the player lines top to bottom, then the sum left to right (`clip-path` steps). Every time it opens. |
 | **Reduced motion** | `prefers-reduced-motion: reduce` sets every animation and transition to 0 s, so things land on their end state; the loading bar is a plain static line and the JS adds nothing. |
 
 Rules: animate only transform, opacity and clip; stagger at most 8 rows; no 3D on long lists;

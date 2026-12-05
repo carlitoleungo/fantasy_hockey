@@ -9,7 +9,7 @@
     <div class="pct-row" aria-hidden="true"><span></span><span class="pct-ax"><span>0</span><span>50</span><span>100</span></span><span></span></div>
     {% for col in cols %}
       {% set p = you.pct[col] %}
-      <div class="pct-row" title="{{ col }}: better than {{ p | round | int if p == p else '—' }}% of the league">
+      <div class="pct-row" style="--mo-k: {{ loop.index0 }}" title="{{ col }}: better than {{ p | round | int if p == p else '—' }}% of the league">
         <span class="c">{{ stat_abbrev.get(col, col) }}</span>
         <span class="pct-t{% if p == p and p < 34 %} lo{% endif %}" role="img" aria-label="{{ col }} percentile {{ p | round | int if p == p else 'unknown' }}">
           {% if p == p %}<i style="width: {{ '%.0f' | format(p) }}%"></i><b style="left: {{ '%.0f' | format(p) }}%"></b>{% endif %}
@@ -38,10 +38,11 @@
       <div style="--w: {{ you.weeks | length }}">
         <div class="ap-g" role="img" aria-label="All-play results by week">
           {% for wk in you.weeks %}
-            <div class="ap-c" title="Week {{ wk.week }}: {{ wk.w }}–{{ wk.l }}–{{ wk.t }}">
-              {%- for _ in range(wk.w) %}<i class="w"></i>{% endfor -%}
-              {%- for _ in range(wk.t) %}<i class="t"></i>{% endfor -%}
-              {%- for _ in range(wk.l) %}<i class="l"></i>{% endfor -%}
+            <div class="ap-c" style="--mo-k: {{ loop.index0 }}" title="Week {{ wk.week }}: {{ wk.w }}–{{ wk.l }}–{{ wk.t }}">
+              {#- --mo-j counts boxes from the bottom, for the stack-up on first load -#}
+              {%- for _ in range(wk.w) %}<i class="w" style="--mo-j: {{ loop.index0 }}"></i>{% endfor -%}
+              {%- for _ in range(wk.t) %}<i class="t" style="--mo-j: {{ wk.w + loop.index0 }}"></i>{% endfor -%}
+              {%- for _ in range(wk.l) %}<i class="l" style="--mo-j: {{ wk.w + wk.t + loop.index0 }}"></i>{% endfor -%}
             </div>
           {% endfor %}
         </div>

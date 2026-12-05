@@ -52,7 +52,7 @@
     <div class="pj-strip" style="--n: {{ cat_n }}">
       {% for r in v.comparison %}
         {% set rk = ranks.get(r.category) %}
-        <div class="pj-tile{% if r.category in v.targets %} pj-tg{% endif %}" title="{{ r.category }}: {{ rk }} of {{ n_teams }} this season{% if r.level %}, {{ r.level.label | lower }} this week{% endif %}">
+        <div class="pj-tile{% if r.category in v.targets %} pj-tg{% endif %}" title="{{ r.category }}: {{ rk }} of {{ n_teams }} this season{% if r.level %}, {{ r.level.label | lower }} this week{% endif %}" style="--mo-k: {{ loop.index0 }}">
           <span class="pj-tc">{{ abbr.get(r.category, r.category) }}</span>
           {% if rk %}<span class="pj-rk {{ rank_shade(rk) }}">{{ rk }}</span>{% endif %}
           {{ level_icon(r.level) }}
@@ -94,8 +94,10 @@
             <td class="{{ b_cls }}">{{ fmt(r.category, r.team_b) }}</td>
             <td class="pj-gap-c">
               {% if r.gap %}
-                <span class="pj-rng" aria-hidden="true">
-                  <span class="pj-band" style="left: {{ '%.1f' | format(r.gap.lo) }}%; width: {{ '%.1f' | format(r.gap.hi - r.gap.lo) }}%"></span>
+                {# The band grows out of the centre line on first load: transform-origin sits on it. #}
+                {% set span = [r.gap.hi - r.gap.lo, 0.1] | max %}
+                <span class="pj-rng" aria-hidden="true" style="--mo-k: {{ loop.index0 }}">
+                  <span class="pj-band" style="left: {{ '%.1f' | format(r.gap.lo) }}%; width: {{ '%.1f' | format(r.gap.hi - r.gap.lo) }}%; transform-origin: {{ '%.0f' | format((([[50 - r.gap.lo, 0] | max, span] | min) / span) * 100) }}% 50%"></span>
                   <span class="pj-dot{% if r.gap.mid > 50 %} pj-dot-me{% endif %}" style="left: {{ '%.1f' | format(r.gap.mid) }}%"></span>
                 </span>
               {% else %}<span class="dash">—</span>{% endif %}
