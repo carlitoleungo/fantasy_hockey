@@ -7,8 +7,8 @@
 The codebase uses Python 3.10+ syntax (`str | None`). macOS ships Python 3.9, so you need a newer version. Use `uv`:
 
 ```bash
-uv python install 3.11
-uv venv .venv --python 3.11
+uv python install 3.12
+uv venv .venv --python 3.12
 source .venv/bin/activate
 uv pip install -r requirements-dev.txt   # locked app deps + pytest
 ```
@@ -68,3 +68,58 @@ ngrok http 8000
 ```
 
 Then open `https://your-ngrok-subdomain.ngrok-free.dev` in your browser.
+
+## Deploying (Vercel + Supabase)
+
+Production runs on Vercel with a Supabase Postgres database, at hockey.carlinleung.com.
+Vercel deploys `main` on every push; pull requests get preview deployments. Why this setup:
+docs/DECISIONS.md, 2026-12-05.
+
+### One-time setup
+
+1. **Supabase.** New project, region **East US (North Virginia)** to sit next to Vercel's
+   `iad1`. The app logs in as its own role, not `postgres`, so it owns only its own tables.
+   In the SQL editor:
+   `CREATE ROLE hockey_app LOGIN PASSWORD '<random>' NOINHERIT; GRANT USAGE, CREATE ON SCHEMA public TO hockey_app;`
+   `DATABASE_URL` is then
+   `postgresql://hockey_app.<project-ref>:<password>@<pooler-host>:6543/postgres?sslmode=require`.
+   Take `<pooler-host>` from *Connect* → *Transaction pooler*; it differs between projects
+   (`aws-2-us-east-1.pooler.supabase.com` for the current one). The app creates its tables on
+   first start.
+2. **Vercel.** *Add New… → Project*, import `carlitoleungo/fantasy_hockey`. Vercel reads
+   `pyproject.toml` (FastAPI entrypoint `web.main:app`) and `vercel.json`; no build settings
+   to change. Under *Settings → Environment Variables* add, for Production:
+   - `DATABASE_URL` = the pooler URL from step 1
+   - `YAHOO_CLIENT_ID`, `YAHOO_CLIENT_SECRET` = from your local `.env`
+   - `YAHOO_REDIRECT_URI` = `https://hockey.carlinleung.com/auth/callback`
+   - `HTTPS_ONLY` = `true`
+   - `VERCEL_SUPPORT_LARGE_FUNCTIONS` = `1` (the app is ~285 MB with pandas and pyarrow,
+     over the standard function size; new projects usually have this on already)
+   Then redeploy so the variables take effect.
+3. **Domain.** In the Vercel project, *Settings → Domains → Add* `hockey.carlinleung.com`.
+   carlinleung.com's DNS is on **Cloudflare**, so add a record there: type `CNAME`, name
+   `hockey`, target `cname.vercel-dns.com`, proxy status **DNS only** (grey cloud). HTTPS is
+   then issued by Vercel automatically.
+4. **Yahoo.** In the Yahoo developer console, set the app's redirect URI to
+   `https://hockey.carlinleung.com/auth/callback`. If it allows only one, make a second
+   Yahoo app for local (ngrok) use and keep its keys in your local `.env`.
+5. Open `/health`, `/demo/overview`, then sign in.
+
+### Current setup (2026-12-05)
+
+Vercel project `fantasy-hockey` (team "Carlin's projects"), Supabase project "Fantasy Hockey"
+(`pjdrbetwypwreiabpzge`, us-east-1), app role `hockey_app`.
+
+### Off-season
+
+Supabase pauses free projects after 7 days without activity. The app then can't sign anyone
+in; restore the project from the Supabase dashboard (one click) and it carries on with its data.
+
+### Running against Postgres locally (optional)
+
+Set `DATABASE_URL` in `.env` to any Postgres (a local one, or a Supabase branch) to run the
+production storage path. The Postgres tests need a scratch database they may wipe:
+
+```bash
+TEST_DATABASE_URL=postgresql://postgres@localhost:5432/postgres .venv/bin/python -m pytest tests/test_hosted_storage.py
+```

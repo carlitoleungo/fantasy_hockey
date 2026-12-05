@@ -12,20 +12,27 @@ and, if it needs more than a few sentences, a full entry in the history file.
 - **FastAPI + Jinja2 + HTMX + Alpine + Tailwind via CDN, no JS build** (2026-04-10). The UI is
   tables and filters, so a Python-only stack keeps `data/` and `analysis/` directly importable.
 - **Responsive web only; no native app or PWA for now** (2026-04-10).
-- **Single uvicorn worker on one pinned Fly machine with a 1 GB volume at `/data`** (2026-04-10,
-  2026-07-23). A Fly volume belongs to one machine, so a second machine would split sessions
-  and the cache, and the in-process cache locks only work with one process. Change all of
-  these together or not at all.
+- **Hosting: Vercel (Python runtime) + Supabase Postgres, at hockey.carlinleung.com** (owner,
+  2026-12-05; replaces "single uvicorn worker on one pinned Fly machine with a volume", which
+  was never deployed). Carlin already runs a Vercel + Supabase app and chose one familiar,
+  free setup over Fly's run-as-is simplicity, accepting the rework. Vercel keeps no disk and
+  runs several copies at once, so with `DATABASE_URL` set sessions and the Yahoo cache live in
+  Postgres (`db/postgres.py`); without it (local runs, tests) the app uses SQLite and parquet
+  files exactly as before. Both regions are US East (Vercel `iad1`, Supabase `us-east-1`).
 
-- **Dependencies are locked** (owner, 2026-12-02). `requirements-web.in` lists the direct
-  dependencies; `requirements-web.txt` is the full lock compiled by `uv pip compile --universal`
-  and is what the Dockerfile installs; `requirements-dev.txt` adds pinned pytest and httpx. A
-  deploy can no longer pick up a newer pandas or pyarrow than the tests ran on.
+- **Dependencies are locked** (owner, 2026-12-02; moved to `pyproject.toml` 2026-12-05).
+  `pyproject.toml` pins the direct dependencies (and holds transitive versions to the tested
+  ones via `constraint-dependencies`); `uv.lock` is the full lock, which Vercel installs;
+  `requirements-web.txt` is exported from it for the Dockerfile and local venvs;
+  `requirements-dev.txt` adds pinned pytest and httpx. A deploy can no longer pick up a newer
+  pandas or pyarrow than the tests ran on. Python is 3.12 (Vercel's default).
 
 ## Auth and sessions
 
-- **Server-side sessions: tokens in SQLite, opaque `session_id` cookie (30 days)** (2026-04-10).
-  Tokens never leave the server; SQLite needs no extra service.
+- **Server-side sessions: tokens in the database, opaque `session_id` cookie (30 days)**
+  (2026-04-10; Postgres in production since 2026-12-05). Tokens never leave the server. The
+  tables have row level security on with no policies, so Supabase's public API can't read
+  them; the app connects as the database owner.
 - **OAuth is hand-rolled with `requests` in `auth/oauth.py`; `yahoo_oauth` is not used**
   (2026-03-03). That library only supports an interactive terminal flow.
 - **`optional_user` for pages that serve both logged-in and logged-out visitors** (2026-05-30);
@@ -34,8 +41,17 @@ and, if it needs more than a few sentences, a full entry in the history file.
 ## Cache
 
 - **The parquet cache stays keyed by league, not user** (2026-07-23). It holds no user-private
-  data, and per-user keys would multiply Yahoo calls. Writes use temp-file + `os.replace()`,
-  and read-modify-write paths take a per-league `threading.Lock`.
+  data, and per-user keys would multiply Yahoo calls. Locally, writes use temp-file +
+  `os.replace()` and read-modify-write paths take a per-league `threading.Lock`.
+- **In production the cache is a Postgres table behind a pluggable store** (2026-12-05).
+  `data/cache.py` keeps the parquet format, keys and staleness rules and stays DB-free;
+  `db/postgres.py` `PostgresCacheStore` stores the parquet bytes per (scope, data_type) in
+  `cache_entries`, and `web/main.py` plugs it in when `DATABASE_URL` is set. Read-modify-write
+  takes a transaction-scoped advisory lock per entry, which serialises it across copies of the
+  app. Each copy remembers the last bytes it read and only re-downloads an entry whose
+  `updated_at` has moved. Postgres over Supabase Storage: one service, one connection, and
+  the lock comes free. In-process memos (stat categories, week dates, the Moves week
+  projection, my-team keys) stay per copy: a cold start or a second copy refetches them.
 - **League-independent data is shared across leagues** (2026-07-23 plan, built 2026-12-02 on
   the owner's go-ahead). Last-30-day player stats live in `CACHE_DIR/_shared/` as
   `ww_lastmonth__<scope>.parquet`, one file per scoring-category set (`cache.lastmonth_scope`),
@@ -73,6 +89,10 @@ and, if it needs more than a few sentences, a full entry in the history file.
   (2026-12-02).
 
 ## Web layer
+
+- **Motion is CSS plus one small hand-written `web/static/motion.js`, no animation library**
+  (2026-12-05). It loads un-deferred at the end of `<body>` so first-load classes land before
+  the first paint, and does nothing under `prefers-reduced-motion`. See design-system "Motion".
 
 - **Feature pages are a full-page shell plus HTMX fragments** (2026-05-30); shared route helpers
   live in `web/routes/common.py` (2026-05-30).
@@ -157,9 +177,39 @@ and, if it needs more than a few sentences, a full entry in the history file.
   (2026-12-04, `analysis/win_chance.py`). Weekly swing is the league's pooled SD of weekly
   totals around each team's own mean, over completed weeks, from the cached matchups (no
   Yahoo call; without a cache the page shows no chances). The week chance treats categories
-  as independent and takes the normal approximation to "more than half". Replaced the 10 %
+  as independent and takes the normal approximation to winning more categories than the
+  opponent: the bar is half the categories (7 of 14), since each chance counts a tie as half
+  (2026-12-05 fix; the old 7.5 bar showed an even matchup as ~39 %). Replaced the 10 %
   `CLOSE` tag, which ignored how much each category swings. Rate stats (GAA, SV%) use the
   same formula on their weekly values; rough, but in the right direction.
+- **Win chance by player simulation** (2026-12-05, `analysis/win_sim.py`; replaces the
+  swing formula above for the Projection page and the add/drop preview). Each player's
+  remaining games are drawn from his per-game rates 500 times (Poisson goals and assists,
+  points = their sum, PPP a share of points, lumpier PIM, goalies start by start share and
+  win less when they allow more), and both teams' totals are compared. One simulated week
+  holds every category, so linked categories move together and the week chance comes
+  straight from the draws. Backtest on two real seasons: week Brier 0.182 (old) → 0.155,
+  and in simulated leagues it was the best of eight methods. Raw draws are overconfident
+  early in the week (lineup moves, injuries), so chances are widened by a temperature
+  c = 1 + k x (days left − 1)/6, k = 1.35 categories / 1.17 week, fitted on the real weeks
+  (held out by season: Monday Brier improved both ways). Fixed seed per player key: the same
+  page gives the same numbers, and a swap only redraws the players swapped. About 20 ms per
+  team. No league swing needed, so chances show before any week is cached; a rate stat it
+  doesn't model falls back to the swing formula. The waiver move icons still use the swing
+  formula (cheap, per cell). Skater rates are last-30 pace until spec 050's projected pace
+  lands (`pace=` argument). The working panel shows each side's 10th–90th percentile range.
+- **Goalie starts and banked GAA/SV% in the projection** (2026-12-05, win-chance backtest:
+  2 seasons of real league weeks, week Brier 0.182 → 0.161 with these fixes). A goalie's
+  per-game line is scaled by his start share: last-30 games played over his team's NHL games
+  in the same 30 days, capped at 1. Before, every goalie counted every team game, so tandems
+  were projected double. Rate stats blend the banked week-to-date rate with the goalies'
+  last-30 rates, the banked side weighted by the starts the roster's goalies have likely
+  made already (share x team games played this week); before, the banked rate was dropped.
+  The counts come from the NHL schedule (about five memoised calls for the 30 days), no
+  Yahoo calls; if the NHL API fails, goalies fall back to the old way. Bench players still
+  count: in real weeks, managers start them on nights starters sit, and leaving them out
+  scored worse. Next candidates, per the backtest write-up: the spec 050 projection recipe
+  and a player-level simulation for the chances.
 - **Targets = bottom third of the league this season and Protect/Chase this week**
   (2026-12-04). Weak and still in play: the categories a pickup can change. They feed
   Find pickups, which links to the Waiver Wire with `?stats=…&period=Rest+of+week`.
@@ -179,6 +229,22 @@ and, if it needs more than a few sentences, a full entry in the history file.
   batch call fetches and caches him. His games left come from the roster's map or the NHL
   schedule. "Open Yahoo" links to the league home, since Yahoo's add-player URL isn't
   documented.
+
+- **Projected pace replaces last-30 pace for skaters** (Carlin, 2026-12-05; spec 050).
+  Backtest on three NHL seasons: last-30 pace predicted the next 1–3 weeks worse than season
+  pace; season pace plus a little last-30, shrunk toward last season, beat both
+  (`analysis/outlook.py`). Projection, Rest of week, the add/drop preview and move icons all
+  go through `paced_for_roster`, which rewrites the last-30 rows to projected pace so
+  `project_team_stats` is unchanged. Goalies keep last-30 rates (untested).
+- **Running hot ↘ / cold ↗ marks** (Carlin, 2026-12-05). ↘ on any trendable stat, ↗ only on
+  Shots and Hits (the only ones where "expect more" held up), never +/-. Player mark is ↘
+  only. Top-half gate: across the page's pool on Waiver, across both rosters on Projection,
+  the position average in the preview (one player has no pool).
+- **Season and last-season totals live in the shared cache** (Carlin, 2026-12-05).
+  `ww_seasonstats__<scope>` refreshes daily; `ww_prevseasonstats__<prev game>_<scope>` never
+  expires, since last season can't change. Only players missing from the file are fetched
+  (25 per call); players Yahoo has nothing for are stored with 0 games so they aren't asked
+  for again. Waiver season totals come free with the pool call.
 
 ## Testing
 

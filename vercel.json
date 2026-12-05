@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["iad1"],
+  "functions": {
+    "web/main.py": {
+      "excludeFiles": "{tests/**,docs/**,reference/**,scripts/**,.claude/**,.cache/**,web/styles/**,node_modules/**,app.db*}"
+    }
+  }
+}

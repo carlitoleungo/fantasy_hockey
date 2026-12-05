@@ -106,7 +106,7 @@ copied from `@fontsource` by `web/styles/copy-fonts.mjs`.
 | **Position chip** | One chip per eligible position (`C,LW` → two chips), condensed 700 11 px, position colour on a 16 % tint of itself. The label is always shown, so colour is a second cue. Macro `pos_chips()` in `web/templates/_components.html`. |
 | **Rank shading** | Classes `s4`…`s1` on cells, computed per column; `s4` also bold `--strong`. Lower-is-better stats (GAA) flip the order. Always show the legend (worse ▢▢▢▢ better). |
 | **Status tag** | Condensed 700 11 px. Filled `--inj`: IR, IR-LT, IR-NR, OUT. Outlined `--dtd`: DTD, GTD, NA, SUSP and any other code (shown as Yahoo sends it). Healthy = em dash. |
-| **Form tag** | HOT = `--up` fill; COLD = `--down` outline. Last-30 pace vs season pace, ±15 % (threshold to tune). |
+| **Running hot / cold mark** | `icon("trend-down")` ↘ running hot (`--down`): projected pace ≥ 15 % below season pace, expect fewer. `icon("trend-up")` ↗ running cold (`--up`), Shots and Hits only. Name line shows ↘ when 2+ in-view categories run hot and none cold (`trend_mark`); ranked cells get a 5 px corner triangle (`trend_cell`, `.tc-hot` / `.tc-cold`). Legend in the grid bar only when a mark is on the page. Spec 050. |
 | **Week strip** | `week_strip(days)` in `_components.html`, days from `analysis.off_nights.week_strip`. One 13 × 15 px box per day of the fantasy week with its letter (M T W T F S S) inside, so it reads as a week. White with a `--muted` edge = game; green (`--wk-off`, #3b7d3c light / #8fc27f dark) = off-night game; dashed `--line-2` = no game; 35 % opacity = already played. Today: a 1.5 px `--strong` outline only (Carlin, 2026-12-05: no underline, no special fill). Waiver Wire: replaces team, GP and "3 left · 2 off" on phone rows; a Week column on desktop (GR and OFF stay). A key in the status bar. |
 | **Scoreboard** (Projection) | Name bar `WEEK 14 · JAN 5 – JAN 11` with `Mon · 7 days left` (no "No."). My projected category wins in 64 px sans on the left, theirs in `--muted` on the right, names in mono underneath. Centre: the chance to win the week (26 px) over a 150 px accent meter, condensed caps "chance to win", and "N tied" when there are ties. Replaced the three verdict blocks and the `CLOSE` tag (2026-12-04). |
 | **Categories strip** (Projection) | One tile per category: condensed abbreviation, a season-rank puck shaded like rank cells, and the level icon for this week. Targets (season rank in the bottom third and Protect or Chase this week) get an accent-soft tile with an accent border, and a primary **Find pickups for SOG · BLK →** button that opens the Waiver Wire with those categories and Rest of week. 14 across on desktop, 7 × 2 on phone. |
@@ -128,7 +128,35 @@ copied from `@fontsource` by `web/styles/copy-fonts.mjs`.
 | **Landing** (logged out, `/`) | Two columns on desktop, stacked on phone: accent condensed eyebrow, 28/34 px headline, Log in with Yahoo (primary) and Try the demo, a mono "read-only" line. Beside it, a real slice of the demo Waiver Wire (top 5 skaters, last 30 days, G + A + PPP, shaded) that links to `/demo/waiver`. Below, three `.feature` cards (Leaderboard, Waiver Wire, Projection), each linking to its demo page. |
 | **League picker** (signed in, `/`) | A grid panel listing this season's leagues as `.league-row`s: name (sans 600 15 px), then a mono meta line `12 teams · week 9 · H2H` (em dash when Yahoo leaves a value out). Selected row = `--accent-soft` fill, "✓ Selected" in accent condensed caps and an **Open →** primary button to `/overview`; other rows get a secondary **Select**, which saves the league and goes to `/overview`. A single league gets a primary **Open →**. No leagues = panel with a sentence, **Log out and switch account** and **Try the demo**. The app bar's league chip links back here (signed in only). |
 | **Notice** | `.notice`: `--accent-soft` panel with an accent border and a × to dismiss (Alpine). Used for "You have been logged out." |
-| **Empty / loading** | Empty: plain sentence in `--muted` inside the grid panel. Loading: a 3 px accent bar slides along the top of the window while a page or an htmx panel loads (`.nav-progress`, toggled by `is-loading` on `<html>` from base.html). A panel that loads after the page shows `skeleton(title, rows)` from `_components.html`: the card bar plus shimmering `.skel` rows. `main` fades in over 180 ms. No animation under `prefers-reduced-motion`. |
+| **Empty / loading** | Empty: plain sentence in `--muted` inside the grid panel. Loading: a run of accent blocks steps along a 3 px bar at the top of the window while a page or an htmx panel loads (`.nav-progress`, toggled by `is-loading` on `<html>` from base.html). A panel that loads after the page shows `skeleton(title, rows)` from `_components.html`: the card bar, a mono status line (a braille spinner `.mo-spin` that motion.js turns, "loading <title>", and a 10-block bar lit in a travelling run), then grey `.skel` rows. See "Motion". |
+
+## Motion
+
+Picked by the owner on 2026-12-05 from live mockups (https://claude.ai/artifact/CXLdvHCLRShvYVyjh5rYVq).
+Motion explains a change: entrances run on first load only; a filter change moves what changed
+instead of replaying the entrance. CSS is the "motion" block in `app.css`; the little JS is
+`web/static/motion.js`, loaded un-deferred at the end of `<body>` so first-load classes are on
+before the first paint.
+
+| Piece | Spec |
+|---|---|
+| **Deal** | On first load, and when a panel first replaces a skeleton or an empty prompt, up to 6 visible `.grid-panel`s drop in like dealt cards (10 px + a −0.5° tilt, 300 ms, 70 ms apart), then their first 8 rows fade up 28 ms apart (`.mo-deal`, `.mo-row`). Never on a filter change. |
+| **Presses** | Chips, segments and the Week impact toggle scale to .95 while pressed; buttons, pager and stepper buttons sink 1 px. 80 ms. |
+| **Sheets** | Phone sheets (filters, add/drop) rise with a small overshoot (340 ms, `cubic-bezier(.32,1.3,.5,1)`); the desktop preview card pops in (220 ms); scrims fade (180 ms). They close instantly. |
+| **Nav underline** | Desktop: one `.nav-ul` under the current page (links carry `data-nav-page`, the current one `aria-current="page"`) that glides to the tapped page while it loads. |
+| **Loading** | Block bar and spinner skeletons, see "Empty / loading". |
+| **Frame trace** | As each panel is dealt, its card frame draws itself in 28 steps (700 ms) as an SVG rect over the hidden border, then the real border comes back. No blink. |
+| **Dither develop** | Shaded cells step through dot, checker and dense dither in their own shade (70 ms each) and land on the usual solid fill. After each row fades up on first load (`.mo-dith`) and after a re-rank (`.mo-reshade`). |
+| **Scan line** | When a table repaints with different rows (Leaderboard week, Waiver page, Projection team), an accent line with a soft trail sweeps down each panel in 650 ms and each row appears as it passes. A re-rank of the same rows slides instead. |
+| **Draw-ins** | Charts draw themselves once, the first time they are on screen (`.mo-in` on the block, paused by `.mo-wait` until an IntersectionObserver sees it, removed after 2.6 s so nothing replays). Meters fill in 12 steps. You card: percentile fill grows and the dot slides out from the 50 line; Projection's week chance bar fills and its number counts up in step (`data-count`); all-play boxes stack up week by week. Projection: category tiles flip face-up (32 ms apart), targets pulse once; likely-gap bands grow out of the centre line and dots slide to the margin. My season: the rank line draws (1 s), weekly dots pop on, the latest week pings twice; heat-grid cells shade in a week-column at a time. Waiver Wire: week-strip boxes pop on left to right, row after row. Stagger indexes (`--mo-k`, `--mo-j`) are set in the templates. |
+| **The working** | Opening a Projection row's working types it out: the player lines top to bottom, then the sum left to right (`clip-path` steps). Every time it opens. |
+| **Number roll** | A number that changes across an htmx swap rolls like an odometer from old to new, rightmost digit first (560 ms): Waiver count and "No." box, the add/drop preview's week chance, deltas and category totals, Projection's scoreboard, week chance and Win % when you switch team. Name an element with `data-roll="name"` (unique within its swap target) to opt in; `data-bump` also pops it once. The element gets its plain text back afterwards. |
+| **Rows slide** | On a Waiver Wire filter change, rows still on the page slide from their old place to their new one (FLIP, 320 ms, keyed by `data-key`), new rows fade in, and shaded cells dither into their new shade. |
+| **Moves stamp** | When Week impact is switched on, its icons stamp into the cells one after another (70 ms apart, first 12) and the legend fades in. |
+| **Reduced motion** | `prefers-reduced-motion: reduce` sets every animation and transition to 0 s, so things land on their end state; the loading bar is a plain static line and the JS adds nothing. |
+
+Rules: animate only transform, opacity and clip; stagger at most 8 rows; no 3D on long lists;
+presses ≤ 120 ms, sheets ≤ 340 ms, draw-ins ≤ 600 ms; nothing blocks input.
 
 ## Wiring
 
@@ -153,5 +181,4 @@ Decided with the owner on 2026-11-05: built Tailwind, self-hosted fonts, follow 
 
 - Watchlist tab and the 7-day rank change column appear in mockups but need new data; treat as
   future work, not part of the redesign.
-- HOT / COLD form tag and the week strip are specified but not built yet (week strip needs specs
-  047–049).
+- The week strip is specified but not built yet (needs specs 047–049).

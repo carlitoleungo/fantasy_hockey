@@ -1,4 +1,4 @@
-{% from "_components.html" import pos_chips, status_tag, card_bar, icon, week_strip %}
+{% from "_components.html" import pos_chips, status_tag, card_bar, icon, week_strip, trend_mark, trend_cell, trend_cell_title %}
 {% if rows is none or stats | length == 0 %}
 <div class="grid-panel">
   <p class="px-4 py-8 text-sm text-muted text-center">
@@ -18,6 +18,10 @@
 {% set has_off = has_gr and "off_night_games" in rows.columns %}
 {% set strips = strips | default({}) %}
 {% set preview_url = preview_url | default(none) %}
+{% set marks = marks | default({}) %}
+{% set mark_list = marks.values() | list %}
+{% set any_hot = mark_list | selectattr("hot") | list | length > 0 %}
+{% set any_cold = mark_list | selectattr("cold") | list | length > 0 %}
 {% macro preview_attrs(row) -%}
   {%- if preview_url %} role="button" tabindex="0" title="Preview adding {{ row.get('player_name', '') }}" hx-get="{{ preview_url }}" hx-target="#pv-body" hx-trigger="click, keyup[key=='Enter']" hx-vals='{{ {"player_key": row.get("player_key", ""), "name": row.get("player_name", ""), "team": row.get("team_abbr", ""), "pos": row.get("display_position", ""), "status": row.get("status", "") or ""} | tojson }}'{% endif -%}
 {%- endmacro %}
@@ -38,11 +42,18 @@
 <p class="mb-3 text-sm text-muted border border-line bg-panel rounded px-3 py-2">Week impact works on <b>Rest of week</b> numbers: switch the period back to see which pickups lift your categories.</p>
 {% endif %}
 <div class="grid-panel">
-  {{ card_bar("Waiver Wire", total_rows) }}
+  {{ card_bar("Waiver Wire", total_rows, roll="wv-no") }}
   <div class="grid-bar border-b border-line">
-    <span><b>{{ total_rows }}</b> available · stats: <b>{{ period_label }}</b></span>
+    <span><b data-roll="wv-total">{{ total_rows }}</b> available · stats: <b>{{ period_label }}</b></span>
     {% if strips %}
       <span class="wk-key" aria-hidden="true"><span class="wk"><i class="g">M</i></span> game <span class="wk"><i class="g o">T</i></span> off-night <span class="wk"><i class="t">W</i></span> today</span>
+    {% endif %}
+    {% if any_hot or any_cold %}
+      <span class="trend-key" data-testid="trend-legend">
+        {%- if any_hot %}<span class="trend-hot">{{ icon("trend-down") }}</span> running hot{% endif -%}
+        {%- if any_hot and any_cold %} · {% endif -%}
+        {%- if any_cold %}<span class="trend-cold">{{ icon("trend-up") }}</span> running cold{% endif -%}
+      </span>
     {% endif %}
     <span class="legend" aria-label="Cell shading: darker is better">worse <i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i> better</span>
   </div>
@@ -85,11 +96,12 @@
           {% set status_raw = row.get("status", "") %}
           {% set row_shades = shades.get(idx, {}) %}
           {% set row_moves = moves.get(idx, {}) %}
-          <tr{% if preview_url %} class="pv-tap"{% endif %}{{ preview_attrs(row) }}>
+          {% set mark = marks.get(row.get("player_key")) %}
+          <tr{% if preview_url %} class="pv-tap"{% endif %} data-key="{{ row.get('player_key', '') }}"{{ preview_attrs(row) }}>
             <td class="l"><span class="pos{% if rank == 1 %} pos-top{% endif %}">{{ rank }}</span></td>
             <td class="l sticky-col">
               <span class="font-sans font-semibold text-sm text-strong">{{ row.get("player_name", "") }}</span>
-              <span class="label-cond text-[11.5px] text-muted ml-1.5">{{ row.get("team_abbr", "") }}</span>
+              <span class="label-cond text-[11.5px] text-muted ml-1.5">{{ row.get("team_abbr", "") }}</span>{{ trend_mark(mark) }}
             </td>
             <td class="l">{{ pos_chips(row.get("display_position", "")) }}</td>
             <td class="l">
@@ -116,7 +128,7 @@
               {% set lvl = row_shades.get(stat, 0) %}
               {% if v is not none and v == v %}
                 {# v == v is False for NaN #}
-                <td class="{% if lvl %}s{{ lvl }}{% endif %}">{{ move_mark(row_moves, stat) }}{{ stat_value(stat, v, projected) }}</td>
+                <td class="{% if lvl %}s{{ lvl }}{% endif %}{{ trend_cell(mark, stat) }}"{{ trend_cell_title(mark, stat) }}>{{ move_mark(row_moves, stat) }}{{ stat_value(stat, v, projected) }}</td>
               {% else %}
                 <td><span class="dash">—</span></td>
               {% endif %}
@@ -134,10 +146,11 @@
       {% set rank = current_page * page_size + loop.index %}
       {% set row_shades = shades.get(idx, {}) %}
       {% set row_moves = moves.get(idx, {}) %}
-      <div class="pg-row{% if preview_url %} pv-tap{% endif %}"{{ preview_attrs(row) }}>
+      {% set mark = marks.get(row.get("player_key")) %}
+      <div class="pg-row{% if preview_url %} pv-tap{% endif %}" data-key="{{ row.get('player_key', '') }}"{{ preview_attrs(row) }}>
         <div class="pg-top">
           <span class="pos{% if rank == 1 %} pos-top{% endif %}">{{ rank }}</span>
-          <span class="pg-name font-semibold text-[13.5px] text-strong">{{ row.get("player_name", "") }}</span>
+          <span class="pg-name font-semibold text-[13.5px] text-strong">{{ row.get("player_name", "") }}</span>{{ trend_mark(mark) }}
           {% set days = strips.get(row.get("team_abbr", "")) %}
           {% if not days %}<span class="label-cond text-[11px] text-muted flex-none">{{ row.get("team_abbr", "") }}</span>{% endif %}
           <span class="flex-none">{{ pos_chips(row.get("display_position", "")) }}</span>
@@ -166,7 +179,7 @@
             {% set v = row.get(stat) %}
             {% set lvl = row_shades.get(stat, 0) %}
             {% if v is not none and v == v %}
-              <span class="{% if lvl %}s{{ lvl }}{% endif %}">{{ move_mark(row_moves, stat) }}{{ stat_value(stat, v, projected) }}</span>
+              <span class="{% if lvl %}s{{ lvl }}{% endif %}{{ trend_cell(mark, stat) }}"{{ trend_cell_title(mark, stat) }}>{{ move_mark(row_moves, stat) }}{{ stat_value(stat, v, projected) }}</span>
             {% else %}
               <span class="dash">—</span>
             {% endif %}
@@ -176,7 +189,7 @@
     {% endfor %}
   </div>
   <div class="grid-bar border-t border-line">
-    <span>{{ total_rows }} players · {{ "projected rest of week (last-30 pace × games left)" if projected else ("last 30 days stats" if last30 else "season stats") }}{% if preview_url %} · tap a player to preview the add{% endif %}</span>
+    <span>{{ total_rows }} players · {{ "projected rest of week (projected pace × games left)" if projected else ("last 30 days stats" if last30 else "season stats") }}{% if preview_url %} · tap a player to preview the add{% endif %}</span>
     <span class="flex items-center gap-2">
       <button type="button" class="pager-btn"
         {% if current_page == 0 %}disabled{% endif %}

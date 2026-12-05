@@ -54,8 +54,13 @@ def test_category_chance_scales_with_days_left_and_flips_for_lower_is_better():
     assert category_chance(10, 12, float("nan"), 7) is None
 
 
-def test_week_chance_needs_more_than_half():
-    assert week_chance([0.5, 0.5]) == pytest.approx(phi((1 - 1.5) / 0.5 ** 0.5))
+def test_week_chance_even_matchup_is_a_coin_flip():
+    # Ties count half in each category chance, so the bar is half the categories:
+    # an even 14-category matchup is 50 %, not ~39 % as with a 7.5 bar.
+    assert week_chance([0.5] * 14) == pytest.approx(0.5)
+    assert week_chance([0.5, 0.5]) == pytest.approx(0.5)
+    assert week_chance([0.6, 0.5]) == pytest.approx(phi(0.1 / (0.24 + 0.25) ** 0.5))
+    assert week_chance([1.0, 0.0]) == 0.5
     assert week_chance([0.99] * 14) > 0.99
     assert week_chance([0.5, None]) is None
 
@@ -116,3 +121,20 @@ def test_range_table_rows_have_chance_and_working():
     assert "Pace" in work and "× " in work and "to come" in work
     # rate stats have no working (they aren't sums of players)
     assert 'data-working="Goals Against Average"' not in table
+
+
+def test_working_shows_likely_range_from_the_simulation():
+    body = _page()
+    table = body[body.index('id="pj-categories"'):]
+    work = re.search(r'data-working="Shots on Goal">(.*?)</tr>', table, re.S).group(1)
+    m = re.search(r'Likely range, 8 weeks in 10: you (\d+)–(\d+), them (\d+)–(\d+)\.', work)
+    assert m and int(m.group(1)) < int(m.group(2)) and int(m.group(3)) < int(m.group(4))
+
+
+def test_chances_shown_without_cached_weekly_totals():
+    # The simulation needs no league swing, so chances show even before any week is cached.
+    from unittest.mock import patch
+    with patch("data.demo.get_matchups", return_value=None):
+        body = _page()
+    assert re.search(r'data-week-chance="\d+"', body)
+    assert re.search(r'class="pj-win">\d+%<', body)

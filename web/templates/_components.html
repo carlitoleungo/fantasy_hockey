@@ -28,10 +28,11 @@
 
 {# Card name bar: the title strip and "No." box from an O-Pee-Chee card back.
    Sits as the first child of a .grid-panel. #}
-{% macro card_bar(title, no=none, numbered=true) -%}
+{# `roll` names the "No." box so motion.js can roll it to a new value after an htmx swap. #}
+{% macro card_bar(title, no=none, numbered=true, roll=none) -%}
   <div class="card-bar">
     <span class="card-bar-t">{{ title }}</span>
-    {%- if no is not none %}<span class="card-bar-no">{{ "No. " if numbered }}{{ no }}</span>{% endif %}
+    {%- if no is not none %}<span{% if roll %} data-roll="{{ roll }}"{% endif %} class="card-bar-no">{{ "No. " if numbered }}{{ no }}</span>{% endif %}
   </div>
 {%- endmacro %}
 
@@ -53,13 +54,15 @@
 {%- endmacro %}
 
 
-{# Placeholder panel shown while a panel loads: the card bar plus shimmering rows.
+{# Placeholder panel shown while a panel loads: the card bar, a spinner with a block bar, and grey rows.
    docs/design-system.md "Loading". #}
 {% macro skeleton(title, rows=6) -%}
   <div class="grid-panel" role="status" aria-busy="true" data-testid="skeleton">
     {{ card_bar(title) }}
     <span class="sr-only">Loading {{ title | lower }}…</span>
     <div class="skel-rows" aria-hidden="true">
+      <span class="skel-st"><span class="mo-spin">⠋</span>loading {{ title | lower }}<span class="skel-blk">
+        {%- for b in range(10) %}<i style="--b: {{ b }}"></i>{% endfor %}</span></span>
       {%- for i in range(rows) %}
         <span class="skel" style="height: {{ 12 if i is even else 24 }}px; width: {{ [42, 100, 55, 100, 48, 100][i % 6] }}%"></span>
       {%- endfor %}
@@ -79,7 +82,29 @@
     {%- elif name == "shield" -%}<path d="M8 1.8l5 1.9v4c0 3.2-2.1 5.4-5 6.5-2.9-1.1-5-3.3-5-6.5v-4z"/>
     {%- elif name == "chase" -%}<path d="M4 12L12 4M6.2 4H12v5.8"/>
     {%- elif name == "long" -%}<circle cx="8" cy="8" r="6"/><path d="M3.8 12.2l8.4-8.4"/>
+    {%- elif name == "trend-down" -%}<path d="M1.8 4.6l4.4 4.4 2.6-2.6 5.4 5.4M14.2 7.4v4.4H9.8"/>
+    {%- elif name == "trend-up" -%}<path d="M1.8 11.4l4.4-4.4 2.6 2.6 5.4-5.4M14.2 8.6V4.2H9.8"/>
     {%- elif name == "info" -%}<circle cx="8" cy="8" r="6"/><path d="M8 7.3v4M8 4.9v.1"/>
     {%- endif -%}
   </svg>
+{%- endmacro %}
+
+{# Running hot / cold (spec 050): mark = {"player", "hot": [abbr], "cold": [abbr]} from
+   analysis.outlook.mark_rows. Name-line mark is ↘ only (running hot). #}
+{% macro trend_mark(mark) -%}
+  {%- if mark and mark.player == "hot" -%}
+    {%- set label = "Running hot in " ~ (mark.hot | join(", ")) ~ ": expect fewer than his season pace" -%}
+    <span class="trend trend-hot" title="{{ label }}">{{ icon("trend-down", label) }}</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{# Class for a ranked cell's corner mark: running hot (↘) or cold (↗, Shots/Hits). #}
+{% macro trend_cell(mark, stat) -%}
+  {%- set m = (mark.cats.get(stat) if mark else none) -%}
+  {%- if m == "hot" %} tc tc-hot{% elif m == "cold" %} tc tc-cold{% endif -%}
+{%- endmacro %}
+
+{% macro trend_cell_title(mark, stat) -%}
+  {%- set m = (mark.cats.get(stat) if mark else none) -%}
+  {%- if m == "hot" %} title="Running hot: expect fewer than his season pace"{% elif m == "cold" %} title="Running cold: expect more than his season pace"{% endif -%}
 {%- endmacro %}

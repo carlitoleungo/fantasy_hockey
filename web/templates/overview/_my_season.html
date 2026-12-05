@@ -11,9 +11,10 @@
   <svg class="ms-chart {{ cls }}" viewBox="0 0 {{ c.width }} {{ c.height }}" role="img" aria-label="Weekly rank, week {{ ms.weeks[0] }} to {{ ms.weeks[-1] }}">
     {% for b in c.bands %}<rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" fill="var(--{{ b.fill }})"/>{% endfor %}
     {% for t in c.ticks %}<text x="{{ c.label_x }}" y="{{ t.y }}" text-anchor="end">{{ t.label }}</text>{% endfor %}
-    <path d="{{ c.path }}" fill="none" stroke="var(--strong)" stroke-width="2.2"/>
+    <path d="{{ c.path }}" class="ms-line" pathLength="1" fill="none" stroke="var(--strong)" stroke-width="2.2"/>
     {% for p in c.points %}
-      <circle cx="{{ p.x }}" cy="{{ p.y }}" r="{{ 7 if p.last else 4 }}" fill="var(--{{ 'accent' if p.last else 'strong' }})" stroke="var(--panel)" stroke-width="2"><title>Week {{ p.week }}: {{ p.rank }} of {{ ms.n_teams }}</title></circle>
+      {% if p.last %}<circle class="ms-ring" cx="{{ p.x }}" cy="{{ p.y }}" r="7" aria-hidden="true"/>{% endif %}
+      <circle class="ms-pt" style="--mo-k: {{ loop.index0 }}" cx="{{ p.x }}" cy="{{ p.y }}" r="{{ 7 if p.last else 4 }}" fill="var(--{{ 'accent' if p.last else 'strong' }})" stroke="var(--panel)" stroke-width="2"><title>Week {{ p.week }}: {{ p.rank }} of {{ ms.n_teams }}</title></circle>
       {% if p.label %}<text x="{{ p.x }}" y="{{ c.label_y }}" text-anchor="middle">{{ p.week }}</text>{% endif %}
     {% endfor %}
   </svg>
@@ -36,12 +37,12 @@
         <span></span>
 
         <span class="ms-rl">All</span>
-        {% for c in ms.overall %}<span class="ms-ov{% if loop.index0 < ms.phone_from %} ms-old{% endif %}"><span class="pos{% if c.shade == 4 %} pos-top{% endif %}">{{ c.rank }}</span></span>{% endfor %}
+        {% for c in ms.overall %}<span class="ms-ov{% if loop.index0 < ms.phone_from %} ms-old{% endif %}" style="--mo-k: {{ loop.index0 }}"><span class="pos{% if c.shade == 4 %} pos-top{% endif %}">{{ c.rank }}</span></span>{% endfor %}
         <span class="ms-tr">{{ arrow(ms.overall_trend) }}</span>
 
         {% for r in ms.rows %}
           <span class="ms-rl" title="{{ r.stat }}">{{ r.abbr }}</span>
-          {% for c in r.cells %}<span class="ms-hc{% if c.shade %} s{{ c.shade }}{% endif %}{% if loop.index0 < ms.phone_from %} ms-old{% endif %}">{{ c.rank if c.rank is not none else "—" }}</span>{% endfor %}
+          {% for c in r.cells %}<span class="ms-hc{% if c.shade %} s{{ c.shade }}{% endif %}{% if loop.index0 < ms.phone_from %} ms-old{% endif %}" style="--mo-k: {{ loop.index0 }}">{{ c.rank if c.rank is not none else "—" }}</span>{% endfor %}
           <span class="ms-tr">{{ arrow(r.trend) }}</span>
         {% endfor %}
       </div>

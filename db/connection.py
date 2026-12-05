@@ -1,8 +1,10 @@
 """
-SQLite connection factory for the Fantasy Hockey web app.
+Session database connection factory for the Fantasy Hockey web app.
 
-Opens the database in WAL mode for concurrent reads and sets row_factory
-so query results are accessible by column name.
+With DATABASE_URL set (production on Vercel), connections come from the
+Postgres pool in db/postgres.py. Otherwise (local runs and tests) it opens
+SQLite in WAL mode. Both give rows readable by column name and accept `?`
+placeholders, so route handlers work unchanged on either.
 """
 
 from __future__ import annotations
@@ -25,13 +27,17 @@ def db_dep() -> Generator:
         conn.close()
 
 
-def get_db(path: str | None = None) -> sqlite3.Connection:
+def get_db(path: str | None = None):
     """
-    Open and return a SQLite connection in WAL mode.
+    Open and return a session DB connection.
 
-    path defaults to the DB_PATH env var, falling back to ./app.db (repo root).
-    Set DB_PATH=/data/app.db in production (Fly.io volume mount).
+    Postgres when DATABASE_URL is set (and no explicit path is given); otherwise
+    SQLite in WAL mode at path, defaulting to the DB_PATH env var, then ./app.db.
     """
+    from db import postgres
+
+    if path is None and postgres.database_url():
+        return postgres.PgConnection(postgres.get_pool())
     resolved = path or os.environ.get("DB_PATH", _DEFAULT_DB_PATH)
     Path(resolved).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(resolved, check_same_thread=False)
@@ -40,9 +46,19 @@ def get_db(path: str | None = None) -> sqlite3.Connection:
     return conn
 
 
-def init_db(conn: sqlite3.Connection) -> None:
-    """Apply schema.sql to conn. Safe to call on every startup (CREATE TABLE IF NOT EXISTS)."""
+def init_db(conn) -> None:
+    """Create the tables if missing. Safe to call on every startup."""
+    from db import postgres
+
+    if isinstance(conn, postgres.PgConnection):
+        postgres.init_schema(conn)
+        return
     conn.executescript(_SCHEMA_PATH.read_text())
+    # SQLite DBs made before league_key existed lack the column.
+    try:
+        conn.execute("ALTER TABLE user_sessions ADD COLUMN league_key TEXT")
+    except sqlite3.OperationalError:
+        pass  # column already exists
     conn.commit()
 
 
@@ -51,7 +67,7 @@ def init_db(conn: sqlite3.Connection) -> None:
 SESSION_MAX_AGE_SECONDS = 30 * 24 * 3600
 
 
-def prune_expired(conn: sqlite3.Connection, now: float) -> tuple[int, int]:
+def prune_expired(conn, now: float) -> tuple[int, int]:
     """
     Delete sessions older than the cookie lifetime and expired OAuth nonces.
     Returns (sessions_deleted, states_deleted). Run at startup.

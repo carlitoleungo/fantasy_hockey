@@ -13,8 +13,8 @@ from data.leagues import get_my_team_keys
 from web.middleware.session import CurrentUser
 
 # session_id -> {league_key: team_key} for the signed-in user's own teams. Fetched
-# once per session (one Yahoo call) and kept in memory; safe because the app runs
-# one worker (CLAUDE.md rule 5). A restart costs one call per active session.
+# once per session (one Yahoo call) and kept in memory, per copy of the app
+# (CLAUDE.md rule 5). A cold start costs one call per active session.
 _my_team_keys: dict[str, dict[str, str | None]] = {}
 
 

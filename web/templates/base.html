@@ -15,7 +15,8 @@
   {% set path = request.url.path if request is defined else "" %}
   {% set collapsible = not auth_state_unknown and (demo_mode or is_authenticated) %}
   {% macro navlink(href, text, match) -%}
-    <a href="{{ href }}" class="label-cond text-[12.5px] flex items-center px-3 py-2 md:py-0 {% if match and path.startswith(match) %}text-strong md:shadow-[inset_0_-2px_0_var(--accent)]{% else %}text-muted hover:text-fg{% endif %}">{{ text }}</a>
+    {%- set here = match and path.startswith(match) %}
+    <a href="{{ href }}"{% if match %} data-nav-page{% endif %}{% if here %} aria-current="page"{% endif %} class="label-cond text-[12.5px] flex items-center px-3 py-2 md:py-0 {% if here %}text-strong md:shadow-[inset_0_-2px_0_var(--accent)]{% else %}text-muted hover:text-fg{% endif %}">{{ text }}</a>
   {%- endmacro %}
   <header class="relative bg-panel border-b border-line px-4 h-[52px] flex items-center justify-between gap-3"
     x-data="{ open: false }" @keydown.escape.window="open = false">
@@ -81,5 +82,7 @@
       window.addEventListener("pageshow", () => { pending = 0; sync(); });
     })();
   </script>
+  {# Not deferred: it marks first-load panels before the first paint. #}
+  <script src="/static/motion.js?v={{ motion_version }}"></script>
 </body>
 </html>

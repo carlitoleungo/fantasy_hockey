@@ -12,6 +12,9 @@ his team's games left.
 
 from __future__ import annotations
 
+import numpy as np
+
+from analysis import win_sim
 from analysis.projection import is_out, project_team_stats
 from analysis.win_chance import category_chance, level, week_chance
 
@@ -34,6 +37,9 @@ def swap_preview(
     add: dict,
     add_lastmonth: dict,
     drop_key: str,
+    team_games_lastmonth: dict[str, int] | None = None,
+    games_played_week: dict[str, int] | None = None,
+    theirs_sims: np.ndarray | None = None,
 ) -> dict:
     """Before/after for adding `add` (a roster-style dict: player_key, team_abbr, ...)
     and dropping `drop_key`.
@@ -44,11 +50,25 @@ def swap_preview(
     """
     stats = [c["stat_name"] for c in stat_categories if c["is_enabled"]]
     lm = {**lastmonth_stats, add["player_key"]: add_lastmonth}
-    before = project_team_stats(my_current, my_roster, lm, games_remaining, stat_categories)
+    sched = {"team_games_lastmonth": team_games_lastmonth, "games_played_week": games_played_week}
+    before = project_team_stats(my_current, my_roster, lm, games_remaining, stat_categories, **sched)
     roster_after = [p for p in my_roster if p["player_key"] != drop_key] + [add]
-    after = project_team_stats(my_current, roster_after, lm, games_remaining, stat_categories)
-    c0 = _chances(before, theirs, stats, swing, days, lower)
-    c1 = _chances(after, theirs, stats, swing, days, lower)
+    after = project_team_stats(my_current, roster_after, lm, games_remaining, stat_categories, **sched)
+    if theirs_sims is not None:
+        # Player simulation (analysis/win_sim), the same draws before and after, so
+        # the difference is the swap, not simulation noise.
+        def sim(roster):
+            mine = win_sim.simulate_team(my_current, roster, lm, games_remaining, stats,
+                                         **sched)
+            per, week = win_sim.chances(mine, theirs_sims, stats, lower, days)
+            fallback = _chances(before if roster is my_roster else after, theirs, stats, swing, days, lower)
+            return {s: (per[s] if per[s] is not None else fallback[s]) for s in stats}, week
+        c0, w0 = sim(my_roster)
+        c1, w1 = sim(roster_after)
+    else:
+        c0 = _chances(before, theirs, stats, swing, days, lower)
+        c1 = _chances(after, theirs, stats, swing, days, lower)
+        w0, w1 = week_chance(list(c0.values())), week_chance(list(c1.values()))
     rows = []
     for s in stats:
         l0, l1 = level(c0[s]), level(c1[s])
@@ -64,8 +84,8 @@ def swap_preview(
             "changed": bool(l0 and l1 and l0["key"] != l1["key"]),
         })
     return {
-        "week_before": week_chance(list(c0.values())),
-        "week_after": week_chance(list(c1.values())),
+        "week_before": w0,
+        "week_after": w1,
         "rows": rows,
     }
 
