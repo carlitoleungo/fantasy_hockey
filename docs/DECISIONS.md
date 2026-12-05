@@ -74,6 +74,10 @@ and, if it needs more than a few sentences, a full entry in the history file.
 
 ## Web layer
 
+- **Motion is CSS plus one small hand-written `web/static/motion.js`, no animation library**
+  (2026-12-05). It loads un-deferred at the end of `<body>` so first-load classes land before
+  the first paint, and does nothing under `prefers-reduced-motion`. See design-system "Motion".
+
 - **Feature pages are a full-page shell plus HTMX fragments** (2026-05-30); shared route helpers
   live in `web/routes/common.py` (2026-05-30).
 - **Live and demo handlers share one compute/render helper** so they cannot drift (2026-07-03);

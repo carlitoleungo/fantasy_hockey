@@ -444,23 +444,69 @@
 .pg-wrap .pg-head span { font-size: 10.5px; }
 .pg-wrap .pg-cells span { font-size: 12px; }
 
-/* Loading: a thin bar at the top of the page while a page or a panel loads, and
-   shimmering placeholders where a panel will appear. */
-.nav-progress { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 60; pointer-events: none; opacity: 0;
-  background: linear-gradient(90deg, transparent, var(--accent), transparent); background-size: 40% 100%;
-  background-repeat: no-repeat; transition: opacity .15s; }
-.is-loading .nav-progress { opacity: 1; animation: nav-slide 1.1s ease-in-out infinite; }
-@keyframes nav-slide { from { background-position: -40% 0; } to { background-position: 140% 0; } }
-.skel { display: block; border-radius: 3px; background: var(--panel-2);
-  background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--panel) 70%, transparent), transparent);
-  background-size: 50% 100%; background-repeat: no-repeat; animation: skel-shine 1.3s ease-in-out infinite; }
-@keyframes skel-shine { from { background-position: -60% 0; } to { background-position: 160% 0; } }
-.skel-rows { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 18px; }
+/* ---------- motion ----------
+   docs/design-system.md "Motion". Only transform, opacity and clip are animated; every
+   effect is switched off under prefers-reduced-motion (bottom of this block). The JS side
+   (web/static/motion.js) adds .mo-deal / .mo-row on first load and skips itself too. */
+
+/* Loading: a puck with a short trail slides along the top of the window while a page or
+   an htmx panel loads; skeleton panels get a Zamboni pass instead of a shimmer. */
+.nav-progress { position: fixed; inset: 0 0 auto 0; height: 7px; z-index: 60; pointer-events: none; opacity: 0;
+  overflow: hidden; transition: opacity .15s; }
+.nav-progress::before { content: ""; position: absolute; top: 2px; left: 0; width: 72px; height: 3px;
+  background: linear-gradient(90deg, transparent, var(--accent)); border-radius: 0 2px 2px 0; transform: translateX(-80px); }
+.nav-progress::after { content: ""; position: absolute; top: 0; left: 66px; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--accent); transform: translateX(-80px); }
+.is-loading .nav-progress { opacity: 1; }
+.is-loading .nav-progress::before, .is-loading .nav-progress::after { animation: mo-puck 1s cubic-bezier(.4, 0, .2, 1) infinite; }
+@keyframes mo-puck { from { transform: translateX(-80px); } to { transform: translateX(100vw); } }
+.skel { display: block; border-radius: 3px; background: var(--panel-2); }
+.skel-rows { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 18px; }
+.skel-rows::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 30%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--strong) 6%, transparent) 70%, color-mix(in srgb, var(--strong) 11%, transparent));
+  border-right: 2px solid var(--accent); transform: translateX(-100%); animation: mo-zamboni 1.3s ease-in-out infinite alternate; }
+@keyframes mo-zamboni { from { transform: translateX(-100%); } to { transform: translateX(333%); } }
+
+/* Page: main fades in; on first load its panels are dealt in like cards (motion.js sets
+   --mo-i on up to 6 panels), then their first 8 rows fade up (--mo-j). */
 body > main { animation: page-in .18s ease-out; }
 @keyframes page-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.mo-deal { animation: mo-deal .3s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--mo-i, 0) * 70ms); }
+@keyframes mo-deal { from { opacity: 0; transform: translateY(10px) rotate(-.5deg); } }
+.mo-row { animation: mo-row .22s ease-out both; animation-delay: calc(var(--mo-i, 0) * 70ms + 140ms + var(--mo-j, 0) * 28ms); }
+@keyframes mo-row { from { opacity: 0; transform: translateY(4px); } }
+
+/* Presses: chips dip, buttons sink 1 px like card stock. */
+.chip, .seg-opt, .wv-tog { transition: transform .08s, border-color .12s, background-color .12s; }
+.chip:active, .seg-opt:active, .wv-tog:active { transform: scale(.95); }
+.btn, .pager-btn, .seg-btn, .wf-sum, .wf-done, .pv-x, .notice-x { transition: transform .08s, border-color .12s, background-color .12s, color .12s; }
+.btn:active, .pager-btn:not(:disabled):active, .seg-btn:not(:disabled):active, .wf-sum:active, .wf-done:active { transform: translateY(1px); }
+
+/* Sheets spring up with a small overshoot (the solid shadow covers the gap it opens at the
+   bottom); the desktop preview card pops in; scrims fade. */
+@media (max-width: 767px) {
+  .wf-sheet.wf-open, .pv-sheet.pv-open { animation: mo-sheet .34s cubic-bezier(.32, 1.3, .5, 1); box-shadow: 0 40px 0 var(--panel); }
+}
+@media (min-width: 768px) { .pv-sheet.pv-open { animation: mo-pop .22s cubic-bezier(.3, 1.25, .5, 1); } }
+@keyframes mo-sheet { from { transform: translateY(100%); } }
+@keyframes mo-pop { from { opacity: 0; transform: translate(-50%, -46%) scale(.97); } }
+.wf-scrim, .pv-scrim { animation: mo-fade .18s ease-out; }
+@keyframes mo-fade { from { opacity: 0; } }
+
+/* Nav: one accent underline that glides to the page you tap (motion.js adds it, desktop only). */
+@media (min-width: 768px) {
+  .nav-glide { position: relative; }
+  .nav-glide a { box-shadow: none !important; }
+  .nav-ul { position: absolute; bottom: 0; left: 0; width: 0; height: 2px; background: var(--accent); pointer-events: none;
+    transition: transform .24s cubic-bezier(.2, .8, .2, 1), width .24s cubic-bezier(.2, .8, .2, 1); }
+}
+@media (max-width: 767px) { .nav-ul { display: none; } }
+
 @media (prefers-reduced-motion: reduce) {
-  .is-loading .nav-progress, .skel, body > main { animation: none; }
-  .is-loading .nav-progress { background: var(--accent); }
+  *, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+    transition-duration: 0s !important; transition-delay: 0s !important; }
+  .is-loading .nav-progress { height: 3px; background: var(--accent); }
+  .nav-progress::before, .nav-progress::after, .skel-rows::after { display: none; }
 }
 
 /* ---------- projection: scoreboard, categories strip, range table ----------

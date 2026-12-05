@@ -1,0 +1,48 @@
+"""
+Motion (docs/design-system.md "Motion"): the motion script on every page, the nav marks
+for the gliding underline, and the reduced-motion switch-off. Demo routes only, no network.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from web.main import app
+
+client = TestClient(app)
+PAGES = ("/demo/overview", "/demo/waiver", "/demo/projection", "/demo/season")
+CSS = (Path(__file__).parents[1] / "web" / "static" / "app.css").read_text()
+
+
+def test_every_page_loads_the_motion_script_after_its_content():
+    for url in PAGES:
+        page = client.get(url).text
+        m = re.search(r'<script src="(/static/motion\.js\?v=\w+)"></script>', page)
+        assert m, url
+        # Not deferred and after <main>, so first-load classes go on before the first paint.
+        assert page.index("<main") < m.start(), url
+        assert client.get(m.group(1)).status_code == 200
+
+
+def test_nav_marks_the_current_page_for_the_underline():
+    page = client.get("/demo/projection").text
+    current = re.findall(r'<a href="([^"]+)" data-nav-page aria-current="page"', page)
+    assert current == ["/demo/projection"]
+    # Log in is not a page link, so the underline never glides to it.
+    assert re.search(r'<a href="/auth/login" class=', page)
+
+
+def test_motion_respects_reduced_motion():
+    script = client.get("/static/motion.js").text
+    assert "prefers-reduced-motion: reduce" in script
+    block = CSS[CSS.index("@media (prefers-reduced-motion:reduce)"):]
+    assert "animation-duration:0s!important" in block.replace(" ", "")
+    assert "transition-duration:0s!important" in block.replace(" ", "")
+
+
+def test_loading_puck_and_zamboni_skeletons_are_in_the_stylesheet():
+    for keyframes in ("mo-puck", "mo-zamboni", "mo-deal", "mo-row", "mo-sheet"):
+        assert f"@keyframes {keyframes}" in CSS, keyframes
