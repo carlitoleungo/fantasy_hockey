@@ -54,8 +54,13 @@ def test_category_chance_scales_with_days_left_and_flips_for_lower_is_better():
     assert category_chance(10, 12, float("nan"), 7) is None
 
 
-def test_week_chance_needs_more_than_half():
-    assert week_chance([0.5, 0.5]) == pytest.approx(phi((1 - 1.5) / 0.5 ** 0.5))
+def test_week_chance_even_matchup_is_a_coin_flip():
+    # Ties count half in each category chance, so the bar is half the categories:
+    # an even 14-category matchup is 50 %, not ~39 % as with a 7.5 bar.
+    assert week_chance([0.5] * 14) == pytest.approx(0.5)
+    assert week_chance([0.5, 0.5]) == pytest.approx(0.5)
+    assert week_chance([0.6, 0.5]) == pytest.approx(phi(0.1 / (0.24 + 0.25) ** 0.5))
+    assert week_chance([1.0, 0.0]) == 0.5
     assert week_chance([0.99] * 14) > 0.99
     assert week_chance([0.5, None]) is None
 

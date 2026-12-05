@@ -36,3 +36,19 @@ def _empty_schedule_memo():
     schedule._schedule_memo.clear()
     yield
     schedule._schedule_memo.clear()
+
+
+@pytest.fixture(autouse=True)
+def _no_goalie_schedule_calls(request, monkeypatch):
+    """Route tests mock get_remaining_games but not the goalie schedule context;
+    stub it so no test reaches the NHL API (goalies then project the old way).
+    Tests of the function itself opt out with @pytest.mark.real_goalie_schedule."""
+    if request.node.get_closest_marker("real_goalie_schedule"):
+        return
+    from data import schedule
+
+    monkeypatch.setattr(schedule, "get_goalie_schedule_context", lambda *a, **k: ({}, {}))
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "real_goalie_schedule: use the real get_goalie_schedule_context")

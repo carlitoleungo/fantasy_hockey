@@ -34,6 +34,8 @@ def swap_preview(
     add: dict,
     add_lastmonth: dict,
     drop_key: str,
+    team_games_lastmonth: dict[str, int] | None = None,
+    games_played_week: dict[str, int] | None = None,
 ) -> dict:
     """Before/after for adding `add` (a roster-style dict: player_key, team_abbr, ...)
     and dropping `drop_key`.
@@ -44,9 +46,10 @@ def swap_preview(
     """
     stats = [c["stat_name"] for c in stat_categories if c["is_enabled"]]
     lm = {**lastmonth_stats, add["player_key"]: add_lastmonth}
-    before = project_team_stats(my_current, my_roster, lm, games_remaining, stat_categories)
+    sched = {"team_games_lastmonth": team_games_lastmonth, "games_played_week": games_played_week}
+    before = project_team_stats(my_current, my_roster, lm, games_remaining, stat_categories, **sched)
     roster_after = [p for p in my_roster if p["player_key"] != drop_key] + [add]
-    after = project_team_stats(my_current, roster_after, lm, games_remaining, stat_categories)
+    after = project_team_stats(my_current, roster_after, lm, games_remaining, stat_categories, **sched)
     c0 = _chances(before, theirs, stats, swing, days, lower)
     c1 = _chances(after, theirs, stats, swing, days, lower)
     rows = []

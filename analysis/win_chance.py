@@ -12,7 +12,9 @@ How it works (docs/DECISIONS.md, "Win chance"):
    shrunk by sqrt(days left / 7): with fewer days to play, less can change.
 3. Win chance = Phi(projected margin / that uncertainty).
 4. Week win chance: categories are treated as independent coin flips with those
-   chances; a normal approximation gives the chance of winning more than half.
+   chances; a normal approximation gives the chance of winning more categories than
+   the opponent. Category chances count a tie as half, so the bar is half the
+   categories (7 of 14), not "more than half" (7.5): an even matchup is 50 %.
 """
 
 from __future__ import annotations
@@ -81,16 +83,17 @@ def category_chance(
 
 
 def week_chance(chances: list[float]) -> float | None:
-    """Chance of winning more than half the categories, from per-category chances."""
+    """Chance of winning the week (more categories than the opponent), from
+    per-category chances. An even matchup gives 0.5."""
     ps = [p for p in chances if p is not None]
     if not ps or len(ps) != len(chances):
         return None
     n = len(ps)
     mean = sum(ps)
     var = sum(p * (1 - p) for p in ps)
-    need = n // 2 + 0.5  # continuity correction: win more than half
+    need = n / 2  # ties count half in each chance, so even is n/2 (not n//2 + 0.5)
     if var == 0:
-        return 1.0 if mean > need else 0.0
+        return 1.0 if mean > need else (0.0 if mean < need else 0.5)
     return phi((mean - need) / math.sqrt(var))
 
 

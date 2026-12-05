@@ -122,6 +122,22 @@ check**, but it does not exercise the authenticated live-fetch code paths in
 `client.py` / `cache.py`. There is deliberately no runtime past-week override (see `docs/DECISIONS.md` § Testing);
 the fallback is captured fixtures, listed as an idea in `docs/TODO.md`.
 
+### Yahoo "lastmonth" games_played is appearances, not team games
+
+For goalies, `games_played` in `type=lastmonth` counts games the goalie appeared in. Dividing
+by it gives a per-start rate; multiplying that by the team's games left assumes he starts
+every game. Scale by start share (games played / team games in the same 30 days) instead,
+see `analysis/projection.start_share`. Team games come from the NHL schedule; the window has
+breaks (All-Star, Olympics) so a fixed ~14 is wrong for weeks at a time.
+
+### Week-to-date GAA/SV% are rates; blend, don't replace
+
+The live week stats give GAA and SV% as rates ('-' becomes NaN before any goalie has
+played). Yahoo gives no week-to-date goalie minutes or shots, so the projection weights the
+banked rate by the goalie starts the roster has probably made (share x team games played
+this week). Replacing it with the goalies' last-30 average made GAA no better than a coin
+flip by Friday in the backtest.
+
 ## Styles and demo data
 
 - **Demo last-month rows have no names or positions.** `data/demo.load_lastmonth_pool()` is

@@ -61,16 +61,14 @@ def _fetch_games(from_date: date, to_date: date) -> list[dict]:
     """
     Every regular-season and playoff game dated within [from_date, to_date].
 
-    One NHL call covers ~7 days from the requested date; a range of 7+ days
-    adds a second call starting 7 days later. Games are de-duplicated by id.
+    One NHL call covers ~7 days from the requested date; each further 7 days of
+    range adds one call. Games are de-duplicated by id.
 
     Returns [{"date": "YYYY-MM-DD", "teams": (away, home), "finished": bool}],
     with NHL 3-letter abbrs. "finished" means the game is in _FINAL_STATES;
     LIVE games are not finished.
     """
-    fetch_dates = [from_date]
-    if (to_date - from_date).days >= 7:
-        fetch_dates.append(from_date + timedelta(days=7))
+    fetch_dates = [from_date + timedelta(days=7 * k) for k in range((to_date - from_date).days // 7 + 1)]
 
     seen_game_ids: set[int] = set()
     games: list[dict] = []
@@ -159,6 +157,37 @@ def get_remaining_games(
         {team_abbr: count} — every input abbr is present; value is 0 if no games
     """
     return count_games(team_abbrs, get_nightly_slate(from_date, to_date))
+
+
+def get_team_games_lastmonth(team_abbrs: list[str], today: date) -> dict[str, int]:
+    """
+    NHL games each team played in the 30 days before `today`: the window of Yahoo's
+    "lastmonth" stats. Goalie start shares divide by it. NHL API only (about five
+    schedule calls, memoised like the rest), no Yahoo calls.
+    """
+    slate = get_nightly_slate(today - timedelta(days=30), today - timedelta(days=1), include_finished=True)
+    return count_games(team_abbrs, slate)
+
+
+def get_goalie_schedule_context(
+    team_abbrs: list[str], week_start: date, today: date
+) -> tuple[dict[str, int], dict[str, int]]:
+    """
+    (team games in the last-30 window, team games already played this week) for the
+    projection's goalie start shares and banked GAA/SV% weight. NHL API only.
+
+    On an NHL API failure both are empty, and the projection falls back to counting
+    every team game for goalies and ignoring the banked rate.
+    """
+    try:
+        lastmonth = get_team_games_lastmonth(team_abbrs, today)
+        played: dict[str, int] = {a: 0 for a in team_abbrs}
+        if today > week_start:
+            slate = get_nightly_slate(week_start, today - timedelta(days=1), include_finished=True)
+            played = count_games(team_abbrs, slate)
+        return lastmonth, played
+    except requests.RequestException:
+        return {}, {}
 
 
 def count_games(team_abbrs: list[str], slate: dict[str, list[str]]) -> dict[str, int]:
