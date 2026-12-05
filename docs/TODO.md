@@ -37,15 +37,21 @@ The previous trackers (`docs/ROADMAP.md`, `docs/backlog.md`, `docs/improvements.
       Intended to surface "hidden gems": a 4-game journeyman outranking a 1-game star is the
       point. Likely supersedes a simpler "games this week" ranking weight.
 
-- [ ] **Player trending up / down** (spec 2026-12-05: `docs/specs/050-player-trending.md`).
-      Variance-based ↗ ↘ marks on Waiver Wire and Projection; replaces the unbuilt HOT / COLD
-      form tag. Three open questions for the owner at the end of the spec.
+- [ ] **Player outlook: projected pace and running hot ↘ / cold ↗ marks** (spec 050, revised 2026-12-05 after a
+      backtest). Season pace + a little last-30, shrunk toward last season, replaces last-30 pace
+      in projections and drives the marks. Three open questions for the owner at the end of the spec.
 
 ## Known issues
 
 - None open. Add new ones here.
 
 ## Backlog
+
+- [ ] Catch players going hot or cold for real (owner, 2026-12-05). Separate from spec 050's
+      outlook marks, which flag numbers running above or below a player's usual level. Here the
+      goal is a genuine change in skill or role. Spec 050's backtest found that recent form alone
+      predicts poorly, and ice time, power-play minutes and trades didn't help either (write-up:
+      https://claude.ai/artifact/1mmqWoKkXw7LQx3Xq9rNf6). Linemate and power-play unit data are untested.
 
 - [ ] Waiver "Rest of week": show how each number was reached (owner idea, 2026-12-02), e.g.
       on hover or tap, "0.4 goals/game (last 30) × 3 games left = 1.2". Today only the result
