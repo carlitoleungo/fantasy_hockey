@@ -31,7 +31,7 @@
       <div class="pj-meter">
         {% if v.week_chance is not none %}
           {% set wc = (v.week_chance * 100) | round | int %}
-          <span class="pj-pct" data-week-chance="{{ wc }}" data-roll="pj-pct-{{ key }}">{{ wc }}%</span>
+          <span class="pj-pct" data-week-chance="{{ wc }}" data-count="{{ wc }}" data-roll="pj-pct-{{ key }}">{{ wc }}%</span>
           <span class="pj-mbar" aria-hidden="true"><i style="width: {{ wc }}%"></i></span>
           <span class="pj-ml">chance to win</span>
         {% endif %}
