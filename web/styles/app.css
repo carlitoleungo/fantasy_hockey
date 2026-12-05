@@ -454,28 +454,23 @@
    effect is switched off under prefers-reduced-motion (bottom of this block). The JS side
    (web/static/motion.js) adds .mo-deal / .mo-row on first load and skips itself too. */
 
-/* Loading: a puck with a short trail slides along the top of the window while a page or
-   an htmx panel loads; skeleton panels get a Zamboni pass instead of a shimmer. */
-.nav-progress { position: fixed; inset: 0 0 auto 0; height: 7px; z-index: 60; pointer-events: none; opacity: 0;
+/* Loading: a run of blocks steps along the top of the window while a page or an htmx panel
+   loads; a skeleton panel shows a braille spinner (motion.js turns it) and a block bar. */
+.nav-progress { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 60; pointer-events: none; opacity: 0;
   overflow: hidden; transition: opacity .15s; }
-.nav-progress::before { content: ""; position: absolute; top: 2px; left: 0; width: 72px; height: 3px;
-  background: linear-gradient(90deg, transparent, var(--accent)); border-radius: 0 2px 2px 0; transform: translateX(-80px); }
-.nav-progress::after { content: ""; position: absolute; top: 0; left: 66px; width: 7px; height: 7px; border-radius: 50%;
-  background: var(--accent); transform: translateX(-80px); }
+.nav-progress::before { content: ""; position: absolute; top: 0; left: 0; width: 120px; height: 3px;
+  background: repeating-linear-gradient(90deg, var(--accent) 0 9px, transparent 9px 12px); transform: translateX(-120px); }
 .is-loading .nav-progress { opacity: 1; }
-.is-loading .nav-progress::before, .is-loading .nav-progress::after { animation: mo-puck 1s cubic-bezier(.4, 0, .2, 1) infinite; }
-@keyframes mo-puck { from { transform: translateX(-80px); } to { transform: translateX(100vw); } }
+.is-loading .nav-progress::before { animation: mo-blocks 1.2s steps(24, end) infinite; }
+@keyframes mo-blocks { from { transform: translateX(-120px); } to { transform: translateX(100vw); } }
 .skel { display: block; border-radius: 3px; background: var(--panel-2); }
-.skel-rows { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 18px; }
-.skel-rows::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 30%;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--strong) 6%, transparent) 70%, color-mix(in srgb, var(--strong) 11%, transparent));
-  border-right: 2px solid var(--accent); transform: translateX(-100%); animation: mo-zamboni 2.6s infinite; }
-/* There and back; it turns round off the right edge (scaleX(-1)) so the trail always follows. */
-@keyframes mo-zamboni {
-  0% { transform: translateX(-100%); animation-timing-function: ease-in-out; }
-  50% { transform: translateX(333%); }
-  50.01% { transform: translateX(333%) scaleX(-1); animation-timing-function: ease-in-out; }
-  100% { transform: translateX(-100%) scaleX(-1); } }
+.skel-rows { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 18px; }
+.skel-st { display: flex; align-items: center; gap: 8px; font: 12px theme("fontFamily.mono"); color: var(--muted); }
+/* DM Mono has no braille, so the spinner uses the system monospace */
+.mo-spin { display: inline-block; width: 1.2ch; font-family: ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace; color: var(--accent); }
+.skel-blk { display: inline-flex; gap: 2px; margin-left: 4px; }
+.skel-blk i { width: 7px; height: 10px; background: var(--line-2); animation: mo-blk 1s step-end infinite; animation-delay: calc(var(--b, 0) * 100ms); }
+@keyframes mo-blk { 0% { background: var(--accent); } 40% { background: var(--line-2); } }
 
 /* Page: main fades in; on first load its panels are dealt in like cards (motion.js sets
    --mo-i on up to 6 panels), then their first 8 rows fade up (--mo-j). */
@@ -485,6 +480,32 @@ body > main { animation: page-in .18s ease-out; }
 @keyframes mo-deal { from { opacity: 0; transform: translateY(10px) rotate(-.5deg); } }
 .mo-row { animation: mo-row .22s ease-out both; animation-delay: calc(var(--mo-i, 0) * 70ms + 140ms + var(--mo-j, 0) * 28ms); }
 @keyframes mo-row { from { opacity: 0; transform: translateY(4px); } }
+/* As each panel is dealt its frame traces itself in steps (motion.js draws an SVG rect over
+   the hidden border, then removes it). */
+.grid-panel { transition: outline-color .3s ease-out; }
+.mo-tracing, .mo-scanning { position: relative; }
+.mo-tracing { border-color: transparent; outline-color: transparent; }
+.mo-trace { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; overflow: visible; }
+.mo-trace rect { fill: none; stroke: var(--strong); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 1;
+  animation: mo-draw .7s steps(28, end) both; animation-delay: calc(var(--mo-i, 0) * 70ms); }
+/* Shading develops: shaded cells step through dot, checker and dense dither in their own
+   shade, then land on the usual solid fill. On first load (.mo-dith, after each row fades
+   up) and after a re-rank (.mo-reshade). */
+.s1 { --mo-h: var(--h1); } .s2 { --mo-h: var(--h2); } .s3 { --mo-h: var(--h3); } .s4 { --mo-h: var(--h4); }
+:is(.mo-dith, .mo-reshade) :is(.dt td, .pg-cells span):is(.s1, .s2, .s3, .s4) { animation: mo-dither .27s step-end backwards; }
+.mo-dith :is(.dt td, .pg-cells span):is(.s1, .s2, .s3, .s4) {
+  animation-delay: calc(var(--mo-i, 0) * 70ms + 260ms + min(var(--mo-j, 8), 8) * 28ms); }
+@keyframes mo-dither {
+  0% { background: radial-gradient(var(--mo-h) .8px, transparent 1.2px) 0 0 / 4px 4px transparent; }
+  33% { background: conic-gradient(var(--mo-h) 25%, transparent 0 50%, var(--mo-h) 0 75%, transparent 0) 0 0 / 4px 4px transparent; }
+  66% { background: radial-gradient(var(--mo-h) .9px, transparent 1.3px) -1px -1px / 4px 4px,
+    conic-gradient(var(--mo-h) 25%, transparent 0 50%, var(--mo-h) 0 75%, transparent 0) 0 0 / 4px 4px transparent; }
+}
+/* Scan line: a table that repaints with new rows (a new week, page or team) is swept top to
+   bottom by a line; each row appears as the line passes it (motion.js). */
+.mo-scan { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--accent); pointer-events: none; z-index: 3; }
+.mo-scan::before { content: ""; position: absolute; left: 0; right: 0; bottom: 2px; height: 26px;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--accent) 18%, transparent)); }
 
 /* Presses: chips dip, buttons sink 1 px like card stock. */
 .chip, .seg-opt, .wv-tog { transition: transform .08s, border-color .12s, background-color .12s; }
@@ -517,9 +538,9 @@ body > main { animation: page-in .18s ease-out; }
    takes it off when done, so a later filter change or Alpine toggle never replays them.
    Stagger indexes (--mo-k, --mo-j) come from the templates. */
 .mo-wait * { animation-play-state: paused !important; }
-/* You card: percentile fill grows, the dot slides out from the 50 line; all-play boxes stack up. */
-.mo-in .pct-t i { transform-origin: left; animation: mo-grow .6s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--mo-k, 0) * 45ms); }
-.mo-in .pct-t b { animation: mo-mid .6s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--mo-k, 0) * 45ms); }
+/* Meters fill in 12 steps, like a segment display. You card: percentile fill grows, the dot slides out from the 50 line; all-play boxes stack up. */
+.mo-in .pct-t i { transform-origin: left; animation: mo-grow .6s steps(12, end) both; animation-delay: calc(var(--mo-k, 0) * 45ms); }
+.mo-in .pct-t b { animation: mo-mid .6s steps(12, end) both; animation-delay: calc(var(--mo-k, 0) * 45ms); }
 .mo-in .pct-row .v { animation: mo-fade .3s ease-out both; animation-delay: calc(300ms + var(--mo-k, 0) * 45ms); }
 .mo-in .ap-c i { transform-origin: bottom; animation: mo-stack .18s ease-out both; animation-delay: calc(var(--mo-k, 0) * 50ms + var(--mo-j, 0) * 14ms); }
 @keyframes mo-grow { from { transform: scaleX(0); } }
@@ -533,6 +554,7 @@ body > main { animation: page-in .18s ease-out; }
   animation-delay: calc(var(--mo-k, 0) * 32ms), calc(600ms + var(--mo-k, 0) * 32ms); }
 @keyframes mo-tile { from { opacity: 0; transform: rotateY(-80deg); } }
 @keyframes mo-pulse { from { outline: 2px solid var(--accent); outline-offset: 0; } to { outline: 2px solid transparent; outline-offset: 6px; } }
+.mo-in .pj-mbar i { transform-origin: left; animation: mo-grow .6s steps(12, end) both; }
 .mo-in .pj-band { animation: mo-grow .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--mo-k, 0) * 40ms); }
 .mo-in .pj-dot { animation: mo-mid .55s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--mo-k, 0) * 40ms); }
 /* The working types out: its grid line by line, then the sum left to right. Every time it opens. */
@@ -566,10 +588,6 @@ body > main { animation: page-in .18s ease-out; }
 .mo-strip > span { height: var(--mo-lh); line-height: var(--mo-lh); }
 .mo-bump { display: inline-block; animation: mo-bump .3s cubic-bezier(.3, 1.6, .5, 1) .25s; }
 @keyframes mo-bump { 40% { transform: scale(1.25); } }
-/* After a re-rank, shaded cells fade into their new shade. */
-.mo-reshade td.s1, .mo-reshade td.s2, .mo-reshade td.s3, .mo-reshade td.s4,
-.mo-reshade .pg-cells span.s1, .mo-reshade .pg-cells span.s2, .mo-reshade .pg-cells span.s3, .mo-reshade .pg-cells span.s4 { animation: mo-shade .3s ease-out; }
-@keyframes mo-shade { from { background-color: transparent; } }
 /* Week impact switched on: icons stamp into their cells one after another, the legend fades in. */
 .mo-stamp .wv-mv { display: inline-block; animation: mo-stamp .26s cubic-bezier(.3, 1.4, .5, 1) both; animation-delay: calc(min(var(--mo-s, 12), 12) * 70ms); }
 .pg-cells .mo-stamp .wv-mv, .mo-stamp .pg-cells .wv-mv { display: inline-flex; }
@@ -580,7 +598,7 @@ body > main { animation: page-in .18s ease-out; }
   *, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
     transition-duration: 0s !important; transition-delay: 0s !important; }
   .is-loading .nav-progress { height: 3px; background: var(--accent); }
-  .nav-progress::before, .nav-progress::after, .skel-rows::after { display: none; }
+  .nav-progress::before, .mo-trace, .mo-scan { display: none; }
 }
 
 /* ---------- projection: scoreboard, categories strip, range table ----------

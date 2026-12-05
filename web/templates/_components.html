@@ -66,13 +66,15 @@
 {%- endmacro %}
 
 
-{# Placeholder panel shown while a panel loads: the card bar plus shimmering rows.
+{# Placeholder panel shown while a panel loads: the card bar, a spinner with a block bar, and grey rows.
    docs/design-system.md "Loading". #}
 {% macro skeleton(title, rows=6) -%}
   <div class="grid-panel" role="status" aria-busy="true" data-testid="skeleton">
     {{ card_bar(title) }}
     <span class="sr-only">Loading {{ title | lower }}…</span>
     <div class="skel-rows" aria-hidden="true">
+      <span class="skel-st"><span class="mo-spin">⠋</span>loading {{ title | lower }}<span class="skel-blk">
+        {%- for b in range(10) %}<i style="--b: {{ b }}"></i>{% endfor %}</span></span>
       {%- for i in range(rows) %}
         <span class="skel" style="height: {{ 12 if i is even else 24 }}px; width: {{ [42, 100, 55, 100, 48, 100][i % 6] }}%"></span>
       {%- endfor %}
