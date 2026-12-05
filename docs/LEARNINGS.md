@@ -213,3 +213,12 @@ project needs Large Functions (`VERCEL_SUPPORT_LARGE_FUNCTIONS=1`; on by default
 projects), which builds fine. Adding another heavy dependency makes cold starts slower; if
 they hurt, swapping pyarrow for a lighter parquet engine is the big lever.
 
+### Supabase pooler host is per project, and the error for a wrong one is misleading
+
+The shared pooler host is not always `aws-0-<region>`: this project's is
+`aws-2-us-east-1.pooler.supabase.com`. On the wrong host every login fails with
+`(ENOTFOUND) tenant/user <user>.<ref> not found`, which reads like a bad role name. The right
+host answers `password authentication failed` to a wrong password. Copy the host from the
+dashboard's *Connect* panel. The pooler can't be reached from the cloud dev container (raw TCP
+is blocked), so test connections from a Vercel deployment.
+

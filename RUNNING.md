@@ -78,8 +78,14 @@ docs/DECISIONS.md, 2026-12-05.
 ### One-time setup
 
 1. **Supabase.** New project, region **East US (North Virginia)** to sit next to Vercel's
-   `iad1`. Then *Connect* → *Transaction pooler* and copy the URL (port 6543), with the
-   database password filled in. The app creates its tables on first start.
+   `iad1`. The app logs in as its own role, not `postgres`, so it owns only its own tables.
+   In the SQL editor:
+   `CREATE ROLE hockey_app LOGIN PASSWORD '<random>' NOINHERIT; GRANT USAGE, CREATE ON SCHEMA public TO hockey_app;`
+   `DATABASE_URL` is then
+   `postgresql://hockey_app.<project-ref>:<password>@<pooler-host>:6543/postgres?sslmode=require`.
+   Take `<pooler-host>` from *Connect* → *Transaction pooler*; it differs between projects
+   (`aws-2-us-east-1.pooler.supabase.com` for the current one). The app creates its tables on
+   first start.
 2. **Vercel.** *Add New… → Project*, import `carlitoleungo/fantasy_hockey`. Vercel reads
    `pyproject.toml` (FastAPI entrypoint `web.main:app`) and `vercel.json`; no build settings
    to change. Under *Settings → Environment Variables* add, for Production:
@@ -91,12 +97,18 @@ docs/DECISIONS.md, 2026-12-05.
      over the standard function size; new projects usually have this on already)
    Then redeploy so the variables take effect.
 3. **Domain.** In the Vercel project, *Settings → Domains → Add* `hockey.carlinleung.com`.
-   If carlinleung.com's DNS is on Vercel, the record is added for you. Otherwise add the
-   **CNAME** Vercel shows (name `hockey`) at your DNS provider. HTTPS is automatic.
+   carlinleung.com's DNS is on **Cloudflare**, so add a record there: type `CNAME`, name
+   `hockey`, target `cname.vercel-dns.com`, proxy status **DNS only** (grey cloud). HTTPS is
+   then issued by Vercel automatically.
 4. **Yahoo.** In the Yahoo developer console, set the app's redirect URI to
    `https://hockey.carlinleung.com/auth/callback`. If it allows only one, make a second
    Yahoo app for local (ngrok) use and keep its keys in your local `.env`.
 5. Open `/health`, `/demo/overview`, then sign in.
+
+### Current setup (2026-12-05)
+
+Vercel project `fantasy-hockey` (team "Carlin's projects"), Supabase project "Fantasy Hockey"
+(`pjdrbetwypwreiabpzge`, us-east-1), app role `hockey_app`.
 
 ### Off-season
 
