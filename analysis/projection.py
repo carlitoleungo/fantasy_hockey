@@ -66,6 +66,24 @@ def lead_margin(a: float, b: float) -> float:
     return abs(a - b) / biggest
 
 
+def is_goalie(player: dict) -> bool:
+    """True for a roster player whose Yahoo display position includes G."""
+    return "G" in (player.get("display_position") or "").split(",")
+
+
+def start_share(player: dict, gp: int, team_games_lastmonth: dict[str, int] | None) -> float:
+    """Share of his team's games a player plays: 1.0 for skaters. For a goalie, his
+    last-30 games played over his team's games in the same window, so a 1B who
+    started half the games projects half the starts (docs/DECISIONS.md, "Goalie starts").
+    1.0 when the team count is unknown."""
+    if not is_goalie(player) or not team_games_lastmonth:
+        return 1.0
+    team_games = team_games_lastmonth.get(player.get("team_abbr", ""), 0)
+    if team_games <= 0:
+        return 1.0
+    return min(1.0, gp / team_games)
+
+
 def project_team_stats(
     current_stats: dict[str, float],
     roster: list[dict],
@@ -73,23 +91,36 @@ def project_team_stats(
     games_remaining: dict[str, int],
     stat_categories: list[dict],
     skip_day_to_day: bool = False,
+    team_games_lastmonth: dict[str, int] | None = None,
+    games_played_week: dict[str, int] | None = None,
 ) -> dict[str, float]:
     """
     Compute projected final stats for a team for the current week.
 
-    projected[stat] = current[stat]
-                    + Σ_players (lastmonth_stat / games_played * remaining_games)
+    Counting stats:
+        projected = current + Σ_players per_game × start_share × remaining_games
+    Skaters have a start share of 1; a goalie's is his last-30 games played over his
+    team's games in that window (start_share).
 
-    Players with games_played == 0, no remaining games, or an OUT_STATUSES
-    status (injured reserve, out, not active, suspended) contribute nothing.
+    Rate stats (GAA, SV%): a weighted average of the banked week-to-date rate and
+    each goalie's last-30 rate, weighted by expected starts. The banked rate weighs
+    as many starts as the roster's goalies are expected to have made already
+    (start share × team games played so far this week).
+
+    Players with games_played == 0, or an OUT_STATUSES status (injured reserve,
+    out, not active, suspended) contribute nothing.
 
     Args:
-        current_stats:    {stat_name: current_value} for the team's week so far
-        roster:           list of {player_key, team_abbr, ...} from get_team_roster()
-        lastmonth_stats:  {player_key: {stat_name: float, games_played: int}}
-        games_remaining:  {team_abbr: remaining_game_count} from get_remaining_games()
-        stat_categories:  list of {stat_id, stat_name, is_enabled, ...}
-        skip_day_to_day:  also leave out DTD/GTD players
+        current_stats:        {stat_name: current_value} for the team's week so far
+        roster:               list of {player_key, team_abbr, display_position, ...}
+        lastmonth_stats:      {player_key: {stat_name: float, games_played: int}}
+        games_remaining:      {team_abbr: remaining_game_count}
+        stat_categories:      list of {stat_id, stat_name, is_enabled, ...}
+        skip_day_to_day:      also leave out DTD/GTD players
+        team_games_lastmonth: {team_abbr: NHL games in the last-30 window}; without
+                              it goalies count every team game (the old behaviour)
+        games_played_week:    {team_abbr: NHL games already played this week}; without
+                              it the banked rate stat is not blended in
 
     Returns:
         {stat_name: projected_total} for each enabled category
@@ -101,34 +132,42 @@ def project_team_stats(
     # Accumulate numerator (rate × weight) and total weight separately.
     rate_numerator: dict[str, float] = {s: 0.0 for s in enabled if is_rate_stat(s)}
     rate_weight: dict[str, float] = {s: 0.0 for s in enabled if is_rate_stat(s)}
+    banked_weight = 0.0  # expected goalie starts already behind the banked rate
 
     for player in roster:
         if is_out(player, skip_day_to_day):
             continue
-        remaining = games_remaining.get(player["team_abbr"], 0)
-        if remaining == 0:
-            continue
-
         lm = lastmonth_stats.get(player["player_key"], {})
         gp = lm.get("games_played", 0)
         if gp == 0:
+            continue
+        share = start_share(player, gp, team_games_lastmonth)
+        if is_goalie(player) and games_played_week:
+            banked_weight += share * games_played_week.get(player["team_abbr"], 0)
+        remaining = games_remaining.get(player["team_abbr"], 0)
+        if remaining == 0:
             continue
 
         for stat in enabled:
             if stat in rate_numerator:
                 rate = lm.get(stat, 0.0)
                 if rate != 0.0:  # skip players with no data for this rate stat
-                    rate_numerator[stat] += rate * remaining
-                    rate_weight[stat] += remaining
+                    rate_numerator[stat] += rate * share * remaining
+                    rate_weight[stat] += share * remaining
             else:
                 per_game = lm.get(stat, 0.0) / gp
-                projected[stat] += per_game * remaining
+                projected[stat] += per_game * share * remaining
 
-    # Resolve rate stats: weighted average across contributing players.
-    # If no players contributed, leave the current value unchanged.
+    # Resolve rate stats: the banked rate (when goalies have played) blended with
+    # the goalies' last-30 rates. With neither, leave the current value unchanged.
     for stat in rate_numerator:
-        if rate_weight[stat] > 0:
-            projected[stat] = rate_numerator[stat] / rate_weight[stat]
+        num, weight = rate_numerator[stat], rate_weight[stat]
+        banked = projected[stat]
+        if banked_weight > 0 and banked == banked:  # NaN: no goalie has played yet
+            num += banked * banked_weight
+            weight += banked_weight
+        if weight > 0:
+            projected[stat] = num / weight
 
     return projected
 

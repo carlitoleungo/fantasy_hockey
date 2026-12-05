@@ -166,6 +166,17 @@ def get_projection_pair_data() -> dict:
     return _load_json("projection_pair_data.json")
 
 
+def get_team_games_lastmonth() -> dict[str, int]:
+    """
+    NHL games each team played in the window the demo's "lastmonth" stats cover,
+    keyed by Yahoo abbr. Demo counterpart of data.schedule.get_team_games_lastmonth().
+    The demo pool is really a whole earlier season (skaters show ~75 GP), so each
+    team's count is its busiest skater's games played (the pool-wide max where a team
+    has no regular in the demo pair). From demo/data/team_games_lastmonth.json.
+    """
+    return {k: int(v) for k, v in _load_json("team_games_lastmonth.json").items()}
+
+
 def get_my_team_key() -> str | None:
     """The demo visitor's own team: the "my team" side of the projection pair.
 

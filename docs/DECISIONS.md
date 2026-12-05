@@ -157,9 +157,23 @@ and, if it needs more than a few sentences, a full entry in the history file.
   (2026-12-04, `analysis/win_chance.py`). Weekly swing is the league's pooled SD of weekly
   totals around each team's own mean, over completed weeks, from the cached matchups (no
   Yahoo call; without a cache the page shows no chances). The week chance treats categories
-  as independent and takes the normal approximation to "more than half". Replaced the 10 %
+  as independent and takes the normal approximation to winning more categories than the
+  opponent: the bar is half the categories (7 of 14), since each chance counts a tie as half
+  (2026-12-05 fix; the old 7.5 bar showed an even matchup as ~39 %). Replaced the 10 %
   `CLOSE` tag, which ignored how much each category swings. Rate stats (GAA, SV%) use the
   same formula on their weekly values; rough, but in the right direction.
+- **Goalie starts and banked GAA/SV% in the projection** (2026-12-05, win-chance backtest:
+  2 seasons of real league weeks, week Brier 0.182 → 0.161 with these fixes). A goalie's
+  per-game line is scaled by his start share: last-30 games played over his team's NHL games
+  in the same 30 days, capped at 1. Before, every goalie counted every team game, so tandems
+  were projected double. Rate stats blend the banked week-to-date rate with the goalies'
+  last-30 rates, the banked side weighted by the starts the roster's goalies have likely
+  made already (share x team games played this week); before, the banked rate was dropped.
+  The counts come from the NHL schedule (about five memoised calls for the 30 days), no
+  Yahoo calls; if the NHL API fails, goalies fall back to the old way. Bench players still
+  count: in real weeks, managers start them on nights starters sit, and leaving them out
+  scored worse. Next candidates, per the backtest write-up: the spec 050 projection recipe
+  and a player-level simulation for the chances.
 - **Targets = bottom third of the league this season and Protect/Chase this week**
   (2026-12-04). Weak and still in play: the categories a pickup can change. They feed
   Find pickups, which links to the Waiver Wire with `?stats=…&period=Rest+of+week`.

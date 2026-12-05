@@ -32,7 +32,7 @@ from db.connection import db_dep
 from web.middleware.session import CurrentUser, require_user
 from web.routes.common import STAT_FALLBACK_ABBREV as _STAT_FALLBACK_ABBREV
 from web.routes.common import get_league_key, my_team_key, shell_context
-from web.routes.projection import _live_matchup_inputs, demo_matchup_inputs, week_projection
+from web.routes.projection import _live_matchup_inputs, demo_matchup_inputs, schedule_kwargs, week_projection
 from web.templates import templates
 
 logger = logging.getLogger(__name__)
@@ -519,6 +519,7 @@ def _preview_impl(
         lower=proj["lower"],
         add=add,
         add_lastmonth=add_lastmonth,
+        **schedule_kwargs(inputs),
     )
     roster = [p for p in inputs["my_roster"] if p["player_key"] != add["player_key"]]
     candidates = drop_candidates(roster, **kwargs)
