@@ -731,3 +731,21 @@ body > main { animation: page-in .18s ease-out; }
 .pv-note { font-size: 12.5px; color: var(--muted); }
 .pv-cta { display: flex; gap: 8px; }
 
+
+/* Running hot / cold (spec 050): name-line icon and a corner triangle on ranked cells.
+   Hot = expect fewer (--down); cold = expect more (--up). */
+.trend { display: inline-flex; vertical-align: middle; margin-left: 4px; }
+.trend .ico { width: 12px; height: 12px; stroke-width: 1.8; }
+@media (min-width: 768px) { .trend .ico { width: 13px; height: 13px; } }
+.trend-hot { color: var(--down); }
+.trend-cold { color: var(--up); }
+.tc { position: relative; }
+.tc::after { content: ""; position: absolute; top: 0; right: 0; width: 0; height: 0;
+  border-style: solid; border-width: 0 5px 5px 0; border-color: transparent; }
+.tc-hot::after { border-right-color: var(--down); }
+.tc-cold::after { border-right-color: var(--up); }
+.trend-key { display: inline-flex; align-items: center; gap: 4px; }
+.trend-key .ico { width: 12px; height: 12px; }
+.pv-out { margin-top: 10px; font-family: theme('fontFamily.mono'); font-size: 12px; }
+.pv-out-row { display: flex; gap: 8px; align-items: center; }
+.pv-out-row .ico { width: 12px; height: 12px; }

@@ -130,3 +130,19 @@ def test_live_preview_reuses_the_cached_week_and_last30_cache():
     fetch.assert_not_called()
     assert 'data-testid="add-drop-preview"' in body and "pv-row" in body
     assert 'href="https://hockey.fantasysports.yahoo.com/hockey/999"' in body
+
+
+def test_swap_uses_the_player_simulation_when_given_opponent_draws():
+    import numpy as np
+    from analysis import win_sim
+    opp = [{"player_key": "o", "player_name": "Opp", "team_abbr": "TOR", "status": ""}]
+    opp_lm = {"o": {"games_played": 10, "Goals": 8.0, "Hits": 15.0}}
+    theirs_sims = win_sim.simulate_team({"Goals": 7.0, "Hits": 26.0}, opp, opp_lm, {"TOR": 2}, ["Goals", "Hits"])
+    res = swap_preview(my_roster=ROSTER, drop_key="b", theirs_sims=theirs_sims, **_kw())
+    hits = next(r for r in res["rows"] if r["stat"] == "Hits")
+    assert hits["chance_after"] > hits["chance_before"]
+    assert res["week_after"] > res["week_before"]
+    # same draws for the players who stay: dropping and re-adding the same player is no change
+    same = swap_preview(my_roster=ROSTER, drop_key="b", theirs_sims=theirs_sims,
+                        **_kw(add=ROSTER[1], add_lastmonth=LM["b"]))
+    assert same["week_after"] == same["week_before"]

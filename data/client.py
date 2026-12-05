@@ -131,7 +131,7 @@ def _parse_categories(league: dict) -> list[dict]:
 # season and don't change, so pages that need only them (Waiver Wire, the
 # last-30 player fetch) skip the /settings call. Weeks are never served from
 # here: current_week must stay live (docs/DECISIONS.md 2026-05-31). In memory
-# only, which is safe with one worker (CLAUDE.md rule 5).
+# only, per copy of the app (CLAUDE.md rule 5); a cold start refetches.
 _CATEGORIES_TTL_SECONDS = 24 * 3600
 _categories_memo: dict[str, tuple[float, list[dict]]] = {}
 

@@ -32,7 +32,15 @@ from db.connection import db_dep
 from web.middleware.session import CurrentUser, require_user
 from web.routes.common import STAT_FALLBACK_ABBREV as _STAT_FALLBACK_ABBREV
 from web.routes.common import get_league_key, my_team_key, shell_context
-from web.routes.projection import _live_matchup_inputs, demo_matchup_inputs, week_projection
+from analysis.outlook import outlook_lines, paced_for_roster, player_marks
+from web import outlook as outlook_data
+from web.routes.projection import (
+    _live_matchup_inputs,
+    demo_matchup_inputs,
+    projected_lastmonth,
+    schedule_kwargs,
+    week_projection,
+)
 from web.templates import templates
 
 logger = logging.getLogger(__name__)
@@ -48,7 +56,7 @@ _LASTMONTH_PERIODS = (LAST_30, REST_OF_WEEK)
 
 # league_key -> (cached_on, week_start, week_end). This week's dates change at most once a
 # day, so keep them in memory instead of asking Yahoo's scoreboard on every filter change.
-# Safe because the app runs one worker on one machine (CLAUDE.md rule 5).
+# Per copy of the app (CLAUDE.md rule 5): a cold start or another copy just asks again.
 _week_dates_cache: dict[str, tuple[date, date, date]] = {}
 
 
@@ -145,7 +153,8 @@ def _merge_pool(existing: pd.DataFrame, new_rows: pd.DataFrame) -> pd.DataFrame:
 
 # Move icons need this week's projection for both teams: about six Yahoo calls, so
 # they're fetched only while the Moves switch is on and kept for 10 minutes
-# (Carlin, 2026-12-04). In memory is safe: one worker (CLAUDE.md rule 5).
+# (Carlin, 2026-12-04). In memory, per copy of the app (CLAUDE.md rule 5): a cold start or
+# another copy refetches.
 _MOVES_TTL_SECONDS = 600
 # (league, team) -> (fetched at, matchup inputs or None, week projection or None)
 _week_projection_cache: dict[tuple[str, str], tuple[float, dict | None, dict | None]] = {}
@@ -344,12 +353,29 @@ def _waiver_post_impl(
             for abbr in team_abbrs
         }
 
-    # Rest of week: last-30 per-game pace x games left. Without last-30 data or games
+    # Projected pace and running hot/cold marks (spec 050): season totals come with
+    # the pool; last season is one call per 25 players never seen, then kept for good.
+    pool_players = base_df[["player_key", "display_position"]].to_dict("records") if not base_df.empty else []
+    season_stats = outlook_data.season_rows(season_pool)
+    skater_keys = [p["player_key"] for p in pool_players
+                   if p["player_key"] in season_stats and "G" not in str(p["display_position"]).split(",")]
+    if demo:
+        prev_stats = outlook_data.demo_prev_stats()
+    elif skater_keys:
+        prev_stats = outlook_data.live_prev_stats(session, league_key, skater_keys, id_to_name)
+    else:
+        prev_stats = {}
+    lm_rows = outlook_data.rows_by_key(lm_pool) if has_lastmonth else {}
+    marks = player_marks(pool_players, season_stats, lm_rows, prev_stats, cats,
+                         [s for s in stats if s in base_df.columns])
+
+    # Rest of week: projected per-game pace x games left. Without last-30 data or games
     # remaining there is nothing to project from, so show last-30 (or season) values
     # and say so.
     projection_unavailable = False
     if period == REST_OF_WEEK:
         if has_lastmonth and games_remaining_map:
+            base_df = _with_pace(base_df, paced_for_roster(lm_rows, pool_players, season_stats, prev_stats, cats))
             base_df = project_rest_of_week(base_df, [s for s in stats if s in base_df.columns], games_remaining_map)
         else:
             projection_unavailable = True
@@ -429,6 +455,7 @@ def _waiver_post_impl(
             "moves_need_rest_of_week": moves_need_rest_of_week,
             "moves": page_moves,
             "strips": strips,
+            "marks": {k: marks[k] for k in page_df["player_key"] if k in marks} if not page_df.empty else {},
             "preview_url": "/demo/api/waiver/preview" if demo else "/api/waiver/preview",
         },
     )
@@ -487,6 +514,17 @@ def demo_waiver_players(
 # as the move icons.
 # ---------------------------------------------------------------------------
 
+def _with_pace(df: pd.DataFrame, paced: dict[str, dict]) -> pd.DataFrame:
+    """Last-30 pool rows with their stat totals replaced by the paced rows (same
+    games_played), so per game = total / games_played gives projected pace."""
+    df = df.copy()
+    for col in df.columns:
+        if col in ("player_key", "games_played") or not pd.api.types.is_numeric_dtype(df[col]):
+            continue
+        df[col] = [paced.get(k, {}).get(col, v) for k, v in zip(df["player_key"], df[col])]
+    return df
+
+
 def _lastmonth_row(row: dict) -> dict:
     """A last-30 pool row as project_team_stats wants it: stat -> value, NaN dropped."""
     return {k: v for k, v in row.items() if k != "player_key" and v is not None and v == v}
@@ -503,15 +541,25 @@ def _preview_impl(
     drop: str | None,
     preview_url: str,
     yahoo_url: str | None,
+    add_season: dict | None = None,
+    add_prev: dict | None = None,
 ):
     ctx = {"add": add, "preview_url": preview_url, "yahoo_url": yahoo_url, "available": False}
     if inputs is None or proj is None or not add_lastmonth or add_games is None:
         return templates.TemplateResponse(request, "waiver/_preview.html", ctx)
     games_remaining = {**inputs["games_remaining"], add["team_abbr"]: add_games}
+    # Projected pace for the roster and the added player (spec 050).
+    key = add["player_key"]
+    cats = inputs["stat_categories"]
+    outlook = outlook_lines(add, add_season, add_lastmonth, add_prev, cats)
+    add_lastmonth = paced_for_roster(
+        {key: add_lastmonth}, [add], {key: add_season} if add_season else None,
+        {key: add_prev} if add_prev else None, cats,
+    )[key]
     kwargs = dict(
         my_current=inputs["my_current"],
         theirs=proj["theirs"],
-        lastmonth_stats=inputs["lastmonth_stats"],
+        lastmonth_stats=projected_lastmonth(inputs),
         games_remaining=games_remaining,
         stat_categories=inputs["stat_categories"],
         swing=proj["swing"],
@@ -519,6 +567,8 @@ def _preview_impl(
         lower=proj["lower"],
         add=add,
         add_lastmonth=add_lastmonth,
+        theirs_sims=proj.get("theirs_sims"),
+        **schedule_kwargs(inputs),
     )
     roster = [p for p in inputs["my_roster"] if p["player_key"] != add["player_key"]]
     candidates = drop_candidates(roster, **kwargs)
@@ -539,6 +589,7 @@ def _preview_impl(
         opponent_name=inputs.get("opponent_name", ""),
         stat_abbrev=abbrev,
         is_rate_stat=is_rate_stat,
+        outlook=outlook,
     )
     return templates.TemplateResponse(request, "waiver/_preview.html", ctx)
 
@@ -569,6 +620,7 @@ def waiver_preview(
     inputs, proj = _cached_week(session, league_key, team_key) if team_key else (None, None)
     add_lm = None
     add_games = None
+    add_season = add_prev = None
     if inputs is not None:
         id_to_name = {c["stat_id"]: c["stat_name"] for c in inputs["stat_categories"] if c["is_enabled"]}
         scope = cache.lastmonth_scope(id_to_name)
@@ -585,6 +637,8 @@ def waiver_preview(
             if not fetched.empty:
                 cache.upsert_lastmonth_cache(scope, fetched)
                 add_lm = _lastmonth_row(fetched.iloc[0].to_dict())
+        add_season = outlook_data.live_season_stats(session, [player_key], id_to_name).get(player_key)
+        add_prev = outlook_data.live_prev_stats(session, league_key, [player_key], id_to_name).get(player_key)
         add_games = inputs["games_remaining"].get(team)
         if add_games is None and team:
             try:
@@ -598,6 +652,7 @@ def waiver_preview(
         request, inputs=inputs, proj=proj, add=add, add_lastmonth=add_lm, add_games=add_games,
         drop=drop, preview_url="/api/waiver/preview",
         yahoo_url=f"https://hockey.fantasysports.yahoo.com/hockey/{league_id}",
+        add_season=add_season, add_prev=add_prev,
     )
 
 
@@ -623,5 +678,7 @@ def demo_waiver_preview(
         request, inputs=inputs, proj=proj, add=_add_from_query(player_key, name, team, pos, status),
         add_lastmonth=add_lm, add_games=add_games, drop=drop,
         preview_url="/demo/api/waiver/preview", yahoo_url=None,
+        add_season=outlook_data.demo_season_stats().get(player_key),
+        add_prev=outlook_data.demo_prev_stats().get(player_key),
     )
 

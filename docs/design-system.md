@@ -106,7 +106,7 @@ copied from `@fontsource` by `web/styles/copy-fonts.mjs`.
 | **Position chip** | One chip per eligible position (`C,LW` → two chips), condensed 700 11 px, position colour on a 16 % tint of itself. The label is always shown, so colour is a second cue. Macro `pos_chips()` in `web/templates/_components.html`. |
 | **Rank shading** | Classes `s4`…`s1` on cells, computed per column; `s4` also bold `--strong`. Lower-is-better stats (GAA) flip the order. Always show the legend (worse ▢▢▢▢ better). |
 | **Status tag** | Condensed 700 11 px. Filled `--inj`: IR, IR-LT, IR-NR, OUT. Outlined `--dtd`: DTD, GTD, NA, SUSP and any other code (shown as Yahoo sends it). Healthy = em dash. |
-| **Form tag** | HOT = `--up` fill; COLD = `--down` outline. Last-30 pace vs season pace, ±15 % (threshold to tune). |
+| **Running hot / cold mark** | `icon("trend-down")` ↘ running hot (`--down`): projected pace ≥ 15 % below season pace, expect fewer. `icon("trend-up")` ↗ running cold (`--up`), Shots and Hits only. Name line shows ↘ when 2+ in-view categories run hot and none cold (`trend_mark`); ranked cells get a 5 px corner triangle (`trend_cell`, `.tc-hot` / `.tc-cold`). Legend in the grid bar only when a mark is on the page. Spec 050. |
 | **Week strip** | `week_strip(days)` in `_components.html`, days from `analysis.off_nights.week_strip`. One 13 × 15 px box per day of the fantasy week with its letter (M T W T F S S) inside, so it reads as a week. White with a `--muted` edge = game; green (`--wk-off`, #3b7d3c light / #8fc27f dark) = off-night game; dashed `--line-2` = no game; 35 % opacity = already played. Today: a 1.5 px `--strong` outline only (Carlin, 2026-12-05: no underline, no special fill). Waiver Wire: replaces team, GP and "3 left · 2 off" on phone rows; a Week column on desktop (GR and OFF stay). A key in the status bar. |
 | **Scoreboard** (Projection) | Name bar `WEEK 14 · JAN 5 – JAN 11` with `Mon · 7 days left` (no "No."). My projected category wins in 64 px sans on the left, theirs in `--muted` on the right, names in mono underneath. Centre: the chance to win the week (26 px) over a 150 px accent meter, condensed caps "chance to win", and "N tied" when there are ties. Replaced the three verdict blocks and the `CLOSE` tag (2026-12-04). |
 | **Categories strip** (Projection) | One tile per category: condensed abbreviation, a season-rank puck shaded like rank cells, and the level icon for this week. Targets (season rank in the bottom third and Protect or Chase this week) get an accent-soft tile with an accent border, and a primary **Find pickups for SOG · BLK →** button that opens the Waiver Wire with those categories and Rest of week. 14 across on desktop, 7 × 2 on phone. |
@@ -178,5 +178,4 @@ Decided with the owner on 2026-11-05: built Tailwind, self-hosted fonts, follow 
 
 - Watchlist tab and the 7-day rank change column appear in mockups but need new data; treat as
   future work, not part of the redesign.
-- HOT / COLD form tag and the week strip are specified but not built yet (week strip needs specs
-  047–049).
+- The week strip is specified but not built yet (needs specs 047–049).

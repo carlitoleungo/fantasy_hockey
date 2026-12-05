@@ -122,8 +122,43 @@ check**, but it does not exercise the authenticated live-fetch code paths in
 `client.py` / `cache.py`. There is deliberately no runtime past-week override (see `docs/DECISIONS.md` § Testing);
 the fallback is captured fixtures, listed as an idea in `docs/TODO.md`.
 
+### Yahoo "lastmonth" games_played is appearances, not team games
+
+For goalies, `games_played` in `type=lastmonth` counts games the goalie appeared in. Dividing
+by it gives a per-start rate; multiplying that by the team's games left assumes he starts
+every game. Scale by start share (games played / team games in the same 30 days) instead,
+see `analysis/projection.start_share`. Team games come from the NHL schedule; the window has
+breaks (All-Star, Olympics) so a fixed ~14 is wrong for weeks at a time.
+
+### Week-to-date GAA/SV% are rates; blend, don't replace
+
+The live week stats give GAA and SV% as rates ('-' becomes NaN before any goalie has
+played). Yahoo gives no week-to-date goalie minutes or shots, so the projection weights the
+banked rate by the goalie starts the roster has probably made (share x team games played
+this week). Replacing it with the goalies' last-30 average made GAA no better than a coin
+flip by Friday in the backtest.
+
+### Last season's player stats: ask for last season's player key
+
+Yahoo player ids carry over between seasons but keys are game-scoped (`465.p.6386` this
+season, `453.p.6386` last). `/players;player_keys=453.p.…/stats` returns last season's
+totals; `data/players.fetch_prev_season_batch` maps them back to this season's keys. Last
+season's game key comes from `/game/{key}` (its season) then
+`/games;game_codes=nhl;seasons={season-1}`. Not yet checked against a live response
+(2026-12-05): if it fails, the projection falls back to position averages, not an error.
+
+### Season pools include games_played now
+
+Stat 0 (games played) rides along in the season pool response and is parsed since spec 050.
+Season pools cached before that have no `games_played`; `web/outlook.season_rows` skips
+them, so marks and projected pace wait for the next pool refresh (at most 24 h).
+
 ## Styles and demo data
 
+- **Demo season totals are 2025-26 through 2026-03-31, not the demo week.** The snapshot's
+  season pool matches NHL game logs to that date exactly (and the projection pair's "last 30"
+  rows are season-to-date too). `games_played` and `players_prev_season.parquet` (2024-25)
+  were added from NHL game logs by name (spec 050 backtest scripts); rookies have no row.
 - **Demo last-month rows have no names or positions.** `data/demo.load_lastmonth_pool()` is
   stats-only, like the live last-month fetch; the waiver route joins names, team, positions and
   status from the season pool in both modes. Before 2026-11-05 the demo skipped that join and
@@ -159,3 +194,31 @@ the fallback is captured fixtures, listed as an idea in `docs/TODO.md`.
 - **Put page scripts outside `{% block title %}`.** base.html wraps that block in `<title>`, so
   a `<script>` inside it is shown as text in the browser tab and never runs. Put page scripts in
   `{% block head %}` or at the end of `{% block content %}`.
+
+### Supabase pooler: no prepared statements; store epoch seconds as DOUBLE PRECISION
+
+`DATABASE_URL` is Supabase's transaction pooler (port 6543), which can't keep prepared
+statements between transactions, so the pool sets `prepare_threshold=None`. Use the pooler
+URL, not the direct one: Vercel copies come and go and would exhaust direct connections.
+Token expiry times are float epoch seconds; Postgres `REAL` is 4-byte and would round them,
+so `db/schema_postgres.sql` uses `DOUBLE PRECISION`. Postgres tests in
+`tests/test_hosted_storage.py` run only with `TEST_DATABASE_URL` set (a scratch database;
+they drop the tables).
+
+### The Vercel bundle needs Large Functions (pyarrow is most of it)
+
+A trial `vercel build` (2026-12-05) came to ~285 MB: pyarrow 158 MB, pandas 68 MB, numpy 67 MB.
+That is over the standard function size (the build said 225 MB after optimising), so the
+project needs Large Functions (`VERCEL_SUPPORT_LARGE_FUNCTIONS=1`; on by default for new
+projects), which builds fine. Adding another heavy dependency makes cold starts slower; if
+they hurt, swapping pyarrow for a lighter parquet engine is the big lever.
+
+### Supabase pooler host is per project, and the error for a wrong one is misleading
+
+The shared pooler host is not always `aws-0-<region>`: this project's is
+`aws-2-us-east-1.pooler.supabase.com`. On the wrong host every login fails with
+`(ENOTFOUND) tenant/user <user>.<ref> not found`, which reads like a bad role name. The right
+host answers `password authentication failed` to a wrong password. Copy the host from the
+dashboard's *Connect* panel. The pooler can't be reached from the cloud dev container (raw TCP
+is blocked), so test connections from a Vercel deployment.
+

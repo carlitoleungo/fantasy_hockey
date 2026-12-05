@@ -97,6 +97,18 @@ def load_lastmonth_pool() -> pd.DataFrame:
     return pd.read_parquet(path)
 
 
+def load_prev_season_pool() -> pd.DataFrame:
+    """
+    Last season's (2024-25) totals + games_played for the demo's skaters, keyed by
+    this season's player keys. Demo counterpart of data.players.fetch_prev_season_batch.
+    Built from NHL game logs by name; rookies have no row.
+    """
+    path = _DATA_DIR / "players_prev_season.parquet"
+    if not path.exists():
+        return pd.DataFrame()
+    return pd.read_parquet(path)
+
+
 # ---------------------------------------------------------------------------
 # Schedule / games remaining
 # ---------------------------------------------------------------------------
@@ -164,6 +176,17 @@ def get_projection_pair_data() -> dict:
     scripts/extend_demo_data.py and committed to the repo).
     """
     return _load_json("projection_pair_data.json")
+
+
+def get_team_games_lastmonth() -> dict[str, int]:
+    """
+    NHL games each team played in the window the demo's "lastmonth" stats cover,
+    keyed by Yahoo abbr. Demo counterpart of data.schedule.get_team_games_lastmonth().
+    The demo pool is really a whole earlier season (skaters show ~75 GP), so each
+    team's count is its busiest skater's games played (the pool-wide max where a team
+    has no regular in the demo pair). From demo/data/team_games_lastmonth.json.
+    """
+    return {k: int(v) for k, v in _load_json("team_games_lastmonth.json").items()}
 
 
 def get_my_team_key() -> str | None:
