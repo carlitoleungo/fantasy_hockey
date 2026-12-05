@@ -47,6 +47,12 @@ The previous trackers (`docs/ROADMAP.md`, `docs/backlog.md`, `docs/improvements.
 
 ## Backlog
 
+- [ ] Catch players going hot or cold for real (owner, 2026-12-05). Separate from spec 050's
+      outlook marks, which flag numbers running above or below a player's usual level. Here the
+      goal is a genuine change in skill or role. Spec 050's backtest found that recent form alone
+      predicts poorly, and ice time, power-play minutes and trades didn't help either (write-up:
+      https://claude.ai/artifact/1mmqWoKkXw7LQx3Xq9rNf6). Linemate and power-play unit data are untested.
+
 - [ ] Waiver "Rest of week": show how each number was reached (owner idea, 2026-12-02), e.g.
       on hover or tap, "0.4 goals/game (last 30) × 3 games left = 1.2". Today only the result
       shows, so a high number can't be told apart from a hot streak or a heavy schedule.
