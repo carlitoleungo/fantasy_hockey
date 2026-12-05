@@ -79,7 +79,29 @@
     {%- elif name == "shield" -%}<path d="M8 1.8l5 1.9v4c0 3.2-2.1 5.4-5 6.5-2.9-1.1-5-3.3-5-6.5v-4z"/>
     {%- elif name == "chase" -%}<path d="M4 12L12 4M6.2 4H12v5.8"/>
     {%- elif name == "long" -%}<circle cx="8" cy="8" r="6"/><path d="M3.8 12.2l8.4-8.4"/>
+    {%- elif name == "trend-down" -%}<path d="M1.8 4.6l4.4 4.4 2.6-2.6 5.4 5.4M14.2 7.4v4.4H9.8"/>
+    {%- elif name == "trend-up" -%}<path d="M1.8 11.4l4.4-4.4 2.6 2.6 5.4-5.4M14.2 8.6V4.2H9.8"/>
     {%- elif name == "info" -%}<circle cx="8" cy="8" r="6"/><path d="M8 7.3v4M8 4.9v.1"/>
     {%- endif -%}
   </svg>
+{%- endmacro %}
+
+{# Running hot / cold (spec 050): mark = {"player", "hot": [abbr], "cold": [abbr]} from
+   analysis.outlook.mark_rows. Name-line mark is ↘ only (running hot). #}
+{% macro trend_mark(mark) -%}
+  {%- if mark and mark.player == "hot" -%}
+    {%- set label = "Running hot in " ~ (mark.hot | join(", ")) ~ ": expect fewer than his season pace" -%}
+    <span class="trend trend-hot" title="{{ label }}">{{ icon("trend-down", label) }}</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{# Class for a ranked cell's corner mark: running hot (↘) or cold (↗, Shots/Hits). #}
+{% macro trend_cell(mark, stat) -%}
+  {%- set m = (mark.cats.get(stat) if mark else none) -%}
+  {%- if m == "hot" %} tc tc-hot{% elif m == "cold" %} tc tc-cold{% endif -%}
+{%- endmacro %}
+
+{% macro trend_cell_title(mark, stat) -%}
+  {%- set m = (mark.cats.get(stat) if mark else none) -%}
+  {%- if m == "hot" %} title="Running hot: expect fewer than his season pace"{% elif m == "cold" %} title="Running cold: expect more than his season pace"{% endif -%}
 {%- endmacro %}

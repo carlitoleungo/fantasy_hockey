@@ -111,6 +111,72 @@ def fetch_lastmonth_batch(
     return pd.DataFrame(rows) if rows else pd.DataFrame()
 
 
+def fetch_season_batch(
+    session,
+    player_keys: list[str],
+    id_to_name: dict,
+) -> pd.DataFrame:
+    """
+    Season-to-date totals (and games_played) for explicit player keys, 25 per call.
+
+    Endpoint: /players;player_keys={keys}/stats (Yahoo's default stats type is the
+    season). Returns a DataFrame like fetch_lastmonth_batch; players with no response
+    are omitted.
+    """
+    return _batched(session, player_keys, id_to_name, "")
+
+
+def previous_season_key(player_key: str, prev_game_key: str) -> str:
+    """'465.p.1234' -> '453.p.1234': Yahoo player ids are stable across seasons."""
+    return f"{prev_game_key}.p.{player_key.split('.p.')[-1]}"
+
+
+def fetch_prev_season_batch(
+    session,
+    player_keys: list[str],
+    id_to_name: dict,
+    prev_game_key: str,
+) -> pd.DataFrame:
+    """
+    Last season's totals (and games_played) for this season's player keys, 25 per call.
+
+    Asks for the same player id under last season's game key, then maps the rows back
+    to this season's keys. Players with no response (rookies) are omitted.
+    """
+    if not player_keys:
+        return pd.DataFrame()
+    back = {previous_season_key(k, prev_game_key): k for k in player_keys}
+    df = _batched(session, list(back), id_to_name, "")
+    if df.empty:
+        return df
+    df["player_key"] = df["player_key"].map(back).fillna(df["player_key"])
+    return df
+
+
+def get_previous_game_key(session, game_key: str) -> str | None:
+    """
+    Yahoo game key for the NHL season before `game_key`'s (e.g. '465' -> '453').
+
+    Two small calls: the game's season, then the NHL game for season - 1. Cache the
+    answer; it never changes.
+    """
+    data = _get(session, f"{BASE_URL}/game/{game_key}")
+    season = int(data["fantasy_content"]["game"]["season"])
+    data = _get(session, f"{BASE_URL}/games;game_codes=nhl;seasons={season - 1}")
+    games = (data.get("fantasy_content") or {}).get("games") or {}
+    found = [g for g in _as_list(games.get("game")) if isinstance(g, dict) and g.get("game_key")]
+    return str(found[0]["game_key"]) if found else None
+
+
+def _batched(session, player_keys: list[str], id_to_name: dict, stat_type: str) -> pd.DataFrame:
+    rows = []
+    for i in range(0, len(player_keys), 25):
+        chunk = player_keys[i : i + 25]
+        for pk, stats in _fetch_page_stats(session, chunk, id_to_name, stat_type).items():
+            rows.append({"player_key": pk, **stats})
+    return pd.DataFrame(rows) if rows else pd.DataFrame()
+
+
 # ---------------------------------------------------------------------------
 # Private helpers
 # ---------------------------------------------------------------------------
@@ -153,7 +219,8 @@ def _fetch_page_season(
     keys = []
     for p in _as_list(node["player"]):
         row = _player_meta(p)
-        row.update(_parse_stats(p, id_to_name))
+        # games_played (stat 0) rides along for free; projected pace needs it (spec 050).
+        row.update(_parse_stats(p, id_to_name, include_games_played=True))
         rows.append(row)
         keys.append(p["player_key"])
 
@@ -171,8 +238,19 @@ def _fetch_page_lastmonth(
     Returns {player_key: stats_dict}. Keys with no API response map to {}.
     Caller is responsible for attaching player metadata.
     """
+    return _fetch_page_stats(session, player_keys, id_to_name, "lastmonth")
+
+
+def _fetch_page_stats(
+    session,
+    player_keys: list[str],
+    id_to_name: dict,
+    stat_type: str,
+) -> dict[str, dict]:
+    """One batch call for player stats; stat_type '' means Yahoo's default (season)."""
     keys_param = ",".join(player_keys)
-    url = f"{BASE_URL}/players;player_keys={keys_param}/stats;type=lastmonth"
+    type_part = f";type={stat_type}" if stat_type else ""
+    url = f"{BASE_URL}/players;player_keys={keys_param}/stats{type_part}"
     data = _get(session, url)
 
     raw = data.get("fantasy_content", {}).get("players", {})

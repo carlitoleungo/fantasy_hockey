@@ -97,6 +97,18 @@ def load_lastmonth_pool() -> pd.DataFrame:
     return pd.read_parquet(path)
 
 
+def load_prev_season_pool() -> pd.DataFrame:
+    """
+    Last season's (2024-25) totals + games_played for the demo's skaters, keyed by
+    this season's player keys. Demo counterpart of data.players.fetch_prev_season_batch.
+    Built from NHL game logs by name; rookies have no row.
+    """
+    path = _DATA_DIR / "players_prev_season.parquet"
+    if not path.exists():
+        return pd.DataFrame()
+    return pd.read_parquet(path)
+
+
 # ---------------------------------------------------------------------------
 # Schedule / games remaining
 # ---------------------------------------------------------------------------

@@ -311,3 +311,41 @@ def upsert_lastmonth_cache(scope: str, df: "pd.DataFrame") -> None:
 def is_lastmonth_stale(scope: str, max_age_hours: float = 24) -> bool:
     """True if the shared lastmonth cache is older than max_age_hours or absent."""
     return is_stale(None, _lastmonth_type(scope), max_age_hours)
+
+
+# Season-to-date and last-season player totals (spec 050 projected pace) follow the
+# lastmonth pattern: shared tier, one growing file per category set, keyed by
+# player_key. "season" refreshes daily. "prevseason" never changes, so it never goes
+# stale: each player is fetched once and kept (only players missing from the file are
+# fetched). The scope includes last season's game key, so a new season starts a new file.
+PLAYER_STATS_KINDS = {"season": 24, "prevseason": None}
+
+
+def _player_stats_type(kind: str, scope: str) -> str:
+    if kind not in PLAYER_STATS_KINDS:
+        raise ValueError(f"unknown player stats kind: {kind}")
+    return f"ww_{kind}stats__{scope}"
+
+
+def read_player_stats_cache(kind: str, scope: str) -> "pd.DataFrame | None":
+    """Load shared season/prevseason player totals for a category set."""
+    return read(None, _player_stats_type(kind, scope))
+
+
+def upsert_player_stats_cache(kind: str, scope: str, df: "pd.DataFrame") -> None:
+    """Merge rows into the shared season/prevseason cache (new rows win)."""
+    def merge(existing: "pd.DataFrame | None") -> "pd.DataFrame":
+        if existing is None or existing.empty:
+            return df
+        kept = existing[~existing["player_key"].isin(df["player_key"])]
+        return pd.concat([kept, df], ignore_index=True)
+
+    update(None, _player_stats_type(kind, scope), merge)
+
+
+def is_player_stats_stale(kind: str, scope: str) -> bool:
+    """True if the shared cache is absent, or (season only) past its max age."""
+    max_age = PLAYER_STATS_KINDS[kind]
+    if max_age is None:
+        return read(None, _player_stats_type(kind, scope)) is None
+    return is_stale(None, _player_stats_type(kind, scope), max_age)

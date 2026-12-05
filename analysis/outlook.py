@@ -38,6 +38,15 @@ DEFAULT_WK: tuple[float, float] = (0.10, 40)
 # Games of position average mixed into last season's rate, so a short season isn't gospel.
 PRIOR_GAMES = 20
 
+# Typical per-game rates by position group (NHL 2024-25 regular season, all skaters).
+# Used only to steady a short or missing last season; league-to-league drift is small.
+POSITION_AVG: dict[str, dict[str, float]] = {
+    "F": {"G": 0.216, "A": 0.293, "P": 0.508, "PPP": 0.113, "SOG": 1.701, "FW": 2.371,
+          "HIT": 1.251, "BLK": 0.541, "PIM": 0.424, "+/-": -0.028},
+    "D": {"G": 0.072, "A": 0.259, "P": 0.331, "PPP": 0.059, "SOG": 1.314, "FW": 0.0,
+          "HIT": 1.076, "BLK": 1.450, "PIM": 0.474, "+/-": 0.022},
+}
+
 # Goalie categories: projected from last-30 rates as before (not covered by the backtest).
 GOALIE_ABBRS: frozenset[str] = frozenset(
     {"W", "L", "GA", "GAA", "SA", "SV", "SV%", "SHO", "GS", "GP", "OTL", "TOI", "QS", "GSAA"}
@@ -136,7 +145,7 @@ def blend_player(
     season: dict | None,
     lastmonth: dict | None,
     prev: dict | None,
-    pos_avg: dict[str, dict[str, float]],
+    pos_avg: dict[str, dict[str, float]] | None,
     categories: list[dict],
 ) -> dict[str, float]:
     """Projected pace per enabled skater category for one player: {stat_name: per-game}.
@@ -144,6 +153,7 @@ def blend_player(
     season / lastmonth / prev: {stat_name: total, ..., games_played: int} (any may be None).
     Goalie categories, and players with no season or last-30 games, are left out.
     """
+    pos_avg = pos_avg or POSITION_AVG
     grp = position_group(player.get("display_position", ""))
     s, l30, pv = season or {}, lastmonth or {}, prev or {}
     sgp = int(s.get("games_played") or 0)
@@ -265,20 +275,109 @@ def projected_rates(
     season_stats: dict[str, dict],
     lastmonth_stats: dict[str, dict],
     prev_stats: dict[str, dict],
-    pos_avg: dict[str, dict[str, float]],
+    pos_avg: dict[str, dict[str, float]] | None,
     categories: list[dict],
 ) -> dict[str, dict[str, float]]:
     """{player_key: {stat_name: projected rate per game played}} for every skater on a roster.
 
     Goalie categories are left out (callers keep last-30 rates for those). The stats dicts are
-    {player_key: {stat_name: total, ..., games_played: int}}.
+    {player_key: {stat_name: total, ..., games_played: int}}. pos_avg None uses POSITION_AVG.
+    Goalies get no entry.
     """
     out: dict[str, dict[str, float]] = {}
     for p in roster:
+        if "G" in (p.get("display_position") or "").split(","):
+            continue
         key = p["player_key"]
         pace = blend_player(
             p, season_stats.get(key), lastmonth_stats.get(key), prev_stats.get(key), pos_avg, categories
         )
         if pace:
             out[key] = pace
+    return out
+
+
+def is_skater(player: dict) -> bool:
+    return "G" not in (player.get("display_position") or "").split(",")
+
+
+def paced_for_roster(
+    lastmonth_stats: dict[str, dict],
+    roster: list[dict],
+    season_stats: dict[str, dict] | None,
+    prev_stats: dict[str, dict] | None,
+    categories: list[dict],
+) -> dict[str, dict]:
+    """Last-30 rows rewritten to projected pace for the skaters on `roster`.
+
+    Without season totals there is nothing to blend, so the last-30 rows come back
+    unchanged (the old last-30 pace).
+    """
+    if not season_stats:
+        return lastmonth_stats
+    paces = projected_rates(roster, season_stats, lastmonth_stats, prev_stats or {}, None, categories)
+    return paced_lastmonth(lastmonth_stats, paces)
+
+
+def player_marks(
+    players: list[dict],
+    season_stats: dict[str, dict] | None,
+    lastmonth_stats: dict[str, dict] | None,
+    prev_stats: dict[str, dict] | None,
+    categories: list[dict],
+    in_view: list[str],
+) -> dict[str, dict]:
+    """mark_rows for a list of players ({player_key, display_position, ...}).
+
+    lastmonth_stats empty gives the w = 0 marks (Season view: season + last season only).
+    The top-half gate is taken across `players`.
+    """
+    if not season_stats:
+        return {}
+    names = [c["stat_name"] for c in categories if c.get("is_enabled") and recipe_for(c.get("abbreviation", ""))]
+    lastmonth_stats, prev_stats = lastmonth_stats or {}, prev_stats or {}
+    rows = []
+    for p in players:
+        key = p["player_key"]
+        s = season_stats.get(key)
+        gp = int((s or {}).get("games_played") or 0)
+        if not is_skater(p) or gp <= 0:
+            continue
+        projected = blend_player(p, s, lastmonth_stats.get(key), prev_stats.get(key), None, categories)
+        rows.append({
+            "key": key,
+            "season_pace": {n: float(s.get(n) or 0.0) / gp for n in names},
+            "projected": projected,
+        })
+    return mark_rows(rows, categories, in_view)
+
+
+def outlook_lines(
+    player: dict,
+    season: dict | None,
+    lastmonth: dict | None,
+    prev: dict | None,
+    categories: list[dict],
+) -> list[dict]:
+    """The add/drop preview's "Outlook" rows for one player: one per marked category,
+    [{"name", "abbr", "season", "projected", "mark"}].
+
+    With no pool to take a median over, "top half" means at or above the position
+    average (POSITION_AVG), which sits close to the pool median for rostered players.
+    """
+    s = season or {}
+    gp = int(s.get("games_played") or 0)
+    if not is_skater(player) or gp <= 0:
+        return []
+    avg = POSITION_AVG[position_group(player.get("display_position", ""))]
+    projected = blend_player(player, s, lastmonth, prev, None, categories)
+    out = []
+    for cat in categories:
+        name, abbr = cat["stat_name"], cat.get("abbreviation", "")
+        if name not in projected:
+            continue
+        sp = float(s.get(name) or 0.0) / gp
+        mark = category_marks(abbr, projected[name], sp, sp > 0 and sp >= avg.get(abbr, 0.0))
+        if mark:
+            out.append({"name": name, "abbr": abbr, "season": sp, "projected": projected[name], "mark": mark})
     return out
