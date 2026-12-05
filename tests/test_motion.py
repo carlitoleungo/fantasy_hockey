@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from web.main import app
 
 client = TestClient(app)
-PAGES = ("/demo/overview", "/demo/waiver", "/demo/projection", "/demo/season")
+PAGES = ("/demo/overview", "/demo/waiver", "/demo/projection")
 CSS = (Path(__file__).parents[1] / "web" / "static" / "app.css").read_text()
 MOTION_JS = (Path(__file__).parents[1] / "web" / "static" / "motion.js").read_text()
 
@@ -86,7 +86,7 @@ def test_draw_ins_get_their_stagger_indexes_from_the_templates():
     assert re.search(r'class="ap-c" style="--mo-k: \d+"', overview)
     assert re.search(r'<i class="l" style="--mo-j: \d+"></i>', overview)
 
-    season = client.get("/demo/season").text
+    season = overview  # My season lives on the Overview Season view
     assert 'class="ms-line" pathLength="1"' in season
     assert season.count('class="ms-ring"') == 2  # desktop and phone charts, latest week only
     assert re.search(r'class="ms-hc[^"]*" style="--mo-k: \d+"', season)

@@ -45,7 +45,6 @@
         {{ navlink("/demo/overview", "Overview", "/demo/overview") }}
         {{ navlink("/demo/waiver", "Waiver", "/demo/waiver") }}
         {{ navlink("/demo/projection", "Projection", "/demo/projection") }}
-        {{ navlink("/demo/season", "My season", "/demo/season") }}
         {{ navlink("/auth/login", "Log in with Yahoo", None) }}
       {# Fail-safe default: a page that forgets shell_context() renders
          nav-free rather than claiming the visitor is logged in
@@ -55,7 +54,6 @@
         {{ navlink("/overview", "Overview", "/overview") }}
         {{ navlink("/waiver", "Waiver", "/waiver") }}
         {{ navlink("/projection", "Projection", "/projection") }}
-        {{ navlink("/season", "My season", "/season") }}
         {{ navlink("/auth/logout", "Logout", None) }}
       {% else %}
         {{ navlink("/auth/login", "Log in with Yahoo", None) }}

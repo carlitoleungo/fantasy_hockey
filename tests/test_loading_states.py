@@ -16,7 +16,7 @@ client = TestClient(app)
 
 
 def test_every_page_has_the_loading_bar():
-    for url in ("/demo/overview", "/demo/waiver", "/demo/projection", "/demo/season"):
+    for url in ("/demo/overview", "/demo/waiver", "/demo/projection"):
         page = client.get(url).text
         assert 'class="nav-progress"' in page, url
         assert "htmx:beforeRequest" in page, url
