@@ -210,6 +210,22 @@ and, if it needs more than a few sentences, a full entry in the history file.
   schedule. "Open Yahoo" links to the league home, since Yahoo's add-player URL isn't
   documented.
 
+- **Projected pace replaces last-30 pace for skaters** (Carlin, 2026-12-05; spec 050).
+  Backtest on three NHL seasons: last-30 pace predicted the next 1–3 weeks worse than season
+  pace; season pace plus a little last-30, shrunk toward last season, beat both
+  (`analysis/outlook.py`). Projection, Rest of week, the add/drop preview and move icons all
+  go through `paced_for_roster`, which rewrites the last-30 rows to projected pace so
+  `project_team_stats` is unchanged. Goalies keep last-30 rates (untested).
+- **Running hot ↘ / cold ↗ marks** (Carlin, 2026-12-05). ↘ on any trendable stat, ↗ only on
+  Shots and Hits (the only ones where "expect more" held up), never +/-. Player mark is ↘
+  only. Top-half gate: across the page's pool on Waiver, across both rosters on Projection,
+  the position average in the preview (one player has no pool).
+- **Season and last-season totals live in the shared cache** (Carlin, 2026-12-05).
+  `ww_seasonstats__<scope>` refreshes daily; `ww_prevseasonstats__<prev game>_<scope>` never
+  expires, since last season can't change. Only players missing from the file are fetched
+  (25 per call); players Yahoo has nothing for are stored with 0 games so they aren't asked
+  for again. Waiver season totals come free with the pool call.
+
 ## Testing
 
 - **Fixtures only, no live Yahoo calls in tests.** There is no runtime "pretend it's week N"

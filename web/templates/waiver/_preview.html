@@ -50,6 +50,19 @@
         </div>
       {% endfor %}
     </div>
+    {% if outlook %}
+      <div class="pv-out" data-testid="preview-outlook">
+        <span class="label-cond text-[11px] text-muted">Outlook</span>
+        {% for o in outlook %}
+          <div class="pv-out-row">
+            <span class="pv-c">{{ o.abbr }}</span>
+            <span>season {{ "%.2f" | format(o.season) }} → projected <b>{{ "%.2f" | format(o.projected) }}</b> /gm</span>
+            <span class="trend-{{ o.mark }}">{{ icon("trend-down" if o.mark == "hot" else "trend-up", "Running " ~ o.mark) }}</span>
+          </div>
+        {% endfor %}
+        <p class="text-[11.5px] text-dim">Projected from this season, the last 30 days and last season.</p>
+      </div>
+    {% endif %}
     <p class="pv-note">Projected end-of-week totals vs {{ opponent_name }}. Coloured icons changed level. Counts all {{ add_games }} of his games left; what the drop already banked stays.</p>
   {% endif %}
   <div class="pv-cta">

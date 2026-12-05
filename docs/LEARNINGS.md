@@ -138,8 +138,27 @@ banked rate by the goalie starts the roster has probably made (share x team game
 this week). Replacing it with the goalies' last-30 average made GAA no better than a coin
 flip by Friday in the backtest.
 
+### Last season's player stats: ask for last season's player key
+
+Yahoo player ids carry over between seasons but keys are game-scoped (`465.p.6386` this
+season, `453.p.6386` last). `/players;player_keys=453.p.…/stats` returns last season's
+totals; `data/players.fetch_prev_season_batch` maps them back to this season's keys. Last
+season's game key comes from `/game/{key}` (its season) then
+`/games;game_codes=nhl;seasons={season-1}`. Not yet checked against a live response
+(2026-12-05): if it fails, the projection falls back to position averages, not an error.
+
+### Season pools include games_played now
+
+Stat 0 (games played) rides along in the season pool response and is parsed since spec 050.
+Season pools cached before that have no `games_played`; `web/outlook.season_rows` skips
+them, so marks and projected pace wait for the next pool refresh (at most 24 h).
+
 ## Styles and demo data
 
+- **Demo season totals are 2025-26 through 2026-03-31, not the demo week.** The snapshot's
+  season pool matches NHL game logs to that date exactly (and the projection pair's "last 30"
+  rows are season-to-date too). `games_played` and `players_prev_season.parquet` (2024-25)
+  were added from NHL game logs by name (spec 050 backtest scripts); rookies have no row.
 - **Demo last-month rows have no names or positions.** `data/demo.load_lastmonth_pool()` is
   stats-only, like the live last-month fetch; the waiver route joins names, team, positions and
   status from the season pool in both modes. Before 2026-11-05 the demo skipped that join and
