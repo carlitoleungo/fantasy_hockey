@@ -47,6 +47,7 @@
 
   {% if weeks and view == "season" %}
     {% include "overview/_season_table.html" %}
+    {% if ms and ms.has_data %}{% include "overview/_my_season.html" %}{% endif %}
   {% elif weeks %}
     <div id="leaderboard-table" class="[&.htmx-request]:opacity-60 transition-opacity">
       {% include "overview/_table.html" %}
