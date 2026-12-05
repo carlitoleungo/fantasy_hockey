@@ -37,9 +37,9 @@ The previous trackers (`docs/ROADMAP.md`, `docs/backlog.md`, `docs/improvements.
       Intended to surface "hidden gems": a 4-game journeyman outranking a 1-game star is the
       point. Likely supersedes a simpler "games this week" ranking weight.
 
-- [ ] **Player outlook: projected pace and running hot ↘ / cold ↗ marks** (spec 050, revised 2026-12-05 after a
-      backtest). Season pace + a little last-30, shrunk toward last season, replaces last-30 pace
-      in projections and drives the marks. Three open questions for the owner at the end of the spec.
+- [x] **Player outlook: projected pace and running hot ↘ / cold ↗ marks** (spec 050, built
+      2026-12-05). Still to do: check the last-season call (`{prev_game_key}.p.{id}`) against a
+      live Yahoo response on the owner's Mac; goalies still use last-30 rates.
 
 ## Known issues
 

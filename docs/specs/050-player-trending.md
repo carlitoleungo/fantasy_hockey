@@ -220,6 +220,10 @@ The design-system "Form tag" row becomes "Running hot / cold mark", and the two 
 - ↘ "running hot" for every trendable stat, ↗ "running cold" only for Shots and Hits.
 - Real hot/cold (skill or role change) detection is a separate backlog item.
 
+## Answered at build time (2026-12-05)
+- Last-season call approved; Carlin: cache it for good, not 24 h (last season never changes).
+- Built with both cell marks and the player mark (recommended option, shown on the card).
+
 ## Open questions for Carlin
 1. OK to add the last-season call (one per 25 new players, cached all season) and its cache type?
    Ask again at build time, after the live check of `season=`.
