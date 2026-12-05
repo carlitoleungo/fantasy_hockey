@@ -1,5 +1,12 @@
 """Fixtures applied to every test module."""
 
+import os
+
+# Tests never touch a real database: a DATABASE_URL in the shell or in .env (which
+# web/main.py loads, but never over a variable that's already set) would point the
+# session DB and the cache at it. The Postgres tests opt in with TEST_DATABASE_URL.
+os.environ["DATABASE_URL"] = ""
+
 from unittest.mock import patch
 
 import pytest

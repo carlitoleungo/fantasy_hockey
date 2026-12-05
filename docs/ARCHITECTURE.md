@@ -13,19 +13,23 @@ client-side toggles. No JS build pipeline.
 
 ## Tech stack
 
-- **Backend:** FastAPI + uvicorn (single worker) — keeps `data/` and `analysis/` importable
-  with no language boundary; single worker is safe for SQLite write concurrency
+- **Backend:** FastAPI — keeps `data/` and `analysis/` importable with no language boundary.
+  Runs as one Vercel Function in production (several copies at once under load), and under
+  uvicorn locally
 - **Frontend:** Jinja2 templates + HTMX and Alpine.js (vendored in `web/static/vendor/`) + a built Tailwind stylesheet
   (`web/styles/` → `web/static/app.css`, committed) and self-hosted fonts in `web/static/fonts/`.
   The look is specified in `docs/design-system.md`
 - **Auth:** Yahoo OAuth 2.0 via `requests` (existing `auth/oauth.py` logic, minus Streamlit
-  imports) with server-side sessions in SQLite
-- **Session store:** SQLite at `/data/app.db` (two tables: `oauth_states`, `user_sessions`) —
-  zero-infrastructure, single-file, WAL mode for concurrent reads
-- **League data cache:** Local disk at `/data/cache/{league_key}/` (parquet files via
-  existing `data/cache.py`, `CACHE_DIR` env-overridable) — persistent across restarts via
-  Fly.io volume
-- **Deployment:** Fly.io, single region (`iad`), 1 container + 1 persistent volume at `/data`
+  imports) with server-side sessions
+- **Session store:** Supabase Postgres when `DATABASE_URL` is set (tables `oauth_states`,
+  `user_sessions`, schema `db/schema_postgres.sql`); SQLite at `DB_PATH` (default `./app.db`)
+  otherwise, for local runs and tests
+- **League data cache:** `data/cache.py` (parquet). In production its store is the Postgres
+  `cache_entries` table (`db/postgres.py` `PostgresCacheStore`); locally it is files under
+  `CACHE_DIR/{league_key}/`
+- **Deployment:** Vercel (Python runtime, Fluid compute, region `iad1`) + Supabase
+  (`us-east-1`), at hockey.carlinleung.com. Config: `pyproject.toml` `[tool.vercel]`,
+  `vercel.json`. Static files under `/static` are served from Vercel's CDN
 
 ## What's preserved from the prototype
 
@@ -86,8 +90,10 @@ fantasy_hockey/
       overview/, waiver/, projection/   # index.html shell + _fragment.html partials
     static/
   db/
-    schema.sql               # oauth_states, user_sessions
-    connection.py            # get_db(): SQLite, WAL mode, row_factory
+    schema.sql               # oauth_states, user_sessions (SQLite)
+    schema_postgres.sql      # same, plus cache_entries (Postgres)
+    connection.py            # get_db(): Postgres if DATABASE_URL, else SQLite
+    postgres.py              # pool, PgConnection, PostgresCacheStore
   auth/oauth.py              # OAuth URL, code exchange, refresh (+ legacy Streamlit helpers)
   data/                      # client, cache, leagues, matchups, players, roster, schedule, scoreboard, demo
   analysis/                  # waiver_ranking, team_scores, matchup_sim, projection
@@ -95,16 +101,18 @@ fantasy_hockey/
   scripts/                   # demo data generation
   tests/                     # pytest suite + fixtures/
   docs/                      # ARCHITECTURE, DECISIONS, LEARNINGS, TODO, specs/, ui-brief, archive/
-  Dockerfile, fly.toml, .dockerignore
-  requirements-web.txt       # FastAPI app deps
-  app.py, pages/, utils/, validate_api.py, requirements.txt   # legacy Streamlit prototype
+  pyproject.toml, uv.lock    # dependencies (Vercel installs uv.lock) + Vercel entrypoint
+  requirements-web.txt       # exported from uv.lock, for Docker and local venvs
+  vercel.json, .vercelignore # Vercel function settings
+  Dockerfile, .dockerignore  # optional container build
 ```
 
 ## Key patterns
 
-1. **Single DB connection per request** — `db/connection.py` opens a SQLite connection in WAL
-   mode; a FastAPI dependency `Depends(get_db)` provides it to route handlers and closes it
-   after the response.
+1. **Single DB connection per request** — `db/connection.py` hands out a pooled Postgres
+   connection (or opens SQLite locally); the FastAPI dependency `Depends(db_dep)` provides it
+   to route handlers and closes it after the response. Both accept `?` placeholders and give
+   rows by column name, so handlers don't know which database is behind them.
 
 2. **Session middleware via `Depends(require_user)`** — reads `session_id` cookie, looks up
    tokens in `user_sessions`, calls `_is_valid`; if within the 60-second buffer calls
@@ -142,7 +150,7 @@ fantasy_hockey/
 Browser → FastAPI route handler
   → Depends(require_user) validates session cookie → injects current_user
   → route calls data/ functions (requests.Session built from auth/oauth.py)
-    → data/cache.py checks parquet files at /data/cache/{league_key}/
+    → data/cache.py checks its store (Postgres cache_entries; local files when run locally)
     → cache miss → Yahoo API call via data/client.py → write cache
   → route calls analysis/ functions on the DataFrame
   → Jinja2 renders full HTML page (or HTMX fragment for filter interactions)
@@ -175,10 +183,10 @@ Browser → /demo/* route → data/demo.py loads static parquet/JSON → Jinja2 
 
 | Tier | Technology | Location | TTL / lifecycle |
 |------|-----------|----------|-----------------|
-| CSRF state nonces | SQLite `oauth_states` table | `/data/app.db` | `expires_at = now + 300 s`; row deleted on first valid use (one-time) |
-| OAuth tokens per user | SQLite `user_sessions` table | `/data/app.db` | 30-day cookie `Max-Age`; row deleted on logout or refresh failure |
-| League parquet cache | Local disk via `data/cache.py` | `/data/cache/{league_key}/` | Per-type TTL: matchups incremental, players 24 h |
-| Demo data | Static files baked into container image | `demo/data/` | Immutable; updated by regenerating and redeploying |
+| CSRF state nonces | `oauth_states` table | Supabase Postgres (SQLite locally) | `expires_at = now + 300 s`; row deleted on first valid use (one-time) |
+| OAuth tokens per user | `user_sessions` table | Supabase Postgres (SQLite locally) | 30-day cookie `Max-Age`; row deleted on logout or refresh failure |
+| League parquet cache | `data/cache.py` | Postgres `cache_entries` (files under `CACHE_DIR` locally) | Per-type TTL: matchups incremental, players 24 h |
+| Demo data | Static files deployed with the function | `demo/data/` | Immutable; updated by regenerating and redeploying |
 
 ## Decisions log
 

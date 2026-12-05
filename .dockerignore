@@ -8,11 +8,8 @@
 # `.pem` would be baked into the image as a live credential rather than merely bloat it.
 # `**/` matches zero or more leading segments, so root-level `.env` is still excluded.
 **/.env*
-.streamlit/secrets.toml
-.streamlit/*token*.json
-.streamlit/oauth_states.json
 
-# Local state the /data volume owns in production
+# Local state (production keeps it in Postgres)
 app.db
 app.db-wal
 app.db-shm

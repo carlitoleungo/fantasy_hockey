@@ -12,20 +12,27 @@ and, if it needs more than a few sentences, a full entry in the history file.
 - **FastAPI + Jinja2 + HTMX + Alpine + Tailwind via CDN, no JS build** (2026-04-10). The UI is
   tables and filters, so a Python-only stack keeps `data/` and `analysis/` directly importable.
 - **Responsive web only; no native app or PWA for now** (2026-04-10).
-- **Single uvicorn worker on one pinned Fly machine with a 1 GB volume at `/data`** (2026-04-10,
-  2026-07-23). A Fly volume belongs to one machine, so a second machine would split sessions
-  and the cache, and the in-process cache locks only work with one process. Change all of
-  these together or not at all.
+- **Hosting: Vercel (Python runtime) + Supabase Postgres, at hockey.carlinleung.com** (owner,
+  2026-12-05; replaces "single uvicorn worker on one pinned Fly machine with a volume", which
+  was never deployed). Carlin already runs a Vercel + Supabase app and chose one familiar,
+  free setup over Fly's run-as-is simplicity, accepting the rework. Vercel keeps no disk and
+  runs several copies at once, so with `DATABASE_URL` set sessions and the Yahoo cache live in
+  Postgres (`db/postgres.py`); without it (local runs, tests) the app uses SQLite and parquet
+  files exactly as before. Both regions are US East (Vercel `iad1`, Supabase `us-east-1`).
 
-- **Dependencies are locked** (owner, 2026-12-02). `requirements-web.in` lists the direct
-  dependencies; `requirements-web.txt` is the full lock compiled by `uv pip compile --universal`
-  and is what the Dockerfile installs; `requirements-dev.txt` adds pinned pytest and httpx. A
-  deploy can no longer pick up a newer pandas or pyarrow than the tests ran on.
+- **Dependencies are locked** (owner, 2026-12-02; moved to `pyproject.toml` 2026-12-05).
+  `pyproject.toml` pins the direct dependencies (and holds transitive versions to the tested
+  ones via `constraint-dependencies`); `uv.lock` is the full lock, which Vercel installs;
+  `requirements-web.txt` is exported from it for the Dockerfile and local venvs;
+  `requirements-dev.txt` adds pinned pytest and httpx. A deploy can no longer pick up a newer
+  pandas or pyarrow than the tests ran on. Python is 3.12 (Vercel's default).
 
 ## Auth and sessions
 
-- **Server-side sessions: tokens in SQLite, opaque `session_id` cookie (30 days)** (2026-04-10).
-  Tokens never leave the server; SQLite needs no extra service.
+- **Server-side sessions: tokens in the database, opaque `session_id` cookie (30 days)**
+  (2026-04-10; Postgres in production since 2026-12-05). Tokens never leave the server. The
+  tables have row level security on with no policies, so Supabase's public API can't read
+  them; the app connects as the database owner.
 - **OAuth is hand-rolled with `requests` in `auth/oauth.py`; `yahoo_oauth` is not used**
   (2026-03-03). That library only supports an interactive terminal flow.
 - **`optional_user` for pages that serve both logged-in and logged-out visitors** (2026-05-30);
@@ -34,8 +41,17 @@ and, if it needs more than a few sentences, a full entry in the history file.
 ## Cache
 
 - **The parquet cache stays keyed by league, not user** (2026-07-23). It holds no user-private
-  data, and per-user keys would multiply Yahoo calls. Writes use temp-file + `os.replace()`,
-  and read-modify-write paths take a per-league `threading.Lock`.
+  data, and per-user keys would multiply Yahoo calls. Locally, writes use temp-file +
+  `os.replace()` and read-modify-write paths take a per-league `threading.Lock`.
+- **In production the cache is a Postgres table behind a pluggable store** (2026-12-05).
+  `data/cache.py` keeps the parquet format, keys and staleness rules and stays DB-free;
+  `db/postgres.py` `PostgresCacheStore` stores the parquet bytes per (scope, data_type) in
+  `cache_entries`, and `web/main.py` plugs it in when `DATABASE_URL` is set. Read-modify-write
+  takes a transaction-scoped advisory lock per entry, which serialises it across copies of the
+  app. Each copy remembers the last bytes it read and only re-downloads an entry whose
+  `updated_at` has moved. Postgres over Supabase Storage: one service, one connection, and
+  the lock comes free. In-process memos (stat categories, week dates, the Moves week
+  projection, my-team keys) stay per copy: a cold start or a second copy refetches them.
 - **League-independent data is shared across leagues** (2026-07-23 plan, built 2026-12-02 on
   the owner's go-ahead). Last-30-day player stats live in `CACHE_DIR/_shared/` as
   `ww_lastmonth__<scope>.parquet`, one file per scoring-category set (`cache.lastmonth_scope`),

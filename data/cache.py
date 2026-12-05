@@ -17,11 +17,25 @@ within a filesystem — a reader therefore never observes a partial file and nee
 no lock. The read-modify-write paths (upsert_lastmonth_cache, _write_meta)
 are serialised by a per-league threading.Lock. That is sufficient only because the
 app runs a single uvicorn worker (docs/DECISIONS.md 2026-04-10 and 2026-07-23).
+
+Pluggable store: in production (Vercel) there is no lasting disk and several
+copies of the app run at once, so web/main.py plugs in a store with set_store()
+(db/postgres.py PostgresCacheStore). With a store set, this module still owns the
+parquet format, keys and staleness rules, and the store only keeps bytes and
+timestamps and serialises update() across copies. With no store, the files above
+are used. A store is an object with:
+  read(scope, data_type) -> bytes | None
+  write(scope, data_type, payload: bytes, ts)
+  mark(scope, name, ts)
+  last_updated(scope, data_type) -> datetime | None
+  update(scope, data_type, merge: bytes|None -> bytes, ts) -> bytes
+where scope is the league key, or SHARED_DIR for the shared tier.
 """
 
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import tempfile
@@ -36,6 +50,33 @@ CACHE_DIR = os.environ.get("CACHE_DIR", ".cache")
 # Directory for league-independent data (passed as league_key=None): last-30-day
 # player stats, keyed by category set. See the lastmonth functions below.
 SHARED_DIR = "_shared"
+
+
+# ---------------------------------------------------------------------------
+# Store selection
+# ---------------------------------------------------------------------------
+
+_store = None
+
+
+def set_store(store) -> None:
+    """Use store for all cache reads and writes (None goes back to local files)."""
+    global _store
+    _store = store
+
+
+def _scope(league_key: str | None) -> str:
+    return SHARED_DIR if league_key is None else league_key
+
+
+def _to_bytes(df: pd.DataFrame) -> bytes:
+    buf = io.BytesIO()
+    df.to_parquet(buf, index=False)
+    return buf.getvalue()
+
+
+def _from_bytes(payload: bytes | None) -> pd.DataFrame | None:
+    return None if payload is None else pd.read_parquet(io.BytesIO(payload))
 
 
 # ---------------------------------------------------------------------------
@@ -143,6 +184,9 @@ def _write_meta_unlocked(league_key: str | None, data_type: str, ts: datetime) -
 
 def _write_meta(league_key: str | None, data_type: str, ts: datetime) -> None:
     """Record a write timestamp for data_type in the league's metadata file."""
+    if _store is not None:
+        _store.mark(_scope(league_key), data_type, ts)
+        return
     with _lock_for(league_key):
         _write_meta_unlocked(league_key, data_type, ts)
 
@@ -160,6 +204,8 @@ def read(league_key: str | None, data_type: str) -> pd.DataFrame | None:
     between swaps the file underneath it, giving a truncated read. A handle
     pins the inode, so the reader always sees one complete file.
     """
+    if _store is not None:
+        return _from_bytes(_store.read(_scope(league_key), data_type))
     path = _parquet_path(league_key, data_type)
     try:
         f = open(path, "rb")
@@ -178,12 +224,17 @@ def _write_unlocked(league_key: str | None, data_type: str, df: pd.DataFrame) ->
 
 def write(league_key: str | None, data_type: str, df: pd.DataFrame) -> None:
     """Write/overwrite a parquet file and update last_updated.json."""
+    if _store is not None:
+        _store.write(_scope(league_key), data_type, _to_bytes(df), _now())
+        return
     with _lock_for(league_key):
         _write_unlocked(league_key, data_type, df)
 
 
 def last_updated(league_key: str | None, data_type: str) -> datetime | None:
     """Return the UTC datetime of the last write, or None if never written."""
+    if _store is not None:
+        return _store.last_updated(_scope(league_key), data_type)
     meta = _read_meta(league_key)
     if data_type not in meta:
         return None
@@ -196,6 +247,15 @@ def update(league_key: str | None, data_type: str, merge) -> pd.DataFrame:
     cached frame (or None) and returns the frame to write. Two concurrent
     updates are serialised, so neither can drop the other's rows.
     """
+    if _store is not None:
+        merged: list[pd.DataFrame] = []
+
+        def merge_bytes(existing: bytes | None) -> bytes:
+            merged[:] = [merge(_from_bytes(existing))]
+            return _to_bytes(merged[0])
+
+        _store.update(_scope(league_key), data_type, merge_bytes, _now())
+        return merged[0]
     with _lock_for(league_key):
         df = merge(read(league_key, data_type))
         _write_unlocked(league_key, data_type, df)
@@ -209,7 +269,7 @@ def sweep_stale_temp_files(max_age_seconds: float = 3600) -> int:
     touched. Returns how many were removed. Run once at startup.
     """
     root = Path(CACHE_DIR)
-    if not root.exists():
+    if _store is not None or not root.exists():
         return 0
     cutoff = _now().timestamp() - max_age_seconds
     removed = 0

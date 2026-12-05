@@ -1,4 +1,3 @@
-import sqlite3
 import time
 from pathlib import Path
 from contextlib import asynccontextmanager
@@ -12,6 +11,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from data import cache
+from db import postgres
 from db.connection import get_db, init_db, prune_expired
 from web.middleware.session import RequiresLogin
 from web.routes.auth import router as auth_router
@@ -29,16 +29,17 @@ from web.routes.waiver import router as waiver_router
 from web.templates import templates
 
 
+# On Vercel (DATABASE_URL set) the Yahoo data cache lives in Postgres, not local files.
+if postgres.database_url():
+    cache.set_store(postgres.PostgresCacheStore())
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Runs on every cold start on Vercel, so all of it must be cheap and repeatable.
     conn = get_db()
     try:
         init_db(conn)
-        try:
-            conn.execute("ALTER TABLE user_sessions ADD COLUMN league_key TEXT")
-            conn.commit()
-        except sqlite3.OperationalError:
-            pass  # column already exists
         prune_expired(conn, time.time())
     finally:
         conn.close()

@@ -56,7 +56,7 @@ _LASTMONTH_PERIODS = (LAST_30, REST_OF_WEEK)
 
 # league_key -> (cached_on, week_start, week_end). This week's dates change at most once a
 # day, so keep them in memory instead of asking Yahoo's scoreboard on every filter change.
-# Safe because the app runs one worker on one machine (CLAUDE.md rule 5).
+# Per copy of the app (CLAUDE.md rule 5): a cold start or another copy just asks again.
 _week_dates_cache: dict[str, tuple[date, date, date]] = {}
 
 
@@ -153,7 +153,8 @@ def _merge_pool(existing: pd.DataFrame, new_rows: pd.DataFrame) -> pd.DataFrame:
 
 # Move icons need this week's projection for both teams: about six Yahoo calls, so
 # they're fetched only while the Moves switch is on and kept for 10 minutes
-# (Carlin, 2026-12-04). In memory is safe: one worker (CLAUDE.md rule 5).
+# (Carlin, 2026-12-04). In memory, per copy of the app (CLAUDE.md rule 5): a cold start or
+# another copy refetches.
 _MOVES_TTL_SECONDS = 600
 # (league, team) -> (fetched at, matchup inputs or None, week projection or None)
 _week_projection_cache: dict[tuple[str, str], tuple[float, dict | None, dict | None]] = {}

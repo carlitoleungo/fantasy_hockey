@@ -7,8 +7,8 @@
 The codebase uses Python 3.10+ syntax (`str | None`). macOS ships Python 3.9, so you need a newer version. Use `uv`:
 
 ```bash
-uv python install 3.11
-uv venv .venv --python 3.11
+uv python install 3.12
+uv venv .venv --python 3.12
 source .venv/bin/activate
 uv pip install -r requirements-dev.txt   # locked app deps + pytest
 ```
@@ -68,3 +68,46 @@ ngrok http 8000
 ```
 
 Then open `https://your-ngrok-subdomain.ngrok-free.dev` in your browser.
+
+## Deploying (Vercel + Supabase)
+
+Production runs on Vercel with a Supabase Postgres database, at hockey.carlinleung.com.
+Vercel deploys `main` on every push; pull requests get preview deployments. Why this setup:
+docs/DECISIONS.md, 2026-12-05.
+
+### One-time setup
+
+1. **Supabase.** New project, region **East US (North Virginia)** to sit next to Vercel's
+   `iad1`. Then *Connect* → *Transaction pooler* and copy the URL (port 6543), with the
+   database password filled in. The app creates its tables on first start.
+2. **Vercel.** *Add New… → Project*, import `carlitoleungo/fantasy_hockey`. Vercel reads
+   `pyproject.toml` (FastAPI entrypoint `web.main:app`) and `vercel.json`; no build settings
+   to change. Under *Settings → Environment Variables* add, for Production:
+   - `DATABASE_URL` = the pooler URL from step 1
+   - `YAHOO_CLIENT_ID`, `YAHOO_CLIENT_SECRET` = from your local `.env`
+   - `YAHOO_REDIRECT_URI` = `https://hockey.carlinleung.com/auth/callback`
+   - `HTTPS_ONLY` = `true`
+   - `VERCEL_SUPPORT_LARGE_FUNCTIONS` = `1` (the app is ~285 MB with pandas and pyarrow,
+     over the standard function size; new projects usually have this on already)
+   Then redeploy so the variables take effect.
+3. **Domain.** In the Vercel project, *Settings → Domains → Add* `hockey.carlinleung.com`.
+   If carlinleung.com's DNS is on Vercel, the record is added for you. Otherwise add the
+   **CNAME** Vercel shows (name `hockey`) at your DNS provider. HTTPS is automatic.
+4. **Yahoo.** In the Yahoo developer console, set the app's redirect URI to
+   `https://hockey.carlinleung.com/auth/callback`. If it allows only one, make a second
+   Yahoo app for local (ngrok) use and keep its keys in your local `.env`.
+5. Open `/health`, `/demo/overview`, then sign in.
+
+### Off-season
+
+Supabase pauses free projects after 7 days without activity. The app then can't sign anyone
+in; restore the project from the Supabase dashboard (one click) and it carries on with its data.
+
+### Running against Postgres locally (optional)
+
+Set `DATABASE_URL` in `.env` to any Postgres (a local one, or a Supabase branch) to run the
+production storage path. The Postgres tests need a scratch database they may wipe:
+
+```bash
+TEST_DATABASE_URL=postgresql://postgres@localhost:5432/postgres .venv/bin/python -m pytest tests/test_hosted_storage.py
+```
