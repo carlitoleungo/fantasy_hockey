@@ -1,4 +1,4 @@
-# 050 — Player outlook: projected pace and ↗ ↘ marks
+# 050 — Player outlook: projected pace and running hot / cold marks
 
 ## Status
 spec, revised 2026-12-05 after two backtests. Not built. Replaces the first version of this spec
@@ -12,7 +12,7 @@ files under `analysis/trending-backtest/`.
 ## Why
 Two questions, one answer:
 
-1. **Is this player going to do better or worse than his numbers say?** (the ↗ ↘ mark)
+1. **Is this player running above or below his usual level?** (the ↘ ↗ marks)
 2. **What pace should the week projection use?** Rest of week and Projection use last-30 pace
    today.
 
@@ -78,34 +78,49 @@ These constants live in `analysis/outlook.py` as one table. With fixed constants
 **Not tested: goalies, +/-, Wins, Shutouts.** Goalies keep season pace for now; +/-, Wins and
 Shutouts never get a mark.
 
-## The ↗ ↘ mark ("outlook")
+## The marks: running hot ↘ / running cold ↗
 
-The mark answers "will he do better or worse than his season numbers?", using the projected pace:
+The marks answer "is he running above or below his usual level?", using the projected pace:
 
 ```
 diff = (projected − season_pace) / season_pace
 ```
 
-- A **category** is ↗ when `diff ≥ +15 %` and ↘ when `diff ≤ −15 %`.
+- **↘ running hot** (any trendable category): `diff ≤ −15 %`. His numbers are above his usual
+  level, so expect fewer. Sell high, or don't chase him.
+- **↗ running cold** (**Shots and Hits only**): `diff ≥ +15 %`. His numbers are below his usual
+  level, so expect more.
 - Only for players whose season pace in that category is in the top half of the pool on screen
   (or of the two rosters on Projection). A depth player going from 0.05 to 0.07 goals a game is
   not news.
-- Backtest at 15 %, next 3 weeks, top-half producers: ↗ categories produced **+26 %** over season
-  pace and ↘ categories **−28 %**. Unmarked ones came in at −2 %. That is about 0.6 ↗ and 0.9 ↘
-  category marks per player per week, so cells carry the detail and the player-level mark has to
-  summarise.
-- **Player-level mark**: ↗ when at least two of the categories in view are ↗ and none are ↘;
-  ↘ the other way round. Mixed shows nothing. Backtest over all nine categories: about 6 % of
-  players get ↗ and 14 % ↘ (roughly 1–2 and 3–4 on a page of 25). Over the next 3 weeks, 57 % of
-  ↗ players beat their season pace, against 47 % unmarked and 35 % ↘.
+- **Player-level mark**: ↘ on the name line when at least two categories in view are ↘ and none
+  are ↗. No player-level ↗: it would rest on two categories only.
 
-This is a different signal from "hot lately". Most ↘ marks will be players running above their
-usual level (sell high), and many ↗ marks players running below it (buy low). Only for FW, HIT
-and PPP does recent form drive it. The tooltip says so plainly: "Projected above his season pace
-(SOG, PPP)".
+Why ↘ everywhere but ↗ only for two stats (backtest, one week ahead, top-half producers):
 
-The previous z-test rule (last 30 vs earlier season) scored +13 % / −16 % on the same question with
-weaker cases in G, A and P, and a backwards PIM signal. It is dropped.
+| Category | ↘ marked: did worse than season pace | Unmarked: did worse | ↗ marked: did better | Unmarked: did better |
+|---|---|---|---|---|
+| Faceoffs won | 79 % | 55 % | 46 % | 45 % |
+| PIM | 74 % | 63 % | 46 % | 36 % |
+| Shots | 69 % | 56 % | **77 %** (about 30 cases) | 43 % |
+| Blocks | 69 % | 56 % | 52 % | 43 % |
+| Power-play points | 69 % | 65 % | 35 % | 35 % |
+| Points | 68 % | 56 % | 53 % | 43 % |
+| Assists | 67 % | 58 % | 53 % | 41 % |
+| Goals | 67 % | 58 % | 51 % | 41 % |
+| Hits | 66 % | 54 % | **59 %** | 45 % |
+
+↘ beats the unmarked rate in every stat (and rises to 68–79 % over three weeks). ↗ is right about
+half the time in most stats, little better than unmarked players; its average size (+26 %) comes
+from a few very big weeks. Shots and Hits are the exceptions. Revisit ↗ for other stats when more
+seasons are tested.
+
+This is not "hot lately" in the sense of a real change in skill or role. That is a separate
+backlog item ("catch players going hot or cold for real", `docs/TODO.md`). The tooltip says it
+plainly: "Running hot: projected below his season pace (G, P)".
+
+The previous z-test rule (last 30 vs earlier season) scored +13 % / −16 % on average size, with
+weaker cases in G, A and P and a backwards PIM signal. It is dropped.
 
 ## Where it shows
 
@@ -125,18 +140,18 @@ Leaderboard, H2H, Overview and My season are team-level and don't change.
 
 Icons, not text: no pill, no new column.
 
-- **Player mark**: two new line icons in the 16-unit set, `trend-up` ↗ and `trend-down` ↘,
+- **Marks**: two new line icons in the 16-unit set, `trend-down` ↘ (running hot) and `trend-up` ↗ (running cold, Shots and Hits only),
   1.8 stroke, `--up` / `--down`, 12 px phone / 13 px desktop, on the name line after the status
   tag. Diagonal so they aren't read as ▲▼ rank movement.
 - **Cell mark**: a 5 px triangle in the top-right corner of a ranked cell, `--up` or `--down`.
   Clear of the Move icon (before the number) and the shading.
-- **Legend**: the status bar adds `↗ ↘ outlook` only when a mark is on the page.
+- **Legend**: the status bar adds `↘ running hot` (and `↗ running cold` when one shows) only when a mark is on the page.
 - **Outlook block** in the preview sheet ("show the working"): one mono row per marked category,
-  `SOG  season 2.6 → projected 3.1 /gm  ↗`, then one `--dim` line: "Projected from this season,
+  `G  season 0.40 → projected 0.27 /gm  ↘`, then one `--dim` line: "Projected from this season,
   the last 30 days and last season."
 - **Injured players** keep their status tag; the mark can still show next to it.
 
-The design-system "Form tag" row becomes "Outlook mark", and the two icons join `icon()`.
+The design-system "Form tag" row becomes "Running hot / cold mark", and the two icons join `icon()`.
 
 ## Data and Yahoo call cost
 
@@ -169,7 +184,7 @@ The design-system "Form tag" row becomes "Outlook mark", and the two icons join 
   lastmonth).
 - `data/cache.py`: `prev_season` type keyed by player key, no expiry within a season.
 - `data/demo.py` + snapshot: add `players_prev_season.parquet` and season GP. Edge-case script
-  adds a buy-low player (↗), a sell-high player (↘), a rookie with no last season, and a
+  adds a cold shooter (↗ on Shots), a hot scorer (↘), a rookie with no last season, and a
   depth player whose big % change must not get a mark.
 
 ## Edge cases
@@ -184,7 +199,7 @@ The design-system "Form tag" row becomes "Outlook mark", and the two icons join 
 
 ## Acceptance criteria
 - [ ] `analysis/outlook.py` with `tests/test_outlook.py` on hand-built numbers: recipe arithmetic
-      per category, rookie fallback, top-half gate, ±15 % bars, player-level two-category rule,
+      per category, rookie fallback, top-half gate, ±15 % bars, ↗ only for Shots and Hits, player-level ↘ rule,
       mixed signals giving no mark, +/- / W / SHO never marked.
 - [ ] Projection and Waiver Rest of week use projected pace, live and demo, through one shared
       path. Existing projection tests updated for the new pace.
@@ -200,8 +215,12 @@ The design-system "Form tag" row becomes "Outlook mark", and the two icons join 
 - Ranking the Waiver Wire on projected pace (TODO "Rank waivers on projected stats" can build on
   `projected_pace` later).
 
+## Decided with Carlin (2026-12-05)
+- Go ahead with the recipe; Rest of week and Projection switch from last-30 pace to projected pace.
+- ↘ "running hot" for every trendable stat, ↗ "running cold" only for Shots and Hits.
+- Real hot/cold (skill or role change) detection is a separate backlog item.
+
 ## Open questions for Carlin
 1. OK to add the last-season call (one per 25 new players, cached all season) and its cache type?
-2. Rest of week and Projection switch from last-30 pace to projected pace. That changes numbers
-   you're used to. OK?
-3. Cell marks and player mark, or player mark only?
+   Ask again at build time, after the live check of `season=`.
+2. Cell marks and player mark, or player mark only?
