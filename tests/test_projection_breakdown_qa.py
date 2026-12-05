@@ -11,7 +11,7 @@ new partition logic:
     "C,G" is a goalie (`is_goalie` matches whole comma tokens, so it survives
     a position string with more than one entry)
   * a league with no enabled goaltending categories still shows its goalies
-    (documented behaviour: Player/GR only, players are not hidden)
+    (documented behaviour: Player/Slot/GR only, players are not hidden)
 
 All data-layer functions are mocked — no live Yahoo/NHL API calls.
 Patch targets are `web.routes.projection.*` (the importing module's namespace),
@@ -168,7 +168,7 @@ def test_is_goalie_matches_whole_position_tokens(client):
 
 def test_league_without_goaltending_categories_still_lists_goalies(client):
     """Documented behaviour: with no enabled goaltending category the goalie
-    table degrades to Player/GR rather than dropping the players."""
+    table degrades to Player/Slot/GR rather than dropping the players."""
     roster = [
         {"player_key": "p.goalie", "player_name": "Jake Allen", "team_abbr": "EDM",
          "display_position": "G", "roster_slot": "G"},
@@ -180,7 +180,7 @@ def test_league_without_goaltending_categories_still_lists_goalies(client):
     sections = _sections(resp.text)
     labels = [label for label, _ in sections]
     assert labels == ["Skaters", "Goalies", "Skaters"]
-    assert _headers(sections[1][1]) == ["Player", "GR"]
+    assert _headers(sections[1][1]) == ["Player", "Slot", "GR"]
     assert "J. Allen" in re.sub(r"\s+", " ", sections[1][1])
 
 
@@ -203,5 +203,5 @@ def test_goalie_table_includes_categories_shared_with_skaters(client):
     ]
     sections = dict(_sections(_run(client, roster, categories).text))
 
-    assert _headers(sections["Skaters"])[2:] == ["G", "A"]
-    assert _headers(sections["Goalies"])[2:] == ["A", "GAA"]
+    assert _headers(sections["Skaters"])[3:] == ["G", "A"]
+    assert _headers(sections["Goalies"])[3:] == ["A", "GAA"]

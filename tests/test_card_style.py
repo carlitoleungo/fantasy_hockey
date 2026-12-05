@@ -48,8 +48,9 @@ def test_projection_has_category_and_roster_totals():
 
 def test_scoreboard_matches_tally():
     body = client.get(f"/demo/projection/matchup?team_key={MY_KEY}").text
-    # Demo week 14: AHO-V-O Crew projects to win 12 categories, lose 2, tie none
-    # (goalies projected by start share since the 2026-12-05 backtest fixes).
-    assert re.search(r'data-side="me">12<', body)
-    assert re.search(r'data-side="opp">2<', body)
+    # Demo week 14: AHO-V-O Crew projects to win 10 categories, lose 4, tie none
+    # (goalies projected by start share since the 2026-12-05 backtest fixes; Jack
+    # McBain sits healthy in IR+ since 2026-12-05, so he scores nothing).
+    assert re.search(r'data-side="me">10<', body)
+    assert re.search(r'data-side="opp">4<', body)
     assert " tied<" not in body

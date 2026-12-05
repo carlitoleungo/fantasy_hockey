@@ -129,3 +129,16 @@ def test_demo_off_column_uses_the_demo_slate(ctx):
     )
     assert response.status_code == 200
     assert ">OFF</th>" in response.text
+
+
+def test_live_pool_without_games_played_takes_season_rows_from_shared_cache(ctx):
+    """Yahoo's league player list has no games played, so the Waiver route asks the shared
+    season cache for the pool's skaters; without that it had no pace and no marks."""
+    conn, client = ctx
+    _insert_session(conn)
+    with patch("web.routes.waiver.outlook_data.live_season_stats", return_value={}) as season, \
+         patch("web.routes.waiver.outlook_data.live_prev_stats", return_value={}):
+        r = _post(client)
+    assert r.status_code == 200
+    season.assert_called_once()
+    assert set(season.call_args[0][1]) == {"nhl.p.0", "nhl.p.1", "nhl.p.2"}

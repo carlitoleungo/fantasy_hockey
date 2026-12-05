@@ -167,6 +167,11 @@
   .tag-dtd { color: var(--dtd); }
   .tag-out { background: var(--inj); border-color: var(--inj); color: var(--panel); }
   .tag-you { color: var(--accent); }
+  /* roster slot (Projection): mono label, dashed box for bench / IR, accent = could be activated */
+  .slot { display: inline-block; min-width: 30px; padding: 0 3px; border: 1px solid transparent; border-radius: 2px;
+          font: 500 10.5px/16px theme("fontFamily.mono"); letter-spacing: -.02em; text-align: center; color: var(--muted); }
+  .slot-off { border: 1px dashed var(--muted); }
+  .slot-act { border-color: var(--accent); color: var(--accent); font-weight: 600; }
   /* Projection with "leave out" day-to-day: dim those players' rows */
   .skip-dtd .pj-dtd td, .skip-dtd .pj-dtd .pg-cells span { color: var(--dim); }
 
@@ -464,8 +469,13 @@
 .skel-rows { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 18px; }
 .skel-rows::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 30%;
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--strong) 6%, transparent) 70%, color-mix(in srgb, var(--strong) 11%, transparent));
-  border-right: 2px solid var(--accent); transform: translateX(-100%); animation: mo-zamboni 1.3s ease-in-out infinite alternate; }
-@keyframes mo-zamboni { from { transform: translateX(-100%); } to { transform: translateX(333%); } }
+  border-right: 2px solid var(--accent); transform: translateX(-100%); animation: mo-zamboni 2.6s infinite; }
+/* There and back; it turns round off the right edge (scaleX(-1)) so the trail always follows. */
+@keyframes mo-zamboni {
+  0% { transform: translateX(-100%); animation-timing-function: ease-in-out; }
+  50% { transform: translateX(333%); }
+  50.01% { transform: translateX(333%) scaleX(-1); animation-timing-function: ease-in-out; }
+  100% { transform: translateX(-100%) scaleX(-1); } }
 
 /* Page: main fades in; on first load its panels are dealt in like cards (motion.js sets
    --mo-i on up to 6 panels), then their first 8 rows fade up (--mo-j). */

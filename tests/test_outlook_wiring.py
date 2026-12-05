@@ -53,6 +53,49 @@ def test_prev_season_batch_asks_last_seasons_keys_and_maps_back():
     assert set(df["player_key"]) == {"465.p.1", "465.p.2"}
 
 
+def _http_error(status: int):
+    import requests
+
+    resp = MagicMock()
+    resp.status_code = status
+    return requests.HTTPError(f"{status} error", response=resp)
+
+
+def _page_for(url: str) -> dict:
+    """A players page with one row per key in the URL (stats from the fixture's first row)."""
+    keys = url.split("player_keys=")[1].split("/")[0].split(",")
+    template = load("players_page_lastmonth.json")["fantasy_content"]["players"]["player"][0]
+    rows = [{**template, "player_key": k} for k in keys]
+    return {"fantasy_content": {"players": {"@count": str(len(rows)), "player": rows}}}
+
+
+def test_prev_season_batch_drops_keys_yahoo_rejects():
+    """One rookie (no last season) makes Yahoo 400 the whole call: split until he's isolated."""
+    def get(_session, url):
+        if "453.p.9" in url:
+            raise _http_error(400)
+        return _page_for(url)
+
+    keys = [f"465.p.{i}" for i in range(1, 11)]
+    with patch("data.players._get", side_effect=get) as mocked:
+        df = players.fetch_prev_season_batch(SESSION, keys, ID_TO_NAME, "453")
+    assert set(df["player_key"]) == set(keys) - {"465.p.9"}
+    assert mocked.call_count <= 10  # a few halvings, not one call per player
+
+
+def test_prev_season_batch_raises_when_every_key_is_rejected():
+    """A 400 for every key is a bad request, not a batch of rookies: don't cache blanks."""
+    with patch("data.players._get", side_effect=_http_error(400)):
+        with pytest.raises(ValueError):
+            players.fetch_prev_season_batch(SESSION, ["465.p.1", "465.p.2", "465.p.3"], ID_TO_NAME, "453")
+
+
+def test_prev_season_batch_other_errors_propagate():
+    with patch("data.players._get", side_effect=_http_error(401)):
+        with pytest.raises(Exception):
+            players.fetch_prev_season_batch(SESSION, ["465.p.1", "465.p.2"], ID_TO_NAME, "453")
+
+
 def test_previous_game_key_reads_season_then_previous_game():
     responses = [
         {"fantasy_content": {"game": {"game_key": "465", "season": "2025"}}},
