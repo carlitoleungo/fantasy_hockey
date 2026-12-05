@@ -42,7 +42,7 @@
   <div class="grid-bar border-b border-line">
     <span><b>{{ total_rows }}</b> available · stats: <b>{{ period_label }}</b></span>
     {% if strips %}
-      <span class="wk-key" aria-hidden="true"><span class="wk"><i class="g">M</i></span> game <span class="wk"><i class="g o">T</i></span> off-night <span class="wk wk-today"><i class="g t">W</i></span> plays today</span>
+      <span class="wk-key" aria-hidden="true"><span class="wk"><i class="g">M</i></span> game <span class="wk"><i class="g o">T</i></span> off-night <span class="wk"><i class="t">W</i></span> today</span>
     {% endif %}
     <span class="legend" aria-label="Cell shading: darker is better">worse <i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i> better</span>
   </div>
@@ -70,7 +70,7 @@
           <th class="l sticky-col" scope="col">Player</th>
           <th class="l" scope="col">Elig</th>
           <th class="l" scope="col">Status</th>
-          {% if strips %}<th class="l" scope="col" title="This week's games: filled = game, accent = off-night, outlined = today">Week</th>{% endif %}
+          {% if strips %}<th class="l" scope="col" title="This week's games: white = game, green = off-night, outlined = today">Week</th>{% endif %}
           {% if last30 %}<th scope="col" title="Games played, last 30 days">GP</th>{% endif %}
           {% if has_gr %}<th scope="col" title="Games remaining this week">GR</th>{% endif %}
           {% if has_off %}<th scope="col" title="Games left on off-nights this week: nights when fewer than half the NHL plays, so your lineup likely has open slots">OFF</th>{% endif %}
