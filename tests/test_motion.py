@@ -15,6 +15,7 @@ from web.main import app
 client = TestClient(app)
 PAGES = ("/demo/overview", "/demo/waiver", "/demo/projection", "/demo/season")
 CSS = (Path(__file__).parents[1] / "web" / "static" / "app.css").read_text()
+MOTION_JS = (Path(__file__).parents[1] / "web" / "static" / "motion.js").read_text()
 
 
 def test_every_page_loads_the_motion_script_after_its_content():
@@ -43,9 +44,40 @@ def test_motion_respects_reduced_motion():
     assert "transition-duration:0s!important" in block.replace(" ", "")
 
 
-def test_loading_puck_and_zamboni_skeletons_are_in_the_stylesheet():
-    for keyframes in ("mo-puck", "mo-zamboni", "mo-deal", "mo-row", "mo-sheet"):
+def test_motion_keyframes_are_in_the_stylesheet():
+    for keyframes in ("mo-blocks", "mo-blk", "mo-deal", "mo-row", "mo-sheet", "mo-dither", "mo-draw"):
         assert f"@keyframes {keyframes}" in CSS, keyframes
+
+
+def test_dither_ends_on_the_existing_shading():
+    # No 100% keyframe: once the steps run out, the cell's own solid shade shows again.
+    start = CSS.index("@keyframes mo-dither")
+    block = CSS[start:CSS.index("}}", start)]
+    assert "100%" not in block and "to{" not in block.replace(" ", "")
+    for n in range(1, 5):
+        assert f".s{n}{{--mo-h:var(--h{n})}}" in CSS.replace(" ", "")
+
+
+def test_skeleton_has_a_braille_spinner_and_block_bar():
+    page = client.get("/demo/projection").text
+    assert '<span class="mo-spin">⠋</span>loading this week' in page
+    assert page.count('<i style="--b: 9"></i>') == 2  # one block bar per skeleton
+    assert "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏" in MOTION_JS
+
+
+def test_table_swaps_scan_new_rows_and_slide_reranked_ones():
+    assert "slideRows(t, before.rows)" in MOTION_JS and "scan(t)" in MOTION_JS
+    assert "@keyframes mo-shade" not in CSS  # the fade gave way to the dither
+
+
+def test_meters_step_and_the_week_chance_counts_up():
+    flat = CSS.replace(" ", "")
+    assert ".mo-in.pj-mbari{transform-origin:left;animation:mo-grow.6ssteps(12)both" in flat
+    assert ".pj-score" in MOTION_JS and "data-count" in MOTION_JS
+    shell = client.get("/demo/projection").text
+    url = re.search(r'hx-get="(/demo/projection/matchup\?team_key=[^"]+)"', shell).group(1)
+    page = client.get(url.replace("&amp;", "&")).text
+    assert re.search(r'data-count="(\d+)"[^>]*>\1%<', page)
 
 
 def test_draw_ins_get_their_stagger_indexes_from_the_templates():

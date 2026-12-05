@@ -18,7 +18,9 @@
     draw(root);
     [...root.querySelectorAll(".grid-panel")].filter(shown).slice(0, PANELS).forEach((panel, i) => {
       panel.style.setProperty("--mo-i", i);
-      panel.classList.add("mo-deal");
+      panel.classList.add("mo-deal", "mo-dith");
+      setTimeout(() => panel.classList.remove("mo-dith"), DITH_MS);
+      trace(panel, i);
       // Desktop rows and phone rows are both in the page (one is hidden); cascade each.
       for (const rows of [panel.querySelectorAll("tbody > tr:not(.pj-work)"), panel.querySelectorAll(".pg-row")]) {
         [...rows].filter(shown).slice(0, ROWS).forEach((row, j) => {
@@ -29,9 +31,27 @@
       }
     });
   }
+  // Trace: the card frame draws itself in steps as the panel lands. An SVG rect covers the
+  // hidden border (it sits just inside it, since the panel clips its children) and goes away
+  // once drawn.
+  const DITH_MS = 1600; // longest first-load dither (6 panels, 8 rows), then .mo-dith comes off
+  const TRACE_MS = 700;
+  const SVG = "http://www.w3.org/2000/svg";
+  function trace(panel, i) {
+    const svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("class", "mo-trace");
+    svg.setAttribute("aria-hidden", "true");
+    const rect = document.createElementNS(SVG, "rect");
+    for (const [k, v] of [["x", 0], ["y", 0], ["width", "100%"], ["height", "100%"], ["rx", 8], ["pathLength", 1]]) rect.setAttribute(k, v);
+    svg.appendChild(rect);
+    panel.classList.add("mo-tracing");
+    panel.appendChild(svg);
+    setTimeout(() => { svg.remove(); panel.classList.remove("mo-tracing"); }, i * 70 + TRACE_MS + 30);
+  }
+
   // Draw-ins: blocks whose charts draw themselves once (CSS under .mo-in). Off-screen blocks
   // wait, paused on their first frame, until they scroll into view.
-  const DRAW = ".you-g, .pj-strip, .pj-cmp, .ms-chart, .ms-heat";
+  const DRAW = ".you-g, .pj-score, .pj-strip, .pj-cmp, .ms-chart, .ms-heat";
   const DRAW_MS = 2600; // longer than the longest draw-in, then .mo-in comes off
   const seen = "IntersectionObserver" in window
     ? new IntersectionObserver((entries) => {
@@ -44,6 +64,7 @@
     : null;
   function start(block) {
     block.classList.remove("mo-wait");
+    for (const el of block.querySelectorAll("[data-count]")) count(el);
     setTimeout(() => block.classList.remove("mo-in"), DRAW_MS);
   }
   function draw(root) {
@@ -57,6 +78,37 @@
       block.classList.add("mo-in");
       if (seen) { block.classList.add("mo-wait"); seen.observe(block); } else start(block);
     }
+  }
+
+  // Count: a meter's number ticks up in the same 12 steps as its fill (data-count="62").
+  const STEPS = 12;
+  const COUNT_MS = 600;
+  function count(el) {
+    const to = Number(el.dataset.count);
+    if (!Number.isFinite(to)) return;
+    const text = el.textContent;
+    let n = 0;
+    el.setAttribute("aria-label", text.trim());
+    const tick = setInterval(() => {
+      n += 1;
+      el.textContent = n >= STEPS ? text : text.replace(String(to), String(Math.round((to * n) / STEPS)));
+      if (n >= STEPS) { clearInterval(tick); el.removeAttribute("aria-label"); }
+    }, COUNT_MS / STEPS);
+    el.textContent = text.replace(String(to), "0");
+  }
+
+  // Spinner: braille frames for every .mo-spin on the page (skeletons), only while any exist.
+  const FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
+  let spinning = null;
+  let frame = 0;
+  function spin() {
+    if (spinning || still() || !document.querySelector(".mo-spin")) return;
+    spinning = setInterval(() => {
+      const spins = document.querySelectorAll(".mo-spin");
+      if (!spins.length) { clearInterval(spinning); spinning = null; return; }
+      frame = (frame + 1) % FRAMES.length;
+      for (const el of spins) el.textContent = FRAMES[frame];
+    }, 80);
   }
 
   // Drop the classes once played, so nothing replays when Alpine re-shows an element.
@@ -134,6 +186,36 @@
     setTimeout(() => root.classList.remove("mo-reshade"), 400);
   }
 
+  // Scan: when a table repaints with different rows (another week, page or team), a line
+  // sweeps down each panel and every row appears as the line passes it.
+  const SCAN_MS = 650;
+  const tableRows = (el) => [...el.querySelectorAll("tbody > tr:not(.pj-work), .pg-row")].filter(shown);
+  function scan(root) {
+    const panels = [...root.querySelectorAll(".grid-panel")].filter(shown);
+    for (const panel of panels.length ? panels : [root]) {
+      const rows = tableRows(panel);
+      if (!rows.length) continue;
+      const box = panel.getBoundingClientRect();
+      const top = rows[0].getBoundingClientRect().top;
+      const span = Math.max(rows[rows.length - 1].getBoundingClientRect().bottom - top, 1);
+      const line = document.createElement("span");
+      line.className = "mo-scan";
+      line.setAttribute("aria-hidden", "true");
+      line.style.top = `${top - box.top - panel.clientTop}px`;
+      panel.classList.add("mo-scanning");
+      panel.appendChild(line);
+      line.animate([{ transform: "translateY(0)" }, { transform: `translateY(${span}px)` }],
+        { duration: SCAN_MS, easing: "linear" }).onfinish = () => {
+        line.remove();
+        panel.classList.remove("mo-scanning");
+      };
+      for (const row of rows) {
+        const at = ((row.getBoundingClientRect().top - top) / span) * SCAN_MS;
+        row.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 80, delay: at, fill: "backwards" });
+      }
+    }
+  }
+
   // A swap is "first content" when it replaces a skeleton or a panel with no rows yet.
   const isFirst = (target) =>
     !!target.querySelector('[data-testid="skeleton"]') || !target.querySelector("tbody > tr, .pg-row");
@@ -148,6 +230,7 @@
   document.addEventListener("htmx:afterSwap", (e) => {
     const t = e.detail.target;
     if (!t) return;
+    spin();
     if (t.dataset.moFirst === "1") deal(t);
     const before = snap.get(t);
     snap.delete(t);
@@ -159,7 +242,12 @@
       roll(el, from, to);
       if (el.hasAttribute("data-bump")) el.classList.add("mo-bump");
     }
-    if (t.dataset.moFirst !== "1" && before.rows.size) slideRows(t, before.rows);
+    if (t.dataset.moFirst !== "1") {
+      // Same players re-ranked: slide them. Different rows altogether: scan the new ones in.
+      const keys = [...t.querySelectorAll("[data-key]")].filter(shown).map((el) => el.dataset.key);
+      if (keys.some((k) => before.rows.has(k))) slideRows(t, before.rows);
+      else scan(t);
+    }
     // Moves icons stamp in when Week impact has just been switched on.
     const marks = [...t.querySelectorAll(".wv-mv")].filter(shown);
     if (marks.length && !before.moves) {
@@ -203,4 +291,5 @@
 
   deal(document.querySelector("body > main"));
   navGlide();
+  spin();
 })();
