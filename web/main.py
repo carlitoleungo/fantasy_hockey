@@ -19,6 +19,8 @@ from web.routes.auth import router as auth_router
 from web.routes.common import unknown_auth_shell_context
 from web.routes.health import router as health_router
 from web.routes.home import router as home_router
+from web.routes.moves import public_router as moves_public_router
+from web.routes.moves import router as moves_router
 from web.routes.overview import public_router as overview_public_router
 from web.routes.overview import router as overview_router
 from web.routes.projection import public_router as projection_public_router
@@ -101,5 +103,7 @@ app.include_router(waiver_public_router)
 app.include_router(waiver_router)
 app.include_router(projection_public_router)
 app.include_router(projection_router)
+app.include_router(moves_public_router)
+app.include_router(moves_router)
 app.include_router(season_public_router)
 app.include_router(season_router)

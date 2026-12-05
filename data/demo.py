@@ -14,7 +14,7 @@ needed because the demo snapshot is fixed.
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -145,6 +145,18 @@ def load_week_slates() -> dict[str, dict[str, list[str]]]:
     full = load_nightly_slate()
     today = DEMO_TODAY.isoformat()
     return {"full": full, "remaining": {d: t for d, t in full.items() if d >= today}}
+
+
+def load_next_week_slate() -> tuple[dict[str, list[str]], date, date]:
+    """(slate, start, end) for the week after the demo week. Demo counterpart of
+    data.schedule.get_week_slates(next week)["full"]: the snapshot has no next week,
+    so the demo week's real schedule is replayed seven days later."""
+    shift = timedelta(days=7)
+    slate = {
+        (date.fromisoformat(d) + shift).isoformat(): teams
+        for d, teams in load_nightly_slate().items()
+    }
+    return slate, DEMO_WEEK[0] + shift, DEMO_WEEK[1] + shift
 
 
 # ---------------------------------------------------------------------------

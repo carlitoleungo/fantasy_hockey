@@ -147,6 +147,14 @@ season's game key comes from `/game/{key}` (its season) then
 `/games;game_codes=nhl;seasons={season-1}`. Not yet checked against a live response
 (2026-12-05): if it fails, the projection falls back to position averages, not an error.
 
+### A player in an IR slot is `on_ir`; his `status` is separate
+
+`roster_slot` is where the manager put him (`IR+`, `BN`, `C`); `status` is Yahoo's injury
+code. A healthy player can sit in IR+ (`on_ir` true, status empty), and Projection then
+counts him as out. To plan bringing him back, copy him with `on_ir` false
+(`analysis.moves.roster_after`) rather than changing the roster dicts in place: the week
+inputs are memoised and shared.
+
 ### Season pools include games_played now
 
 Stat 0 (games played) rides along in the season pool response and is parsed since spec 050.

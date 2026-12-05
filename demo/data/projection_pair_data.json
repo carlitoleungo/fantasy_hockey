@@ -183,8 +183,9 @@
       "player_name": "Eetu Luostarinen",
       "team_abbr": "FLA",
       "display_position": "LW",
-      "roster_slot": null,
-      "status": ""
+      "roster_slot": "IR+",
+      "status": "",
+      "on_ir": true
     },
     {
       "player_key": "465.p.8291",

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 
 from analysis.matchup_sim import tally
+from analysis.moves import can_activate
 from analysis.outlook import paced_for_roster, player_marks
 from analysis.projection import (
     CLOSE_MARGIN,
@@ -200,6 +201,7 @@ def _live_matchup_inputs(session, league_key: str, my_team_key: str) -> dict:
         enabled_stats=enabled_stats,
         my_team_name=my_team_name,
         opponent_name=opponent_name,
+        opp_team_key=opponent_key,
         my_current=my_current,
         opp_current=opp_current,
         my_roster=my_roster,
@@ -216,11 +218,13 @@ def _live_matchup_inputs(session, league_key: str, my_team_key: str) -> dict:
     )
 
 
-def _matchup_impl(request: Request, session, league_key: str, my_team_key: str):
+def _matchup_impl(request: Request, session, league_key: str, my_team_key: str, mine: bool = False):
     inputs = _live_matchup_inputs(session, league_key, my_team_key)
     if not inputs.pop("has_matchup"):
         return templates.TemplateResponse(request, "projection/_matchup.html", {"has_matchup": False, **inputs})
-    return _render_matchup(request, **inputs, waiver_url="/waiver")
+    # The move planner only plans moves for the signed-in user's own team.
+    return _render_matchup(request, **inputs, waiver_url="/waiver",
+                           move_url="/api/projection/move" if mine else None)
 
 
 def schedule_kwargs(inputs: dict) -> dict:
@@ -365,6 +369,8 @@ def _render_matchup(
     games_played_week: dict | None = None,
     season_stats: dict | None = None,
     prev_stats: dict | None = None,
+    opp_team_key: str | None = None,
+    move_url: str | None = None,
 ):
     """Project both teams, tally categories, and render the matchup fragment.
 
@@ -513,6 +519,8 @@ def _render_matchup(
             "opp_breakdown": opp_breakdown,
             "marks": marks,
             "any_hot": any(m["player"] == "hot" for m in marks.values()),
+            "move_url": move_url,
+            "can_activate": {p["player_key"] for p in my_roster if can_activate(p)},
         },
     )
 
@@ -531,7 +539,8 @@ def projection_matchup(
     if not selected:
         return RedirectResponse("/projection", status_code=302)
     session = make_session(current_user.access_token)
-    return _matchup_impl(request, session, league_key, selected)
+    mine = selected == my_team_key(current_user, league_key)
+    return _matchup_impl(request, session, league_key, selected, mine=mine)
 
 
 # ---------------------------------------------------------------------------
@@ -561,7 +570,9 @@ def demo_projection_matchup(
     selected = team_key
     if not selected:
         return RedirectResponse("/demo/projection", status_code=302)
-    return _render_matchup(request, **demo_matchup_inputs(selected), waiver_url="/demo/waiver")
+    mine = (selected or demo_module.get_my_team_key()) == demo_module.get_my_team_key()
+    return _render_matchup(request, **demo_matchup_inputs(selected), waiver_url="/demo/waiver",
+                           move_url="/demo/api/projection/move" if mine else None)
 
 
 def demo_matchup_inputs(selected: str | None = None) -> dict:

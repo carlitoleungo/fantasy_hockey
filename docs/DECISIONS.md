@@ -240,6 +240,17 @@ and, if it needs more than a few sentences, a full entry in the history file.
   Shots and Hits (the only ones where "expect more" held up), never +/-. Player mark is ↘
   only. Top-half gate: across the page's pool on Waiver, across both rosters on Projection,
   the position average in the preview (one player has no pool).
+- **Move planner on Projection, option B** (Carlin, 2026-12-05). Activate (healthy player
+  in an IR slot) or tap one of my players to drop him; a sheet ranks every drop by the week
+  win chance after, for the rest of this week or next week. Picked over a free-form compare
+  tray and a whole-page "plan mode". The maths is `analysis.add_drop.compare_rosters`, shared
+  with the add/drop preview; `analysis/moves.py` builds the rosters. Players in IR slots aren't
+  offered as drops (dropping them frees no active spot).
+- **Next week's win chance costs ~3 Yahoo calls, only when asked** (Carlin OK'd, 2026-12-05).
+  Next week's scoreboard, the opponent's roster and their last-30 stats (season/last-season
+  totals go through the shared cache). Made only when the planner's Next week is opened and
+  memoised 10 minutes per copy (`web/routes/moves.py`). Games come from the NHL schedule.
+  The demo replays its week's schedule a week later against the same opponent.
 - **Season and last-season totals live in the shared cache** (Carlin, 2026-12-05).
   `ww_seasonstats__<scope>` refreshes daily; `ww_prevseasonstats__<prev game>_<scope>` never
   expires, since last season can't change. Only players missing from the file are fetched
