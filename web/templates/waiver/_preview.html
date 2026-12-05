@@ -1,0 +1,59 @@
+{# Add/drop preview sheet (Waiver Wire). Swapped into #pv-body; x-init opens the sheet.
+   docs/design-system.md "Add/drop preview". #}
+{% from "_components.html" import icon, pos_chips %}
+{% macro pct(p) -%}{% if p is none %}–{% else %}{{ "%.0f" | format(p * 100) }}%{% endif %}{%- endmacro %}
+{% macro num(stat, v) -%}{% if v is none or v != v %}–{% elif is_rate_stat(stat) %}{{ "%.2f" | format(v) }}{% else %}{{ "%.1f" | format(v) }}{% endif %}{%- endmacro %}
+<div class="pv" x-init="open = true" data-testid="add-drop-preview">
+  <div class="pv-head">
+    <span class="label-cond text-[11px] text-muted">Preview this week</span>
+    <button type="button" class="pv-x" @click="open = false" aria-label="Close preview">×</button>
+  </div>
+  {% if not available %}
+    <p class="text-sm text-muted">Can't preview {{ add.player_name or "this player" }} right now: it needs this week's matchup and his last-30-day stats.</p>
+  {% else %}
+    {% set d = result.week_after - result.week_before if result.week_after is not none and result.week_before is not none else none %}
+    <form class="pv-swap" hx-get="{{ preview_url }}" hx-target="#pv-body" hx-trigger="change">
+      {% for k, v in [("player_key", add.player_key), ("name", add.player_name), ("team", add.team_abbr), ("pos", add.display_position), ("status", add.status)] %}
+        <input type="hidden" name="{{ k }}" value="{{ v }}">
+      {% endfor %}
+      <div class="pv-pick">
+        <span class="label-cond text-[10.5px] text-muted">Add</span>
+        <span class="pv-name">{{ add.player_name }}</span>
+        <span class="pv-meta">{{ pos_chips(add.display_position) }} {{ add.team_abbr }} · {{ add_games }} game{{ "" if add_games == 1 else "s" }} left</span>
+      </div>
+      <span class="pv-for label-cond text-[10.5px] text-muted">for</span>
+      <label class="pv-pick pv-drop">
+        <span class="label-cond text-[10.5px] text-muted">Drop</span>
+        <select name="drop" class="pv-select" aria-label="Player to drop">
+          {% for c in candidates %}
+            <option value="{{ c.player_key }}"{% if c.player_key == drop_key %} selected{% endif %}>{{ c.player_name }} · {{ pct(c.week_after) }}{% if c.out %} · out{% endif %}{% if c.player_key == best_key %} · best{% endif %}</option>
+          {% endfor %}
+        </select>
+        <span class="pv-meta">Week win chance after each swap, best first</span>
+      </label>
+    </form>
+    <div class="pv-week" data-week-before="{{ result.week_before }}" data-week-after="{{ result.week_after }}">
+      <span class="label-cond text-[11px] text-muted">Week</span>
+      <b>{{ pct(result.week_before) }}</b><span class="text-muted">→</span><b>{{ pct(result.week_after) }}</b>
+      {% if d is not none %}<span class="pv-d {{ 'up' if d > 0.005 else ('dn' if d < -0.005 else 'z') }}">{{ "%+.0f" | format(d * 100) }}</span>{% endif %}
+    </div>
+    <div class="pv-rows">
+      {% for r in result.rows %}
+        {% set dc = (r.chance_after or 0) - (r.chance_before or 0) %}
+        {% set tone = 'up' if dc > 0.005 else ('dn' if dc < -0.005 else 'z') %}
+        <div class="pv-row{% if r.changed %} pv-changed{% endif %}">
+          <span class="pv-c" title="{{ r.stat }}">{{ stat_abbrev.get(r.stat, r.stat) }}</span>
+          <span class="pv-v">{{ num(r.stat, r.before) }} → <b>{{ num(r.stat, r.after) }}</b></span>
+          {% set ad = r.delta | abs %}
+          <span class="pv-dl {{ tone }}">{% if ad < (0.005 if is_rate_stat(r.stat) else 0.05) %}0{% elif is_rate_stat(r.stat) %}{{ "%+.2f" | format(r.delta) }}{% else %}{{ "%+.1f" | format(r.delta) }}{% endif %}</span>
+          <span class="pv-lv">{% if r.level_after %}<span class="lv lv-{{ r.level_after.key if r.changed else 'long' }}" title="{{ r.level_after.label }}{% if r.changed %}, was {{ r.level_before.label | lower }}{% endif %}">{{ icon(r.level_after.icon, r.level_after.label) }}</span>{% endif %}</span>
+        </div>
+      {% endfor %}
+    </div>
+    <p class="pv-note">Projected end-of-week totals vs {{ opponent_name }}. Coloured icons changed level. Counts all {{ add_games }} of his games left; what the drop already banked stays.</p>
+  {% endif %}
+  <div class="pv-cta">
+    {% if yahoo_url %}<a class="btn btn-primary" href="{{ yahoo_url }}" target="_blank" rel="noopener">Open Yahoo ↗</a>{% endif %}
+    <button type="button" class="btn" @click="open = false">Close</button>
+  </div>
+</div>

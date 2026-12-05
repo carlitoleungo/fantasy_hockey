@@ -534,7 +534,7 @@ def test_waiver_post_season_shows_games_remaining(ctx):
     assert response.status_code == 200
     assert ">GR<" in body
     assert ">GP<" not in body
-    assert "3 left" in body  # phone layout
+    assert 'data-testid="week-strip"' in body  # phone layout: week strip instead of "3 left"
 
 
 def test_week_dates_are_fetched_once_per_day(ctx):
@@ -1026,7 +1026,7 @@ def test_demo_waiver_phone_layout_puts_every_stat_on_one_line(ctx):
     # Desktop table is hidden on phones; the phone grid is hidden on desktop.
     assert 'class="hidden md:block overflow-x-auto"' in html
     assert 'class="md:hidden" style="--n: 2"' in html
-    assert html.count('class="pg-row"') == 5
+    assert html.count('class="pg-row pv-tap"') == 5
     assert html.count('class="pg-cells"') == 5
     # Multi-position players get one chip per position, in both layouts.
     assert html.count('<span class="pchip pchip-C">C</span>') == 5 * 2

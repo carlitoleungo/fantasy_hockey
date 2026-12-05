@@ -5,12 +5,13 @@ from datetime import date
 
 import pandas as pd
 import requests
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import RedirectResponse
 
-from analysis.off_nights import off_night_games, off_nights
+from analysis.off_nights import off_night_games, off_nights, week_strip
 from analysis.projection import is_rate_stat
 from analysis.team_scores import stat_columns
+from analysis.add_drop import drop_candidates, swap_preview
 from analysis.win_chance import move_level
 from analysis.waiver_ranking import (
     filter_by_position,
@@ -25,7 +26,7 @@ from data.client import get_league_settings, get_stat_categories
 from data.leagues import get_league_name
 from data.matchups import get_cached_matchups, get_matchups
 from data.players import fetch_lastmonth_batch, fetch_season_pool
-from data.schedule import count_games, get_week_slates, to_nhl_abbr
+from data.schedule import count_games, get_remaining_games, get_week_slates, to_nhl_abbr
 from data.scoreboard import get_current_matchup
 from db.connection import db_dep
 from web.middleware.session import CurrentUser, require_user
@@ -146,21 +147,31 @@ def _merge_pool(existing: pd.DataFrame, new_rows: pd.DataFrame) -> pd.DataFrame:
 # they're fetched only while the Moves switch is on and kept for 10 minutes
 # (Carlin, 2026-12-04). In memory is safe: one worker (CLAUDE.md rule 5).
 _MOVES_TTL_SECONDS = 600
-_week_projection_cache: dict[tuple[str, str], tuple[float, dict | None]] = {}
+# (league, team) -> (fetched at, matchup inputs or None, week projection or None)
+_week_projection_cache: dict[tuple[str, str], tuple[float, dict | None, dict | None]] = {}
 
 
-def _cached_week_projection(session, league_key: str, team_key: str) -> dict | None:
+def _cached_week(session, league_key: str, team_key: str) -> tuple[dict | None, dict | None]:
+    """This week's matchup inputs and projection for my team, cached 10 minutes.
+    Shared by the move icons and the add/drop preview."""
     key = (league_key, team_key)
     hit = _week_projection_cache.get(key)
     if hit and time.time() - hit[0] < _MOVES_TTL_SECONDS:
-        return hit[1]
+        return hit[1], hit[2]
     try:
-        proj = week_projection(_live_matchup_inputs(session, league_key, team_key))
+        inputs = _live_matchup_inputs(session, league_key, team_key)
+        proj = week_projection(inputs)
     except (requests.RequestException, ValueError, KeyError):
         logger.warning("week projection unavailable for %s", league_key, exc_info=True)
-        return None
-    _week_projection_cache[key] = (time.time(), proj)
-    return proj
+        return None, None
+    if not inputs.get("has_matchup", True):
+        inputs = None
+    _week_projection_cache[key] = (time.time(), inputs, proj)
+    return inputs, proj
+
+
+def _cached_week_projection(session, league_key: str, team_key: str) -> dict | None:
+    return _cached_week(session, league_key, team_key)[1]
 
 
 def _page_moves(page_df: pd.DataFrame, stats: list[str], proj: dict | None) -> dict:
@@ -318,11 +329,18 @@ def _waiver_post_impl(
             logger.warning("games remaining unavailable for %s", league_key, exc_info=True)
             slates = None
     off_night_map: dict = {}
+    strips: dict = {}
     if slates is not None and team_abbrs:
         games_remaining_map = count_games(team_abbrs, slates["remaining"])
         nights = off_nights(slates["full"], week[0], week[1])
         off_night_map = {
             abbr: off_night_games(to_nhl_abbr(abbr), slates["remaining"], nights)
+            for abbr in team_abbrs
+        }
+        # Week strip per NHL team: same slate, no extra calls.
+        today = demo_module.DEMO_TODAY if demo else date.today()
+        strips = {
+            abbr: week_strip(to_nhl_abbr(abbr), slates["full"], nights, week[0], week[1], today)
             for abbr in team_abbrs
         }
 
@@ -410,6 +428,8 @@ def _waiver_post_impl(
             "moves_on": moves,
             "moves_need_rest_of_week": moves_need_rest_of_week,
             "moves": page_moves,
+            "strips": strips,
+            "preview_url": "/demo/api/waiver/preview" if demo else "/api/waiver/preview",
         },
     )
 
@@ -459,3 +479,149 @@ def demo_waiver_players(
         demo=True, moves=bool(moves),
         week_projection_fn=lambda: week_projection(demo_matchup_inputs()),
     )
+
+
+# ---------------------------------------------------------------------------
+# Add/drop preview (round 6, Carlin 2026-12-04): tap a player, pick a drop, see this
+# week's totals and win chances before and after. Uses the same cached week inputs
+# as the move icons.
+# ---------------------------------------------------------------------------
+
+def _lastmonth_row(row: dict) -> dict:
+    """A last-30 pool row as project_team_stats wants it: stat -> value, NaN dropped."""
+    return {k: v for k, v in row.items() if k != "player_key" and v is not None and v == v}
+
+
+def _preview_impl(
+    request: Request,
+    *,
+    inputs: dict | None,
+    proj: dict | None,
+    add: dict,
+    add_lastmonth: dict | None,
+    add_games: int | None,
+    drop: str | None,
+    preview_url: str,
+    yahoo_url: str | None,
+):
+    ctx = {"add": add, "preview_url": preview_url, "yahoo_url": yahoo_url, "available": False}
+    if inputs is None or proj is None or not add_lastmonth or add_games is None:
+        return templates.TemplateResponse(request, "waiver/_preview.html", ctx)
+    games_remaining = {**inputs["games_remaining"], add["team_abbr"]: add_games}
+    kwargs = dict(
+        my_current=inputs["my_current"],
+        theirs=proj["theirs"],
+        lastmonth_stats=inputs["lastmonth_stats"],
+        games_remaining=games_remaining,
+        stat_categories=inputs["stat_categories"],
+        swing=proj["swing"],
+        days=proj["days"],
+        lower=proj["lower"],
+        add=add,
+        add_lastmonth=add_lastmonth,
+    )
+    roster = [p for p in inputs["my_roster"] if p["player_key"] != add["player_key"]]
+    candidates = drop_candidates(roster, **kwargs)
+    keys = [c["player_key"] for c in candidates]
+    if not candidates:
+        return templates.TemplateResponse(request, "waiver/_preview.html", ctx)
+    drop_key = drop if drop in keys else keys[0]
+    result = swap_preview(my_roster=roster, drop_key=drop_key, **kwargs)
+    abbrev = {**_STAT_FALLBACK_ABBREV,
+              **{c["stat_name"]: c["abbreviation"] for c in inputs["stat_categories"] if c.get("abbreviation")}}
+    ctx.update(
+        available=True,
+        candidates=candidates,
+        drop_key=drop_key,
+        best_key=keys[0],
+        result=result,
+        add_games=add_games,
+        opponent_name=inputs.get("opponent_name", ""),
+        stat_abbrev=abbrev,
+        is_rate_stat=is_rate_stat,
+    )
+    return templates.TemplateResponse(request, "waiver/_preview.html", ctx)
+
+
+def _add_from_query(player_key: str, name: str, team: str, pos: str, status: str) -> dict:
+    return {"player_key": player_key, "player_name": name, "team_abbr": team,
+            "display_position": pos, "status": status, "roster_slot": "BN"}
+
+
+@router.get("/api/waiver/preview")
+def waiver_preview(
+    request: Request,
+    player_key: str = Query(...),
+    name: str = Query(""),
+    team: str = Query(""),
+    pos: str = Query(""),
+    status: str = Query(""),
+    drop: str | None = Query(None),
+    current_user: CurrentUser = Depends(require_user),
+    db=Depends(db_dep),
+):
+    league_key = get_league_key(db, current_user.session_id)
+    if not league_key:
+        return RedirectResponse("/", status_code=302)
+    session = make_session(current_user.access_token)
+    add = _add_from_query(player_key, name, team, pos, status)
+    team_key = my_team_key(current_user, league_key)
+    inputs, proj = _cached_week(session, league_key, team_key) if team_key else (None, None)
+    add_lm = None
+    add_games = None
+    if inputs is not None:
+        id_to_name = {c["stat_id"]: c["stat_name"] for c in inputs["stat_categories"] if c["is_enabled"]}
+        scope = cache.lastmonth_scope(id_to_name)
+        cached = cache.read_lastmonth_cache(scope)
+        if cached is not None and not cached.empty and player_key in set(cached["player_key"]):
+            add_lm = _lastmonth_row(cached[cached["player_key"] == player_key].iloc[0].to_dict())
+        else:
+            # Not in the shared last-30 cache yet: one call for this player, then cached.
+            try:
+                fetched = fetch_lastmonth_batch(session, [player_key], id_to_name)
+            except (requests.RequestException, ValueError, KeyError):
+                logger.warning("last-30 stats unavailable for %s", player_key, exc_info=True)
+                fetched = pd.DataFrame()
+            if not fetched.empty:
+                cache.upsert_lastmonth_cache(scope, fetched)
+                add_lm = _lastmonth_row(fetched.iloc[0].to_dict())
+        add_games = inputs["games_remaining"].get(team)
+        if add_games is None and team:
+            try:
+                week_end = date.fromisoformat(inputs["week_end"])
+                from_date = max(date.today(), date.fromisoformat(inputs["week_start"]))
+                add_games = get_remaining_games([team], from_date, week_end).get(team, 0)
+            except (requests.RequestException, ValueError, KeyError):
+                add_games = None
+    league_id = league_key.split(".l.")[-1]
+    return _preview_impl(
+        request, inputs=inputs, proj=proj, add=add, add_lastmonth=add_lm, add_games=add_games,
+        drop=drop, preview_url="/api/waiver/preview",
+        yahoo_url=f"https://hockey.fantasysports.yahoo.com/hockey/{league_id}",
+    )
+
+
+@public_router.get("/demo/api/waiver/preview")
+def demo_waiver_preview(
+    request: Request,
+    player_key: str = Query(...),
+    name: str = Query(""),
+    team: str = Query(""),
+    pos: str = Query(""),
+    status: str = Query(""),
+    drop: str | None = Query(None),
+):
+    inputs = demo_matchup_inputs()
+    proj = week_projection(inputs)
+    lm = demo_module.load_lastmonth_pool()
+    hit = lm[lm["player_key"] == player_key]
+    add_lm = _lastmonth_row(hit.iloc[0].to_dict()) if not hit.empty else None
+    add_games = inputs["games_remaining"].get(team)
+    if add_games is None and team:
+        add_games = count_games([team], demo_module.load_week_slates()["remaining"]).get(team, 0)
+    return _preview_impl(
+        request, inputs=inputs, proj=proj, add=_add_from_query(player_key, name, team, pos, status),
+        add_lastmonth=add_lm, add_games=add_games, drop=drop,
+        preview_url="/demo/api/waiver/preview", yahoo_url=None,
+    )
+

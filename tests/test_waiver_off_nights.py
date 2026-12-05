@@ -67,7 +67,7 @@ def _post(client, slates=SLATES, period="Season", **extra):
 
 
 def _row(body: str, name: str) -> str:
-    return re.search(rf"<tr>(?:(?!</tr>).)*{name}(?:(?!</tr>).)*</tr>", body, re.S).group(0)
+    return re.search(rf"<tr[^>]*>(?:(?!</tr>).)*{name}(?:(?!</tr>).)*</tr>", body, re.S).group(0)
 
 
 def _cells(row_html: str) -> list[str]:
@@ -82,11 +82,11 @@ def test_off_column_counts_remaining_games_on_off_nights(ctx):
 
     assert re.search(r">GR</th>\s*<th[^>]*>OFF</th>", body)
     tor, edm, unknown = _cells(_row(body, "Player 0")), _cells(_row(body, "Player 1")), _cells(_row(body, "Player 2"))
-    # [pos, name, elig, status, GR, OFF, Goals]
-    assert tor[4:6] == ["3", "2"]   # Mon and Wed are off-nights
-    assert edm[4:6] == ["2", "0"]   # busy nights only
-    assert unknown[4:6] == ["0", "0"]
-    assert "2 off" in body  # phone layout
+    # [pos, name, elig, status, week strip, GR, OFF, Goals]
+    assert tor[5:7] == ["3", "2"]   # Mon and Wed are off-nights
+    assert edm[5:7] == ["2", "0"]   # busy nights only
+    assert unknown[5:7] == ["0", "0"]
+    assert '<i class="g o' in body  # off-night games marked in the week strip
 
 
 def test_off_column_shows_in_last_30_days_too(ctx):
@@ -118,7 +118,7 @@ def test_off_season_empty_slate_still_renders(ctx):
     response = _post(client, slates={"full": {}, "remaining": {}})
 
     assert response.status_code == 200
-    assert _cells(_row(response.text, "Player 0"))[4:6] == ["0", "0"]
+    assert _cells(_row(response.text, "Player 0"))[5:7] == ["0", "0"]
 
 
 def test_demo_off_column_uses_the_demo_slate(ctx):
