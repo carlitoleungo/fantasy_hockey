@@ -1,4 +1,5 @@
-{# You card: where the signed-in team stands in the league, season to date.
+{# You card: where the signed-in team stands in the league, season to date or (Week view,
+   you.single_week) in one week: percentiles on that week's totals, that week's all-play.
    Left: percentile per category (dot = position among the other teams, 50 = league middle).
    Right: all-play record, one column per completed week (won / tied / lost against each team). #}
 {% from "overview/_macros.html" import season_value %}
@@ -19,8 +20,8 @@
     {% endfor %}
   </div>
 {%- endmacro %}
-<section class="grid-panel" aria-label="Your season">
-  {{ card_bar("You · " ~ you.team, you.position) }}
+<section class="grid-panel" aria-label="{{ 'Your week' if you.single_week else 'Your season' }}">
+  {{ card_bar("You · " ~ you.team, ("Wk " ~ you.weeks[0].week ~ " · " if you.single_week else "") ~ you.position, numbered=not you.single_week) }}
   <div class="you-g">
     <div>
       <span class="you-lab">Percentile in league</span>
@@ -30,11 +31,18 @@
       </div>
     </div>
     <div class="flex flex-col gap-2.5">
-      <span class="you-lab mb-0" title="Every week against every team, not just your opponent">All-play</span>
+      <span class="you-lab mb-0" title="{{ 'This week against every team' if you.single_week else 'Every week against every team' }}, not just your opponent">All-play{{ ' · this week' if you.single_week }}</span>
       <div class="flex items-baseline gap-2.5">
         <span class="ap-big">{{ you.ap_w }}–{{ you.ap_l }}–{{ you.ap_t }}</span>
         <span class="font-mono text-xs text-muted">{{ you.ap_position_label }}</span>
       </div>
+      {% if you.single_week %}
+      <div class="ap-row" style="--n: {{ you.ap_w + you.ap_l + you.ap_t }}" role="img" aria-label="Against each other team this week: {{ you.ap_w }} won, {{ you.ap_t }} tied, {{ you.ap_l }} lost">
+        {%- for _ in range(you.ap_w) %}<i class="w"></i>{% endfor -%}
+        {%- for _ in range(you.ap_t) %}<i class="t"></i>{% endfor -%}
+        {%- for _ in range(you.ap_l) %}<i class="l"></i>{% endfor -%}
+      </div>
+      {% else %}
       <div style="--w: {{ you.weeks | length }}">
         <div class="ap-g" role="img" aria-label="All-play results by week">
           {% for wk in you.weeks %}
@@ -47,6 +55,7 @@
         </div>
         <div class="ap-wk" aria-hidden="true">{% for wk in you.weeks %}<span>{{ wk.week }}</span>{% endfor %}</div>
       </div>
+      {% endif %}
       <span class="ap-key"><i class="w"></i><span>won</span><i class="t"></i><span>tied</span><i class="l"></i><span>lost</span></span>
     </div>
   </div>

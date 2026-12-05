@@ -1,0 +1,53 @@
+{# My season, on the Overview's Season view: weekly rank line and rank by category.
+   Context: `ms` from web.routes.season.my_season_context. #}
+{% from "_components.html" import card_bar %}
+{% macro arrow(t) -%}
+  {%- if t > 0 %}<span class="mv mv-up" title="Better over the last 4 weeks">▲</span>
+  {%- elif t < 0 %}<span class="mv mv-dn" title="Worse over the last 4 weeks">▼</span>
+  {%- else %}<span class="mv ms-flat" title="About the same">–</span>{% endif -%}
+{%- endmacro %}
+
+{% macro rank_svg(c, cls) %}
+  <svg class="ms-chart {{ cls }}" viewBox="0 0 {{ c.width }} {{ c.height }}" role="img" aria-label="Weekly rank, week {{ ms.weeks[0] }} to {{ ms.weeks[-1] }}">
+    {% for b in c.bands %}<rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" fill="var(--{{ b.fill }})"/>{% endfor %}
+    {% for t in c.ticks %}<text x="{{ c.label_x }}" y="{{ t.y }}" text-anchor="end">{{ t.label }}</text>{% endfor %}
+    <path d="{{ c.path }}" fill="none" stroke="var(--strong)" stroke-width="2.2"/>
+    {% for p in c.points %}
+      <circle cx="{{ p.x }}" cy="{{ p.y }}" r="{{ 7 if p.last else 4 }}" fill="var(--{{ 'accent' if p.last else 'strong' }})" stroke="var(--panel)" stroke-width="2"><title>Week {{ p.week }}: {{ p.rank }} of {{ ms.n_teams }}</title></circle>
+      {% if p.label %}<text x="{{ p.x }}" y="{{ c.label_y }}" text-anchor="middle">{{ p.week }}</text>{% endif %}
+    {% endfor %}
+  </svg>
+{% endmacro %}
+
+<div id="my-season" class="flex flex-col gap-4 scroll-mt-4">
+<section class="grid-panel" aria-label="Your weekly rank">
+      {{ card_bar("Your weekly rank", "Wk " ~ ms.weeks[0] ~ "–" ~ ms.weeks[-1], numbered=false) }}
+      <div class="px-3 pt-3 pb-2">
+        {{ rank_svg(ms.chart, "hidden md:block") }}
+        {{ rank_svg(ms.chart_phone, "md:hidden") }}
+      </div>
+    </section>
+
+    <section class="grid-panel" aria-label="Rank by category">
+      {{ card_bar("Your rank by category", "Wk " ~ ms.weeks[0] ~ "–" ~ ms.weeks[-1], numbered=false) }}
+      <div class="ms-heat" style="--w: {{ ms.weeks | length }}; --wp: {{ ms.weeks[ms.phone_from:] | length }}">
+        <span></span>
+        {% for w in ms.weeks %}<span class="ms-cl{% if loop.index0 < ms.phone_from %} ms-old{% endif %}">{{ w }}</span>{% endfor %}
+        <span></span>
+
+        <span class="ms-rl">All</span>
+        {% for c in ms.overall %}<span class="ms-ov{% if loop.index0 < ms.phone_from %} ms-old{% endif %}"><span class="pos{% if c.shade == 4 %} pos-top{% endif %}">{{ c.rank }}</span></span>{% endfor %}
+        <span class="ms-tr">{{ arrow(ms.overall_trend) }}</span>
+
+        {% for r in ms.rows %}
+          <span class="ms-rl" title="{{ r.stat }}">{{ r.abbr }}</span>
+          {% for c in r.cells %}<span class="ms-hc{% if c.shade %} s{{ c.shade }}{% endif %}{% if loop.index0 < ms.phone_from %} ms-old{% endif %}">{{ c.rank if c.rank is not none else "—" }}</span>{% endfor %}
+          <span class="ms-tr">{{ arrow(r.trend) }}</span>
+        {% endfor %}
+      </div>
+      <div class="grid-bar border-t border-line">
+        <span class="legend" aria-label="Cell shading: darker ranks higher in the league">worse <i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i> better</span>
+        <span>Your rank among {{ ms.n_teams }} teams each week · ▲▼ last 4 weeks vs before</span>
+      </div>
+    </section>
+</div>
