@@ -128,7 +128,32 @@ copied from `@fontsource` by `web/styles/copy-fonts.mjs`.
 | **Landing** (logged out, `/`) | Two columns on desktop, stacked on phone: accent condensed eyebrow, 28/34 px headline, Log in with Yahoo (primary) and Try the demo, a mono "read-only" line. Beside it, a real slice of the demo Waiver Wire (top 5 skaters, last 30 days, G + A + PPP, shaded) that links to `/demo/waiver`. Below, three `.feature` cards (Leaderboard, Waiver Wire, Projection), each linking to its demo page. |
 | **League picker** (signed in, `/`) | A grid panel listing this season's leagues as `.league-row`s: name (sans 600 15 px), then a mono meta line `12 teams · week 9 · H2H` (em dash when Yahoo leaves a value out). Selected row = `--accent-soft` fill, "✓ Selected" in accent condensed caps and an **Open →** primary button to `/overview`; other rows get a secondary **Select**, which saves the league and goes to `/overview`. A single league gets a primary **Open →**. No leagues = panel with a sentence, **Log out and switch account** and **Try the demo**. The app bar's league chip links back here (signed in only). |
 | **Notice** | `.notice`: `--accent-soft` panel with an accent border and a × to dismiss (Alpine). Used for "You have been logged out." |
-| **Empty / loading** | Empty: plain sentence in `--muted` inside the grid panel. Loading: a 3 px accent bar slides along the top of the window while a page or an htmx panel loads (`.nav-progress`, toggled by `is-loading` on `<html>` from base.html). A panel that loads after the page shows `skeleton(title, rows)` from `_components.html`: the card bar plus shimmering `.skel` rows. `main` fades in over 180 ms. No animation under `prefers-reduced-motion`. |
+| **Empty / loading** | Empty: plain sentence in `--muted` inside the grid panel. Loading: an accent puck with a short trail slides along the top of the window while a page or an htmx panel loads (`.nav-progress`, toggled by `is-loading` on `<html>` from base.html). A panel that loads after the page shows `skeleton(title, rows)` from `_components.html`: the card bar plus `.skel` rows with a Zamboni pass (a light band with an accent edge sweeping back and forth). See "Motion". |
+
+## Motion
+
+Picked by the owner on 2026-12-05 from live mockups (https://claude.ai/artifact/CXLdvHCLRShvYVyjh5rYVq).
+Motion explains a change: entrances run on first load only; a filter change moves what changed
+instead of replaying the entrance. CSS is the "motion" block in `app.css`; the little JS is
+`web/static/motion.js`, loaded un-deferred at the end of `<body>` so first-load classes are on
+before the first paint.
+
+| Piece | Spec |
+|---|---|
+| **Deal** | On first load, and when a panel first replaces a skeleton or an empty prompt, up to 6 visible `.grid-panel`s drop in like dealt cards (10 px + a −0.5° tilt, 300 ms, 70 ms apart), then their first 8 rows fade up 28 ms apart (`.mo-deal`, `.mo-row`). Never on a filter change. |
+| **Presses** | Chips, segments and the Week impact toggle scale to .95 while pressed; buttons, pager and stepper buttons sink 1 px. 80 ms. |
+| **Sheets** | Phone sheets (filters, add/drop) rise with a small overshoot (340 ms, `cubic-bezier(.32,1.3,.5,1)`); the desktop preview card pops in (220 ms); scrims fade (180 ms). They close instantly. |
+| **Nav underline** | Desktop: one `.nav-ul` under the current page (links carry `data-nav-page`, the current one `aria-current="page"`) that glides to the tapped page while it loads. |
+| **Loading** | Puck bar and Zamboni skeletons, see "Empty / loading". |
+| **Draw-ins** | Charts draw themselves once, the first time they are on screen (`.mo-in` on the block, paused by `.mo-wait` until an IntersectionObserver sees it, removed after 2.6 s so nothing replays). You card: percentile fill grows and the dot slides out from the 50 line; all-play boxes stack up week by week. Projection: category tiles flip face-up (32 ms apart), targets pulse once; likely-gap bands grow out of the centre line and dots slide to the margin. My season: the rank line draws (1 s), weekly dots pop on, the latest week pings twice; heat-grid cells shade in a week-column at a time. Waiver Wire: week-strip boxes pop on left to right, row after row. Stagger indexes (`--mo-k`, `--mo-j`) are set in the templates. |
+| **The working** | Opening a Projection row's working types it out: the player lines top to bottom, then the sum left to right (`clip-path` steps). Every time it opens. |
+| **Number roll** | A number that changes across an htmx swap rolls like an odometer from old to new, rightmost digit first (560 ms): Waiver count and "No." box, the add/drop preview's week chance, deltas and category totals, Projection's scoreboard, week chance and Win % when you switch team. Name an element with `data-roll="name"` (unique within its swap target) to opt in; `data-bump` also pops it once. The element gets its plain text back afterwards. |
+| **Rows slide** | On a Waiver Wire filter change, rows still on the page slide from their old place to their new one (FLIP, 320 ms, keyed by `data-key`), new rows fade in, and shaded cells fade into their new shade. |
+| **Moves stamp** | When Week impact is switched on, its icons stamp into the cells one after another (70 ms apart, first 12) and the legend fades in. |
+| **Reduced motion** | `prefers-reduced-motion: reduce` sets every animation and transition to 0 s, so things land on their end state; the loading bar is a plain static line and the JS adds nothing. |
+
+Rules: animate only transform, opacity and clip; stagger at most 8 rows; no 3D on long lists;
+presses ≤ 120 ms, sheets ≤ 340 ms, draw-ins ≤ 600 ms; nothing blocks input.
 
 ## Wiring
 

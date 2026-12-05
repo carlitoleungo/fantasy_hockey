@@ -23,4 +23,5 @@ def test_vendored_scripts_are_served():
     for src in re.findall(r'<script[^>]*src="([^"]+)"', body):
         response = client.get(src)
         assert response.status_code == 200, src
-        assert len(response.content) > 10_000, src
+        if "/vendor/" in src:
+            assert len(response.content) > 10_000, src

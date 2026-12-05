@@ -42,9 +42,9 @@
 <p class="mb-3 text-sm text-muted border border-line bg-panel rounded px-3 py-2">Week impact works on <b>Rest of week</b> numbers: switch the period back to see which pickups lift your categories.</p>
 {% endif %}
 <div class="grid-panel">
-  {{ card_bar("Waiver Wire", total_rows) }}
+  {{ card_bar("Waiver Wire", total_rows, roll="wv-no") }}
   <div class="grid-bar border-b border-line">
-    <span><b>{{ total_rows }}</b> available · stats: <b>{{ period_label }}</b></span>
+    <span><b data-roll="wv-total">{{ total_rows }}</b> available · stats: <b>{{ period_label }}</b></span>
     {% if strips %}
       <span class="wk-key" aria-hidden="true"><span class="wk"><i class="g">M</i></span> game <span class="wk"><i class="g o">T</i></span> off-night <span class="wk"><i class="t">W</i></span> today</span>
     {% endif %}
@@ -97,7 +97,7 @@
           {% set row_shades = shades.get(idx, {}) %}
           {% set row_moves = moves.get(idx, {}) %}
           {% set mark = marks.get(row.get("player_key")) %}
-          <tr{% if preview_url %} class="pv-tap"{% endif %}{{ preview_attrs(row) }}>
+          <tr{% if preview_url %} class="pv-tap"{% endif %} data-key="{{ row.get('player_key', '') }}"{{ preview_attrs(row) }}>
             <td class="l"><span class="pos{% if rank == 1 %} pos-top{% endif %}">{{ rank }}</span></td>
             <td class="l sticky-col">
               <span class="font-sans font-semibold text-sm text-strong">{{ row.get("player_name", "") }}</span>
@@ -147,7 +147,7 @@
       {% set row_shades = shades.get(idx, {}) %}
       {% set row_moves = moves.get(idx, {}) %}
       {% set mark = marks.get(row.get("player_key")) %}
-      <div class="pg-row{% if preview_url %} pv-tap{% endif %}"{{ preview_attrs(row) }}>
+      <div class="pg-row{% if preview_url %} pv-tap{% endif %}" data-key="{{ row.get('player_key', '') }}"{{ preview_attrs(row) }}>
         <div class="pg-top">
           <span class="pos{% if rank == 1 %} pos-top{% endif %}">{{ rank }}</span>
           <span class="pg-name font-semibold text-[13.5px] text-strong">{{ row.get("player_name", "") }}</span>{{ trend_mark(mark) }}
