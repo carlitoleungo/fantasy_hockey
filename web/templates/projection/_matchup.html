@@ -25,20 +25,20 @@
     {{ card_bar("Week " ~ current_week ~ " · " ~ week_range, (today_label ~ " · " ~ days_left ~ (" day left" if days_left == 1 else " days left")) if days_left else none, numbered=false) }}
     <div class="pj-score">
       <div class="pj-side">
-        <span class="pj-big" data-side="me">{{ v.my_wins }}</span>
+        <span data-roll="pj-me-{{ key }}" class="pj-big" data-side="me">{{ v.my_wins }}</span>
         <span class="pj-tn" title="{{ my_team_name }}">{{ my_team_name }}</span>
       </div>
       <div class="pj-meter">
         {% if v.week_chance is not none %}
           {% set wc = (v.week_chance * 100) | round | int %}
-          <span class="pj-pct" data-week-chance="{{ wc }}">{{ wc }}%</span>
+          <span class="pj-pct" data-week-chance="{{ wc }}" data-roll="pj-pct-{{ key }}">{{ wc }}%</span>
           <span class="pj-mbar" aria-hidden="true"><i style="width: {{ wc }}%"></i></span>
           <span class="pj-ml">chance to win</span>
         {% endif %}
         {% if v.ties %}<span class="pj-ml">{{ v.ties }} tied</span>{% endif %}
       </div>
       <div class="pj-side pj-side-r">
-        <span class="pj-big pj-big-opp" data-side="opp">{{ v.opp_wins }}</span>
+        <span data-roll="pj-opp-{{ key }}" class="pj-big pj-big-opp" data-side="opp">{{ v.opp_wins }}</span>
         <span class="pj-tn" title="{{ opponent_name }}">{{ opponent_name }}</span>
       </div>
     </div>
@@ -102,7 +102,7 @@
                 </span>
               {% else %}<span class="dash">—</span>{% endif %}
             </td>
-            <td class="pj-win">{% if r.chance is not none %}{{ (r.chance * 100) | round | int }}%{% else %}<span class="dash">—</span>{% endif %}</td>
+            <td data-roll="pj-win-{{ key }}-{{ loop.index0 }}" class="pj-win">{% if r.chance is not none %}{{ (r.chance * 100) | round | int }}%{% else %}<span class="dash">—</span>{% endif %}</td>
             <td class="pj-lv">{{ level_icon(r.level) }}</td>
           </tr>
           {% if w %}

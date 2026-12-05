@@ -64,18 +64,109 @@
     const el = e.target;
     if (e.animationName === "mo-deal") el.classList.remove("mo-deal");
     else if (e.animationName === "mo-row") el.classList.remove("mo-row");
+    else if (e.animationName === "mo-bump") el.classList.remove("mo-bump");
   });
+
+  // Roll: a number that changes across an htmx swap rolls like an odometer from its old value
+  // to the new one (elements carry data-roll="name"; the name pairs old and new). Digits roll,
+  // other characters swap. Afterwards the element gets its plain text back.
+  const ROLL_MS = 560;
+  const isDigit = (c) => c === " " || (c >= "0" && c <= "9");
+  function roll(el, from, to) {
+    const n = Math.max(from.length, to.length);
+    from = from.padStart(n, " ");
+    to = to.padStart(n, " ");
+    const cs = getComputedStyle(el);
+    const lh = cs.lineHeight === "normal" ? parseFloat(cs.fontSize) * 1.2 : parseFloat(cs.lineHeight);
+    const box = document.createElement("span");
+    box.className = "mo-roll";
+    box.setAttribute("aria-hidden", "true");
+    box.style.setProperty("--mo-lh", `${lh}px`);
+    const reels = [];
+    [...to].forEach((c, i) => {
+      const a = from[i];
+      if (isDigit(c) && isDigit(a) && !(c === " " && a === " ")) {
+        const reel = document.createElement("span");
+        reel.className = "mo-reel";
+        const strip = document.createElement("span");
+        strip.className = "mo-strip";
+        strip.innerHTML = [" ", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<span>${d === " " ? "&nbsp;" : d}</span>`).join("");
+        const at = (ch) => (ch === " " ? 0 : Number(ch) + 1);
+        strip.style.transform = `translateY(${-at(a) * lh}px)`;
+        // Rightmost digit moves first, like a mechanical counter.
+        strip.style.transitionDelay = `${(n - 1 - i) * 40}ms`;
+        reel.appendChild(strip);
+        box.appendChild(reel);
+        reels.push([strip, at(c)]);
+      } else if (c !== " ") {
+        box.appendChild(document.createTextNode(c));
+      }
+    });
+    el.setAttribute("aria-label", to.trim());
+    el.textContent = "";
+    el.appendChild(box);
+    void box.offsetWidth; // start from the old value
+    for (const [strip, idx] of reels) strip.style.transform = `translateY(${-idx * lh}px)`;
+    setTimeout(() => { el.textContent = to.trim(); el.removeAttribute("aria-label"); }, ROLL_MS + n * 40);
+  }
+  const rollable = (root) => new Map([...root.querySelectorAll("[data-roll]")].map((el) => [el.dataset.roll, el.textContent.trim()]));
+
+  // Rows slide: on a Waiver Wire filter change, rows that stay on the page slide from their old
+  // place to their new one (FLIP); new rows fade in; shading fades into the new columns.
+  const rowTops = (root) => new Map([...root.querySelectorAll("[data-key]")].filter(shown)
+    .map((el) => [el.dataset.key, el.getBoundingClientRect().top]));
+  function slideRows(root, before) {
+    let fresh = 0;
+    for (const el of root.querySelectorAll("[data-key]")) {
+      if (!shown(el)) continue;
+      const was = before.get(el.dataset.key);
+      if (was === undefined) {
+        el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: Math.min(fresh++, ROWS) * 20, fill: "backwards" });
+        continue;
+      }
+      const dy = was - el.getBoundingClientRect().top;
+      if (Math.abs(dy) > 1) {
+        el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }],
+          { duration: 320, easing: "cubic-bezier(.2, .8, .2, 1)" });
+      }
+    }
+    root.classList.add("mo-reshade");
+    setTimeout(() => root.classList.remove("mo-reshade"), 400);
+  }
 
   // A swap is "first content" when it replaces a skeleton or a panel with no rows yet.
   const isFirst = (target) =>
     !!target.querySelector('[data-testid="skeleton"]') || !target.querySelector("tbody > tr, .pg-row");
+  const snap = new WeakMap();
   document.addEventListener("htmx:beforeSwap", (e) => {
     const t = e.detail.target;
-    if (t) t.dataset.moFirst = isFirst(t) ? "1" : "";
+    if (!t) return;
+    t.dataset.moFirst = isFirst(t) ? "1" : "";
+    if (still()) return;
+    snap.set(t, { rolls: rollable(t), rows: rowTops(t), moves: !!t.querySelector(".wv-mv") });
   });
   document.addEventListener("htmx:afterSwap", (e) => {
     const t = e.detail.target;
-    if (t && t.dataset.moFirst === "1") deal(t);
+    if (!t) return;
+    if (t.dataset.moFirst === "1") deal(t);
+    const before = snap.get(t);
+    snap.delete(t);
+    if (!before || still()) return;
+    for (const el of t.querySelectorAll("[data-roll]")) {
+      const from = before.rolls.get(el.dataset.roll);
+      const to = el.textContent.trim();
+      if (from === undefined || from === to || !shown(el)) continue;
+      roll(el, from, to);
+      if (el.hasAttribute("data-bump")) el.classList.add("mo-bump");
+    }
+    if (t.dataset.moFirst !== "1" && before.rows.size) slideRows(t, before.rows);
+    // Moves icons stamp in when Week impact has just been switched on.
+    const marks = [...t.querySelectorAll(".wv-mv")].filter(shown);
+    if (marks.length && !before.moves) {
+      marks.slice(0, 12).forEach((m, i) => m.style.setProperty("--mo-s", i));
+      t.classList.add("mo-stamp");
+      setTimeout(() => t.classList.remove("mo-stamp"), 1400);
+    }
   });
 
   // Nav: one accent underline that glides to the tapped page while the next page loads.

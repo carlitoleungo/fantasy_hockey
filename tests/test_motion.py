@@ -67,3 +67,21 @@ def test_projection_bands_grow_from_the_centre_line():
     origins = [int(o) for o in re.findall(r'class="pj-band" style="[^"]*transform-origin: (-?\d+)% 50%"', page)]
     assert origins and all(0 <= o <= 100 for o in origins)
     assert re.search(r'class="pj-tile[^"]*" title="[^"]*" style="--mo-k: \d+"', page)
+
+
+def test_numbers_that_change_in_place_are_named_for_the_roll():
+    shell = client.get("/demo/projection").text
+    url = re.search(r'hx-get="(/demo/projection/matchup\?team_key=[^"]+)"', shell).group(1)
+    page = client.get(url).text
+    for name in ("pj-me-count", "pj-opp-count", "pj-pct-count", "pj-win-count-0"):
+        assert f'data-roll="{name}"' in page, name
+
+
+def test_waiver_rows_carry_their_player_key_for_the_slide():
+    page = client.get("/demo/waiver?stats=Goals&stats=Hits").text
+    m = re.search(r'hx-post="([^"]+)"', page)
+    table = client.post(m.group(1), data={"stats": ["Goals", "Hits"], "period": "Season", "page": "0"}).text
+    keys = re.findall(r'<tr class="pv-tap" data-key="([^"]+)"', table)
+    phone = re.findall(r'class="pg-row pv-tap" data-key="([^"]+)"', table)
+    assert keys and keys == phone
+    assert 'data-roll="wv-total"' in table and 'data-roll="wv-no" class="card-bar-no"' in table

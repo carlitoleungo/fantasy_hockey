@@ -34,8 +34,8 @@
     </form>
     <div class="pv-week" data-week-before="{{ result.week_before }}" data-week-after="{{ result.week_after }}">
       <span class="label-cond text-[11px] text-muted">Week</span>
-      <b>{{ pct(result.week_before) }}</b><span class="text-muted">→</span><b>{{ pct(result.week_after) }}</b>
-      {% if d is not none %}<span class="pv-d {{ 'up' if d > 0.005 else ('dn' if d < -0.005 else 'z') }}">{{ "%+.0f" | format(d * 100) }}</span>{% endif %}
+      <b data-roll="pv-before">{{ pct(result.week_before) }}</b><span class="text-muted">→</span><b data-roll="pv-after">{{ pct(result.week_after) }}</b>
+      {% if d is not none %}<span class="pv-d {{ 'up' if d > 0.005 else ('dn' if d < -0.005 else 'z') }}" data-roll="pv-d" data-bump>{{ "%+.0f" | format(d * 100) }}</span>{% endif %}
     </div>
     <div class="pv-rows">
       {% for r in result.rows %}
@@ -43,9 +43,9 @@
         {% set tone = 'up' if dc > 0.005 else ('dn' if dc < -0.005 else 'z') %}
         <div class="pv-row{% if r.changed %} pv-changed{% endif %}">
           <span class="pv-c" title="{{ r.stat }}">{{ stat_abbrev.get(r.stat, r.stat) }}</span>
-          <span class="pv-v">{{ num(r.stat, r.before) }} → <b>{{ num(r.stat, r.after) }}</b></span>
+          <span class="pv-v">{{ num(r.stat, r.before) }} → <b data-roll="pv-a-{{ loop.index0 }}">{{ num(r.stat, r.after) }}</b></span>
           {% set ad = r.delta | abs %}
-          <span class="pv-dl {{ tone }}">{% if ad < (0.005 if is_rate_stat(r.stat) else 0.05) %}0{% elif is_rate_stat(r.stat) %}{{ "%+.2f" | format(r.delta) }}{% else %}{{ "%+.1f" | format(r.delta) }}{% endif %}</span>
+          <span class="pv-dl {{ tone }}" data-roll="pv-dl-{{ loop.index0 }}" data-bump>{% if ad < (0.005 if is_rate_stat(r.stat) else 0.05) %}0{% elif is_rate_stat(r.stat) %}{{ "%+.2f" | format(r.delta) }}{% else %}{{ "%+.1f" | format(r.delta) }}{% endif %}</span>
           <span class="pv-lv">{% if r.level_after %}<span class="lv lv-{{ r.level_after.key if r.changed else 'long' }}" title="{{ r.level_after.label }}{% if r.changed %}, was {{ r.level_before.label | lower }}{% endif %}">{{ icon(r.level_after.icon, r.level_after.label) }}</span>{% endif %}</span>
         </div>
       {% endfor %}

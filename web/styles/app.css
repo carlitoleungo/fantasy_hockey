@@ -549,6 +549,23 @@ body > main { animation: page-in .18s ease-out; }
 .wk i:nth-child(5) { --mo-d: 4; } .wk i:nth-child(6) { --mo-d: 5; } .wk i:nth-child(7) { --mo-d: 6; }
 @keyframes mo-wk { from { opacity: 0; transform: scale(.5); } }
 
+/* Roll: odometer reels motion.js builds for a number that changed across an htmx swap. */
+.mo-roll { display: inline-flex; align-items: flex-start; white-space: pre; }
+.mo-reel { display: inline-block; height: var(--mo-lh); overflow: hidden; vertical-align: top; }
+.mo-strip { display: flex; flex-direction: column; align-items: center; transition: transform .56s cubic-bezier(.2, .9, .25, 1); }
+.mo-strip > span { height: var(--mo-lh); line-height: var(--mo-lh); }
+.mo-bump { display: inline-block; animation: mo-bump .3s cubic-bezier(.3, 1.6, .5, 1) .25s; }
+@keyframes mo-bump { 40% { transform: scale(1.25); } }
+/* After a re-rank, shaded cells fade into their new shade. */
+.mo-reshade td.s1, .mo-reshade td.s2, .mo-reshade td.s3, .mo-reshade td.s4,
+.mo-reshade .pg-cells span.s1, .mo-reshade .pg-cells span.s2, .mo-reshade .pg-cells span.s3, .mo-reshade .pg-cells span.s4 { animation: mo-shade .3s ease-out; }
+@keyframes mo-shade { from { background-color: transparent; } }
+/* Week impact switched on: icons stamp into their cells one after another, the legend fades in. */
+.mo-stamp .wv-mv { display: inline-block; animation: mo-stamp .26s cubic-bezier(.3, 1.4, .5, 1) both; animation-delay: calc(min(var(--mo-s, 12), 12) * 70ms); }
+.pg-cells .mo-stamp .wv-mv, .mo-stamp .pg-cells .wv-mv { display: inline-flex; }
+.mo-stamp .wv-impact { animation: mo-fade .25s ease-out both; }
+@keyframes mo-stamp { from { opacity: 0; transform: scale(1.9) rotate(-12deg); } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
     transition-duration: 0s !important; transition-delay: 0s !important; }

@@ -28,10 +28,11 @@
 
 {# Card name bar: the title strip and "No." box from an O-Pee-Chee card back.
    Sits as the first child of a .grid-panel. #}
-{% macro card_bar(title, no=none, numbered=true) -%}
+{# `roll` names the "No." box so motion.js can roll it to a new value after an htmx swap. #}
+{% macro card_bar(title, no=none, numbered=true, roll=none) -%}
   <div class="card-bar">
     <span class="card-bar-t">{{ title }}</span>
-    {%- if no is not none %}<span class="card-bar-no">{{ "No. " if numbered }}{{ no }}</span>{% endif %}
+    {%- if no is not none %}<span{% if roll %} data-roll="{{ roll }}"{% endif %} class="card-bar-no">{{ "No. " if numbered }}{{ no }}</span>{% endif %}
   </div>
 {%- endmacro %}
 
