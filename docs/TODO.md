@@ -37,6 +37,10 @@ The previous trackers (`docs/ROADMAP.md`, `docs/backlog.md`, `docs/improvements.
       Intended to surface "hidden gems": a 4-game journeyman outranking a 1-game star is the
       point. Likely supersedes a simpler "games this week" ranking weight.
 
+- [ ] **Player trending up / down** (spec 2026-12-05: `docs/specs/050-player-trending.md`).
+      Variance-based ↗ ↘ marks on Waiver Wire and Projection; replaces the unbuilt HOT / COLD
+      form tag. Three open questions for the owner at the end of the spec.
+
 ## Known issues
 
 - None open. Add new ones here.
