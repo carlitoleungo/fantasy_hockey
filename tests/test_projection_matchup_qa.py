@@ -113,10 +113,10 @@ def test_opponent_win_highlights_opponent_column(ctx):
     resp = _run(client, lastmonth)
     assert resp.status_code == 200
     row = _category_row(resp.text, "Goals")
-    # you, them, then likely gap, win chance and level
+    # you, likely gap, them, then win chance and level
     cells = re.findall(r"<td[^>]*>.*?</td>", row, re.S)
-    assert len(cells) == 5, row  # you, them, likely gap, win %, level
-    my_cell, opp_cell = cells[:2]
+    assert len(cells) == 5, row  # you, likely gap, them, win %, level
+    my_cell, opp_cell = cells[0], cells[2]
     # my cell shows 5.0 and is greyed; opp cell shows 25.0 and is highlighted
     assert "5.0" in my_cell and 'class="lose"' in my_cell and 'class="win"' not in my_cell
     assert "25.0" in opp_cell and 'class="win"' in opp_cell
@@ -138,4 +138,4 @@ def test_tie_category_has_no_win_shading(ctx):
     assert "CLOSE" not in row  # a tie is not "close", it's level
     cells = re.findall(r"<td[^>]*>.*?</td>", row, re.S)
     assert len(cells) == 5
-    assert "5.0" in cells[0] and "5.0" in cells[1]
+    assert "5.0" in cells[0] and "5.0" in cells[2]

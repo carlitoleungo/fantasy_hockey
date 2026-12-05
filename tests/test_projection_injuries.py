@@ -153,4 +153,23 @@ def test_ir_slot_player_is_listed_tagged_and_dimmed(client):  # noqa: F811
     body = _run(client, my_roster).text
 
     row = re.search(r"<tr[^>]*>\s*<td[^>]*title=\"Stashed Player\".*?</tr>", body, flags=re.S).group(0)
-    assert "pj-idle" in row and ">IR<" in row and "—" in row
+    assert "pj-idle" in row and "—" in row
+    # The IR+ slot shows as a slot label, not an injury tag; healthy, so "activate".
+    assert 'data-slot="IR+"' in row and "slot-act" in row and "tag-out" not in row
+
+
+def test_out_player_in_ir_slot_shows_slot_and_one_status_tag(client):  # noqa: F811
+    """Svechnikov case: in an IR slot and ruled out. One status tag (OUT), the slot apart."""
+    my_roster = [
+        {"player_key": "p.one", "player_name": "Hurt Player", "team_abbr": "CAR",
+         "display_position": "RW", "roster_slot": "IR", "status": "O", "on_ir": True},
+        {"player_key": "p.wing", "player_name": "Fine Player", "team_abbr": "EDM",
+         "display_position": "LW", "roster_slot": "BN", "status": ""},
+    ]
+    body = _run(client, my_roster).text
+
+    row = re.search(r"<tr[^>]*>\s*<td[^>]*title=\"Hurt Player\".*?</tr>", body, flags=re.S).group(0)
+    assert row.count('class="tag ') == 1 and ">OUT<" in row
+    assert 'data-slot="IR"' in row and "slot-off" in row and "slot-act" not in row
+    bench = re.search(r"<tr[^>]*>\s*<td[^>]*title=\"Fine Player\".*?</tr>", body, flags=re.S).group(0)
+    assert 'data-slot="BN"' in bench and 'class="tag ' not in bench

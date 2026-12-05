@@ -167,6 +167,11 @@
   .tag-dtd { color: var(--dtd); }
   .tag-out { background: var(--inj); border-color: var(--inj); color: var(--panel); }
   .tag-you { color: var(--accent); }
+  /* roster slot (Projection): mono label, dashed box for bench / IR, accent = could be activated */
+  .slot { display: inline-block; min-width: 30px; padding: 0 3px; border: 1px solid transparent; border-radius: 2px;
+          font: 500 10.5px/16px theme("fontFamily.mono"); letter-spacing: -.02em; text-align: center; color: var(--muted); }
+  .slot-off { border: 1px dashed var(--muted); }
+  .slot-act { border-color: var(--accent); color: var(--accent); font-weight: 600; }
   /* Projection with "leave out" day-to-day: dim those players' rows */
   .skip-dtd .pj-dtd td, .skip-dtd .pj-dtd .pg-cells span { color: var(--dim); }
 

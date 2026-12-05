@@ -107,8 +107,12 @@ def _player_breakdown(roster, lastmonth_stats, games_remaining, enabled_stats, t
             "pace": pace,
             "is_goalie": "G" in position.split(","),
             "status": player.get("status") or "",
-            # Sits in an IR slot: shows an IR tag even when healthy or only DTD.
+            # Roster slot (C, LW, Util, BN, IR+...), shown apart from the injury tag.
+            "slot": player.get("roster_slot") or "",
+            # Sits in an IR slot, so scores nothing whatever his status.
             "on_ir": bool(player.get("on_ir")),
+            # In an IR slot but no longer injured: could be activated.
+            "activate": bool(player.get("on_ir")) and not is_out({"status": player.get("status")}),
             "out": out,
             "dtd": is_day_to_day(player) and not out,
         })

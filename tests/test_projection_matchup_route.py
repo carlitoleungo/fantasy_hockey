@@ -320,7 +320,7 @@ def test_skater_section_has_no_goalie_columns(ctx):
     conn, client = ctx
     _insert_session(conn)
     _, skaters = _breakdown_sections(_mixed_response(client).text)[0]
-    assert _headers(skaters) == ["Player", "GR", "G"]
+    assert _headers(skaters) == ["Player", "Slot", "GR", "G"]
     assert "GAA" not in skaters
     assert "0.00" not in skaters
     # The skater's own projected Goals still renders (20/10 * 3 = 6.0).
@@ -332,7 +332,7 @@ def test_goalie_section_has_no_skater_columns(ctx):
     conn, client = ctx
     _insert_session(conn)
     _, goalies = _breakdown_sections(_mixed_response(client).text)[1]
-    assert _headers(goalies) == ["Player", "GR", "GAA"]
+    assert _headers(goalies) == ["Player", "Slot", "GR", "GAA"]
     # GAA is a rate stat -> the lastmonth rate rendered at 2dp, not a 0.0 skater cell.
     assert "2.75" in goalies
     assert ">0.0<" not in re.sub(r"\s+", "", goalies)
