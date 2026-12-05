@@ -42,7 +42,7 @@ def test_every_row_gets_a_strip_on_phone_and_desktop():
     rows = body.count('<div class="pg-row pv-tap"')
     assert rows > 0 and len(strips) == 2 * rows
     assert ">Week</th>" in body
-    assert "plays today" in body  # legend
+    assert "> today</span>" in body  # legend
 
 
 def test_strip_shows_today_and_says_who_plays_today():

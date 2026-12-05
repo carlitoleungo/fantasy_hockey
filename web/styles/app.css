@@ -565,18 +565,18 @@ body > main { animation: page-in .18s ease-out; }
 }
 
 /* Week strip (Waiver Wire): one lettered box per day. docs/design-system.md "Week strip". */
-.wk { display: inline-flex; gap: 2px; vertical-align: middle; padding-bottom: 4px; }
-.wk i { position: relative; width: 13px; height: 15px; display: grid; place-items: center; border-radius: 2px;
-  font: normal 500 8.5px/1 theme("fontFamily.mono"); color: var(--dim); border: 1px solid var(--line-2); }
-.wk i.g { background: var(--line-2); color: var(--fg); border-color: transparent; }
-.wk i.o { background: var(--accent); color: var(--accent-fg); }
+.wk { --wk-game: #fff; --wk-game-fg: #073642; --wk-off: #3b7d3c; --wk-off-fg: #fff;
+  display: inline-flex; gap: 2px; vertical-align: middle; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .wk { --wk-game: #f6efe2; --wk-game-fg: #1a1613; --wk-off: #8fc27f; --wk-off-fg: #1a1613; } }
+:root[data-theme="dark"] .wk { --wk-game: #f6efe2; --wk-game-fg: #1a1613; --wk-off: #8fc27f; --wk-off-fg: #1a1613; }
+.wk i { width: 13px; height: 15px; display: grid; place-items: center; border-radius: 2px;
+  font: normal 500 8.5px/1 theme("fontFamily.mono"); color: var(--dim); border: 1px dashed var(--line-2); }
+.wk i.g { background: var(--wk-game); color: var(--wk-game-fg); border: 1px solid var(--muted); font-weight: 600; }
+.wk i.o { background: var(--wk-off); color: var(--wk-off-fg); border-color: var(--wk-off); }
 .wk i.p { opacity: .35; }
-.wk i.t { border: 1.5px solid var(--strong); }
-.wk i.t::after { content: ""; position: absolute; left: 1px; right: 1px; bottom: -4px; height: 2px; border-radius: 1px; background: var(--strong); }
-.wk-today i.t { background: var(--strong); color: var(--app); }
+.wk i.t { opacity: 1; box-shadow: 0 0 0 1.5px var(--strong); }
 .wk-key { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-.wk-key .wk { margin-left: 6px; padding-bottom: 0; }
-.wk-key .wk i.t::after { display: none; }
+.wk-key .wk { margin-left: 6px; }
 .wk-key .wk:first-child { margin-left: 0; }
 
 /* Add/drop preview (Waiver Wire): bottom sheet on phones, centred dialog from md up.
