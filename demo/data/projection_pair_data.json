@@ -63,8 +63,9 @@
       "player_name": "Jack McBain",
       "team_abbr": "UTA",
       "display_position": "C,LW",
-      "roster_slot": "LW",
-      "status": ""
+      "roster_slot": "IR+",
+      "status": "",
+      "on_ir": true
     },
     {
       "player_key": "465.p.4351",
@@ -265,8 +266,9 @@
       "player_name": "Zach Hyman",
       "team_abbr": "EDM",
       "display_position": "LW,RW",
-      "roster_slot": "LW",
-      "status": "O"
+      "roster_slot": "IR",
+      "status": "O",
+      "on_ir": true
     },
     {
       "player_key": "465.p.6377",
