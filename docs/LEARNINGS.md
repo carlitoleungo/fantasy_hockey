@@ -72,7 +72,7 @@ collection endpoint before defaulting to a loop.
 ### Read parquet through an open file handle, not a path
 
 `cache.read()` opens the file and hands the handle to `pd.read_parquet`. Given a path,
-pyarrow (seen with pandas 3.1 / pyarrow 26) may open the file more than once; if a
+pyarrow (seen with pandas 3.1 / pyarrow 26; the cache now uses fastparquet) may open the file more than once; if a
 concurrent write's `os.replace()` lands in between, the read sees a mix of two files and
 raises `OSError: Unexpected end of stream`. One handle pins one inode, so atomic replace
 stays safe. `tests/test_cache.py::test_reads_during_concurrent_writes_never_observe_a_partial_file`
@@ -234,13 +234,16 @@ so `db/schema_postgres.sql` uses `DOUBLE PRECISION`. Postgres tests in
 `tests/test_hosted_storage.py` run only with `TEST_DATABASE_URL` set (a scratch database;
 they drop the tables).
 
-### The Vercel bundle needs Large Functions (pyarrow is most of it)
+### pyarrow was most of the Vercel bundle; the cache uses fastparquet
 
-A trial `vercel build` (2026-12-05) came to ~285 MB: pyarrow 158 MB, pandas 68 MB, numpy 67 MB.
-That is over the standard function size (the build said 225 MB after optimising), so the
-project needs Large Functions (`VERCEL_SUPPORT_LARGE_FUNCTIONS=1`; on by default for new
-projects), which builds fine. Adding another heavy dependency makes cold starts slower; if
-they hurt, swapping pyarrow for a lighter parquet engine is the big lever.
+A trial `vercel build` (2026-12-05) came to ~285 MB: pyarrow 158 MB, pandas 68 MB, numpy 67 MB,
+which needed Large Functions (`VERCEL_SUPPORT_LARGE_FUNCTIONS=1`) and made every cold start
+load it. On 2026-12-06 (Carlin's OK) the cache and demo snapshot moved to fastparquet
+(~15 MB with its codecs) through `data/parquet.py`. The files are still parquet, so entries
+pyarrow wrote read back unchanged. Two quirks: fastparquet returns text columns as `object`
+(`parquet.read` converts them back to `str`), and pyarrow reads a nullable `Int64` column
+fastparquet wrote as `float64`. Keep pyarrow out of the dependencies: pandas picks it up
+silently as its default engine and string backend if anything installs it.
 
 ### Supabase pooler host is per project, and the error for a wrong one is misleading
 

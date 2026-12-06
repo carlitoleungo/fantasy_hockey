@@ -18,8 +18,14 @@ colorama==0.4.6 ; sys_platform == 'win32'
     # via
     #   click
     #   uvicorn
+cramjam==2.15.0
+    # via fastparquet
 fastapi==0.136.3
     # via fantasy-hockey
+fastparquet==2026.11.0
+    # via fantasy-hockey
+fsspec==2026.9.0
+    # via fastparquet
 h11==0.16.0
     # via uvicorn
 httptools==0.8.0
@@ -35,16 +41,20 @@ jinja2==3.1.6
 markupsafe==3.0.3
     # via jinja2
 numpy==2.4.6
-    # via pandas
+    # via
+    #   fastparquet
+    #   pandas
+packaging==26.4
+    # via fastparquet
 pandas==3.0.3
-    # via fantasy-hockey
+    # via
+    #   fantasy-hockey
+    #   fastparquet
 psycopg==3.3.9
     # via fantasy-hockey
 psycopg-binary==3.3.9 ; implementation_name != 'pypy'
     # via psycopg
 psycopg-pool==3.3.3
-    # via fantasy-hockey
-pyarrow==24.0.0
     # via fantasy-hockey
 pydantic==2.13.4
     # via fastapi

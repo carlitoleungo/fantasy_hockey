@@ -45,6 +45,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from data import parquet
+
 CACHE_DIR = os.environ.get("CACHE_DIR", ".cache")
 
 # Directory for league-independent data (passed as league_key=None): last-30-day
@@ -71,12 +73,12 @@ def _scope(league_key: str | None) -> str:
 
 def _to_bytes(df: pd.DataFrame) -> bytes:
     buf = io.BytesIO()
-    df.to_parquet(buf, index=False)
+    parquet.write(df, buf)
     return buf.getvalue()
 
 
 def _from_bytes(payload: bytes | None) -> pd.DataFrame | None:
-    return None if payload is None else pd.read_parquet(io.BytesIO(payload))
+    return None if payload is None else parquet.read(io.BytesIO(payload))
 
 
 # ---------------------------------------------------------------------------
@@ -145,7 +147,7 @@ def _atomic_write(path: Path, write_to) -> None:
 
 
 def _write_parquet(path: Path, df: pd.DataFrame) -> None:
-    _atomic_write(path, lambda tmp: df.to_parquet(tmp, index=False))
+    _atomic_write(path, lambda tmp: parquet.write(df, tmp))
 
 
 def _write_json(path: Path, payload: dict) -> None:
@@ -200,7 +202,7 @@ def read(league_key: str | None, data_type: str) -> pd.DataFrame | None:
     Load a parquet file. Returns None if the file doesn't exist.
 
     Reads through one open file handle rather than passing the path: given a
-    path, pyarrow may open the file more than once, and a write that lands in
+    path, the reader may open the file more than once, and a write that lands in
     between swaps the file underneath it, giving a truncated read. A handle
     pins the inode, so the reader always sees one complete file.
     """
@@ -212,7 +214,7 @@ def read(league_key: str | None, data_type: str) -> pd.DataFrame | None:
     except FileNotFoundError:
         return None
     with f:
-        return pd.read_parquet(f)
+        return parquet.read(f)
 
 
 def _write_unlocked(league_key: str | None, data_type: str, df: pd.DataFrame) -> None:
