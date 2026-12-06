@@ -154,7 +154,7 @@ def _render_overview(
     view = "week" if view == "week" else "season"
     context = {
         "table_url": f"{prefix}/overview/table",
-        "head_to_head_url": f"{prefix}/overview/head-to-head",
+        "compare_url": f"{prefix}/overview/compare",
         "season_url": f"{prefix}/overview",
         "week_url": f"{prefix}/overview?view=week",
         "view": view,
@@ -174,71 +174,67 @@ def _render_overview(
 
 
 def _render_overview_table(
-    request: Request, df: pd.DataFrame | None, week: int, my_team: str | None
+    request: Request, df: pd.DataFrame | None, week: int, my_team: str | None, prefix: str = ""
 ):
     if not _has_data(df):
         context = {"ranked": None, "shades": {}, "stat_cols": [], "team_count": 0, "week": week}
     else:
         context = _week_table_context(df, week, my_team)
+    context["compare_url"] = f"{prefix}/overview/compare"
     return templates.TemplateResponse(request, "overview/_table.html", context)
 
 
-def _render_head_to_head(
-    request: Request, df: pd.DataFrame | None, *, prefix: str, shell: dict, my_team: str | None
-):
-    context = {
-        "table_url": f"{prefix}/overview/head-to-head/table",
-        "overview_url": f"{prefix}/overview",
-        **_format_helpers(),
-        **shell,
+def _compare_ranges(df: pd.DataFrame) -> dict[str, tuple[int, int]]:
+    """Quick week ranges for the compare sheet: completed weeks, the last four of them,
+    and the latest week (this week so far)."""
+    weeks = sorted(int(w) for w in df["week"].unique())
+    done = completed_weeks(df) or weeks
+    return {
+        "season": (int(done[0]), int(done[-1])),
+        "last4": (int(done[max(len(done) - 4, 0)]), int(done[-1])),
+        "week": (weeks[-1], weeks[-1]),
     }
-    teams = sorted(df["team_name"].unique().tolist()) if _has_data(df) else []
-    if len(teams) < 2:
-        context.update({"teams": [], "weeks": [], "not_enough_data": True})
-    else:
-        weeks = sorted(df["week"].unique().tolist())
-        # Start from the user's own team against the first other team.
-        team_a = my_team if my_team in teams else teams[0]
-        team_b = next(t for t in teams if t != team_a)
-        from_week, to_week = weeks[0], weeks[-1]
-        sim = simulate(df, team_a, team_b, from_week, to_week)
-        context.update({
-            "teams": teams,
-            "weeks": weeks,
-            "team_a": team_a,
-            "team_b": team_b,
-            "from_week": from_week,
-            "to_week": to_week,
-            "sim": sim,
-            "tally": tally(sim, team_a, team_b),
-            "not_enough_data": False,
-            "my_team": my_team,
-        })
-    return templates.TemplateResponse(request, "overview/head_to_head.html", context)
 
 
-def _render_head_to_head_table(
+def _render_compare(
     request: Request,
     df: pd.DataFrame | None,
-    team_a: str,
-    team_b: str,
-    from_week: int,
-    to_week: int,
+    *,
+    prefix: str,
+    my_team: str | None,
+    team_a: str | None = None,
+    team_b: str | None = None,
+    range_key: str | None = None,
+    from_week: int | None = None,
+    to_week: int | None = None,
 ):
-    context = {"team_a": team_a, "team_b": team_b, **_format_helpers()}
-    if not _has_data(df):
-        context.update({"sim": None, "tally": None})
+    """Compare sheet: two teams' weekly averages over a week range, opened from a
+    leaderboard row (replaces the Head-to-Head page, 2026-12-05)."""
+    context = {"compare_url": f"{prefix}/overview/compare", **_format_helpers()}
+    teams = sorted(df["team_name"].unique().tolist()) if _has_data(df) else []
+    if len(teams) < 2:
+        context.update({"sim": None})
+        return templates.TemplateResponse(request, "overview/_compare.html", context)
+    weeks = sorted(int(w) for w in df["week"].unique())
+    ranges = _compare_ranges(df)
+    team_a = team_a if team_a in teams else (my_team if my_team in teams else teams[0])
+    team_b = team_b if team_b in teams and team_b != team_a else next(t for t in teams if t != team_a)
+    if range_key in ranges:
+        from_week, to_week = ranges[range_key]
     else:
+        lo, hi = ranges["season"]
+        from_week = from_week if from_week in weeks else lo
+        to_week = to_week if to_week in weeks else hi
         if from_week > to_week:
             from_week, to_week = to_week, from_week
-        sim = simulate(df, team_a, team_b, from_week, to_week)
-        context.update({
-            "sim": sim,
-            "tally": tally(sim, team_a, team_b),
-            "from_week": from_week,
-            "to_week": to_week,
-        })
-    return templates.TemplateResponse(request, "overview/_head_to_head_table.html", context)
+        range_key = next((k for k, v in ranges.items() if v == (from_week, to_week)), "custom")
+    sim = simulate(df, team_a, team_b, from_week, to_week)
+    context.update({
+        "teams": teams, "weeks": weeks, "team_a": team_a, "team_b": team_b,
+        "from_week": from_week, "to_week": to_week, "range_key": range_key,
+        "sim": sim, "tally": tally(sim, team_a, team_b), "my_team": my_team,
+    })
+    return templates.TemplateResponse(request, "overview/_compare.html", context)
 
 
 def _fragment_matchups(current_user: CurrentUser, league_key: str) -> pd.DataFrame | None:
@@ -309,30 +305,19 @@ def overview_table(
 
 
 @router.get("/overview/head-to-head")
-def head_to_head(
+def head_to_head(current_user: CurrentUser = Depends(require_user)):
+    """The Head-to-Head page became the compare sheet on the Overview."""
+    return RedirectResponse("/overview", status_code=302)
+
+
+@router.get("/overview/compare")
+def compare(
     request: Request,
-    current_user: CurrentUser = Depends(require_user),
-    db=Depends(db_dep),
-):
-    league_key = get_league_key(db, current_user.session_id)
-    if not league_key:
-        return RedirectResponse("/", status_code=302)
-
-    session = make_session(current_user.access_token)
-    shell = shell_context(current_user, league_name=get_league_name(session, league_key))
-    df = get_matchups(session, league_key)
-    return _render_head_to_head(
-        request, df, prefix="", shell=shell, my_team=_my_team(current_user, league_key, df)
-    )
-
-
-@router.get("/overview/head-to-head/table")
-def head_to_head_table(
-    team_a: str,
-    team_b: str,
-    from_week: int,
-    to_week: int,
-    request: Request,
+    team_a: str | None = None,
+    team_b: str | None = None,
+    range: str | None = None,
+    from_week: int | None = None,
+    to_week: int | None = None,
     current_user: CurrentUser = Depends(require_user),
     db=Depends(db_dep),
 ):
@@ -341,7 +326,10 @@ def head_to_head_table(
         return RedirectResponse("/", status_code=302)
 
     df = _fragment_matchups(current_user, league_key)
-    return _render_head_to_head_table(request, df, team_a, team_b, from_week, to_week)
+    return _render_compare(
+        request, df, prefix="", my_team=_my_team(current_user, league_key, df),
+        team_a=team_a, team_b=team_b, range_key=range, from_week=from_week, to_week=to_week,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -360,23 +348,25 @@ def demo_overview(request: Request, view: str = "season"):
 @public_router.get("/demo/overview/table")
 def demo_overview_table(week: int, request: Request):
     df = _demo_matchups()
-    return _render_overview_table(request, df, week, _demo_my_team(df))
+    return _render_overview_table(request, df, week, _demo_my_team(df), prefix=_DEMO_PREFIX)
 
 
 @public_router.get("/demo/overview/head-to-head")
-def demo_head_to_head(request: Request):
-    df = _demo_matchups()
-    return _render_head_to_head(
-        request, df, prefix=_DEMO_PREFIX, shell=_demo_shell(), my_team=_demo_my_team(df)
-    )
+def demo_head_to_head():
+    return RedirectResponse(f"{_DEMO_PREFIX}/overview", status_code=302)
 
 
-@public_router.get("/demo/overview/head-to-head/table")
-def demo_head_to_head_table(
-    team_a: str,
-    team_b: str,
-    from_week: int,
-    to_week: int,
+@public_router.get("/demo/overview/compare")
+def demo_compare(
     request: Request,
+    team_a: str | None = None,
+    team_b: str | None = None,
+    range: str | None = None,
+    from_week: int | None = None,
+    to_week: int | None = None,
 ):
-    return _render_head_to_head_table(request, _demo_matchups(), team_a, team_b, from_week, to_week)
+    df = _demo_matchups()
+    return _render_compare(
+        request, df, prefix=_DEMO_PREFIX, my_team=_demo_my_team(df),
+        team_a=team_a, team_b=team_b, range_key=range, from_week=from_week, to_week=to_week,
+    )

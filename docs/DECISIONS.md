@@ -153,6 +153,11 @@ and, if it needs more than a few sentences, a full entry in the history file.
 
 ## Analysis
 
+- **Head-to-Head is a sheet on the Overview, not a page** (owner, 2026-12-05; declutter audit
+  D2). Every leaderboard row opens it, so comparing starts from the team you're looking at.
+  It keeps every option the page had: both teams, quick ranges (Season / Last 4 / This
+  week) and any week from / to. `/overview/head-to-head` and the demo URL redirect to the
+  Overview so old links still land somewhere.
 - **Ties rank with `method='min'` (both tied teams get the better rank)** (2026-03-03).
 - **`LOWER_IS_BETTER` lists both full stat names and abbreviations** (2026-03-03).
 - **Leaderboard shading is by league position, not percentile** (2026-11-15).

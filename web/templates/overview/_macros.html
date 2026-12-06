@@ -32,3 +32,9 @@
   {%- if m > 0 %}<span class="mv mv-up" title="Up {{ m }} since last week">▲{{ m }}</span>
   {%- elif m < 0 %}<span class="mv mv-dn" title="Down {{ -m }} since last week">▼{{ -m }}</span>{% endif -%}
 {%- endmacro %}
+
+{# A leaderboard row opens the compare sheet (you vs that team) in #cmp-body. `tap` adds the
+   row's tap style; the phone's Compare button passes false. Needs compare_url in context. #}
+{% macro compare_attrs(team, tap=true) -%}
+  {%- if compare_url %}{% if tap %} class="pv-tap"{% endif %} role="button" tabindex="0" title="Compare with {{ team }}" hx-get="{{ compare_url }}" hx-target="#cmp-body" hx-trigger="click, keyup[key=='Enter']" hx-vals='{{ {"team_b": team} | tojson }}' data-testid="compare-open"{% endif -%}
+{%- endmacro %}

@@ -7,13 +7,12 @@
 {% set half = ((stat_cols | length) / 2) | round(0, "ceil") | int %}
 {% macro pct_col(cols) -%}
   <div>
-    <div class="pct-row" aria-hidden="true"><span></span><span class="pct-ax"><span>0</span><span>50</span><span>100</span></span><span></span></div>
     {% for col in cols %}
       {% set p = you.pct[col] %}
       <div class="pct-row" style="--mo-k: {{ loop.index0 }}" title="{{ col }}: better than {{ p | round | int if p == p else '—' }}% of the league">
         <span class="c">{{ stat_abbrev.get(col, col) }}</span>
         <span class="pct-t{% if p == p and p < 34 %} lo{% endif %}" role="img" aria-label="{{ col }} percentile {{ p | round | int if p == p else 'unknown' }}">
-          {% if p == p %}<i style="width: {{ '%.0f' | format(p) }}%"></i><b style="left: {{ '%.0f' | format(p) }}%"></b>{% endif %}
+          {% if p == p %}<i style="width: {{ '%.0f' | format(p) }}%"></i><u style="left: {{ '%.0f' | format(p) }}%"></u><b style="left: {{ '%.0f' | format(p) }}%"></b>{% endif %}
         </span>
         <span class="v">{{ season_value(col, you.vals[col], is_rate_stat) }}</span>
       </div>

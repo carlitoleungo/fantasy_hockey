@@ -107,7 +107,10 @@ def test_leaderboard_has_phone_grid_with_every_stat(client):
     with patch("data.demo.get_matchups", return_value=_df()):
         body = client.get("/demo/overview/table?week=1").text
     assert 'style="--n: 3;' in body
-    assert body.count('class="pg-row"') == 3
+    assert body.count('class="pg-row lb-row"') == 3
+    # Expanded cells carry their stat label, so two numbers are never anonymous.
+    assert '<small>G</small>' in body or '<small>Goals</small>' in body
+    assert 'data-testid="lb-all"' in body
 
 
 def test_overview_page_follows_system_theme_and_has_week_stepper(client):
@@ -116,23 +119,16 @@ def test_overview_page_follows_system_theme_and_has_week_stepper(client):
     assert 'data-theme="light"' not in body
     assert 'aria-label="Previous week"' in body
     assert 'aria-label="Next week"' in body
-    assert 'href="/demo/overview/head-to-head" class="btn"' in body
+    assert "head-to-head" not in body  # compare is a sheet from a leaderboard row
+    assert 'id="cmp-body"' in body
 
 
-def test_head_to_head_averages_and_arrows(client):
+def test_compare_sheet_averages_and_winner(client):
     with patch("data.demo.get_matchups", return_value=_df()):
         body = client.get(
-            "/demo/overview/head-to-head/table?team_a=Alpha&team_b=Beta&from_week=1&to_week=2"
+            "/demo/overview/compare?team_a=Alpha&team_b=Beta&from_week=1&to_week=2"
         ).text
-    # Goals: Alpha 8.00 vs Beta 8.00 → tie; Plus/Minus: Alpha +2.50 beats Beta -0.50
-    assert '<td class="win">+2.50</td>' in body
-    assert '<td class="l lose">-0.50</td>' in body
-    assert 'aria-label="Alpha wins">◀' in body
+    # Plus/Minus: Alpha +2.5 beats Beta -0.5; Goals tie (no winner cell).
+    assert '<td class="win s3">+2.5</td>' in body
     assert "weeks 1–2" in body
-
-
-def test_head_to_head_page_follows_system_theme(client):
-    with patch("data.demo.get_matchups", return_value=_df()):
-        body = client.get("/demo/overview/head-to-head").text
-    assert 'data-theme="light"' not in body
     assert 'class="select' in body

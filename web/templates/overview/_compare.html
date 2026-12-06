@@ -1,0 +1,72 @@
+{# Compare sheet: two teams' weekly averages over a week range. Swapped into #cmp-body
+   from a leaderboard row; x-init opens the sheet. Every option of the old Head-to-Head page
+   stays: both teams, quick ranges, and any From / To. docs/design-system.md "Compare sheet". #}
+{% from "overview/_macros.html" import stat_value %}
+{% macro avg(stat, v) -%}
+  {%- if v is none or v != v %}<span class="dash">—</span>
+  {%- elif "%" in stat or is_rate_stat(stat) %}{{ stat_value(stat, v, is_rate_stat) }}
+  {%- else %}{{ ("+" if stat == "Plus/Minus" and v > 0 else "") ~ ("%.1f" | format(v)) }}{% endif -%}
+{%- endmacro %}
+<div class="pv cmp" x-init="open = true" data-testid="compare-sheet">
+  <div class="pv-head">
+    <span class="label-cond text-[11px] text-muted">Compare</span>
+    <button type="button" class="pv-x" @click="open = false" aria-label="Close">×</button>
+  </div>
+  {% if sim is none or sim.empty %}
+    <p class="text-sm text-muted">Not enough team data yet.</p>
+  {% else %}
+    <form class="cmp-f" hx-get="{{ compare_url }}" hx-target="#cmp-body" hx-trigger="change">
+      <div class="cmp-row">
+        <select name="team_a" class="select min-w-0" aria-label="First team">
+          {% for t in teams %}<option value="{{ t }}"{% if t == team_a %} selected{% endif %}>{{ t }}{% if t == my_team %} (you){% endif %}</option>{% endfor %}
+        </select>
+        <span class="label-cond text-[11px] text-muted">vs</span>
+        <select name="team_b" class="select min-w-0" aria-label="Second team">
+          {% for t in teams %}<option value="{{ t }}"{% if t == team_b %} selected{% endif %}>{{ t }}{% if t == my_team %} (you){% endif %}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="cmp-row">
+        <div class="seg" role="radiogroup" aria-label="Weeks">
+          {% for k, label in [("season", "Season"), ("last4", "Last 4"), ("week", "This week")] %}
+            <label><input type="radio" name="range" value="{{ k }}" class="sr-only peer"{% if range_key == k %} checked{% endif %}><span class="seg-opt">{{ label }}</span></label>
+          {% endfor %}
+          <input type="radio" name="range" value="custom" class="hidden" id="cmp-custom"{% if range_key == "custom" %} checked{% endif %}>
+        </div>
+        <span class="flex items-center gap-1.5">
+          <select name="from_week" class="select" aria-label="From week" onchange="document.getElementById('cmp-custom').checked = true">
+            {% for w in weeks %}<option value="{{ w }}"{% if w == from_week %} selected{% endif %}>Wk {{ w }}</option>{% endfor %}
+          </select>
+          <span class="text-muted text-[12px]">to</span>
+          <select name="to_week" class="select" aria-label="To week" onchange="document.getElementById('cmp-custom').checked = true">
+            {% for w in weeks %}<option value="{{ w }}"{% if w == to_week %} selected{% endif %}>Wk {{ w }}</option>{% endfor %}
+          </select>
+        </span>
+      </div>
+    </form>
+    {% set ties = tally["Tie"] %}
+    <div class="cmp-score">
+      <span class="pj-big" data-roll="cmp-a">{{ tally[team_a] }}</span>
+      <span class="cmp-mid">{% if ties %}{{ ties }} tied<br>{% endif %}{{ "week " ~ from_week if from_week == to_week else "weeks " ~ from_week ~ "–" ~ to_week }}</span>
+      <span class="pj-big pj-big-opp" data-roll="cmp-b">{{ tally[team_b] }}</span>
+    </div>
+    <table class="dt dt-cmp">
+      <thead>
+        <tr>
+          <th class="l" scope="col">Cat</th>
+          <th scope="col"><span class="h2h-team" title="{{ team_a }}">{{ team_a }}</span></th>
+          <th scope="col"><span class="h2h-team" title="{{ team_b }}">{{ team_b }}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in sim.itertuples() %}
+          <tr>
+            <td class="l"><span class="label-cond text-[12.5px] text-strong" title="{{ row.category }}">{{ stat_abbrev.get(row.category, row.category) }}</span></td>
+            <td class="{% if row.winner == team_a %}win s3{% endif %}">{{ avg(row.category, row.team_a) }}</td>
+            <td class="{% if row.winner == team_b %}win s3{% endif %}">{{ avg(row.category, row.team_b) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="pv-note">Weekly averages.</p>
+  {% endif %}
+</div>
