@@ -5,6 +5,7 @@ import pandas as pd
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 
+from analysis import player_groups
 from analysis.matchup_sim import tally
 from analysis.lineup import fit_days, fit_games, starting_slots
 from analysis.off_nights import week_strip
@@ -522,6 +523,8 @@ def _render_matchup(
         return {
             "week_chance": week_chance,
             "targets": targets,
+            # Find pickups never suggests chasing a luck category (Shutouts).
+            "pickups": player_groups.suggestable(targets),
             "comparison": comparison,
             "my_wins": counts[my_team_name],
             "ties": counts["Tie"],

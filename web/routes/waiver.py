@@ -37,6 +37,7 @@ from analysis.season import weak_categories
 from analysis.team_scores import lower_is_better_from_categories
 from analysis.outlook import outlook_lines, paced_for_roster, player_marks
 from analysis.rising import rising_players
+from analysis import player_groups
 from web import outlook as outlook_data
 from web.routes.projection import (
     _live_matchup_inputs,
@@ -112,7 +113,8 @@ def waiver_shell(
         {
             "stat_cols": stat_cols,
             "stat_abbrev": stat_abbrev,
-            "default_stats": targets,
+            "default_stats": player_groups.suggestable(targets),
+            **_group_context(raw_cats, stat_cols),
             "form_action": "/api/waiver/players",
             **shell_context(current_user, league_name=selected_league_name),
         },
@@ -136,7 +138,8 @@ def demo_waiver_shell(request: Request):
         {
             "stat_cols": stat_cols,
             "stat_abbrev": stat_abbrev,
-            "default_stats": targets,
+            "default_stats": player_groups.suggestable(targets),
+            **_group_context(raw_cats, stat_cols),
             "form_action": "/demo/api/waiver/players",
             **shell_context(None, demo=True, league_name="Demo League"),
         },
@@ -146,6 +149,27 @@ def demo_waiver_shell(request: Request):
 # ---------------------------------------------------------------------------
 # Shared helpers
 # ---------------------------------------------------------------------------
+
+def _group_context(categories: list[dict], stat_cols: list[str]) -> dict:
+    """Template context for the Skaters/Goalies switch: which group each category
+    chip belongs to, and which group the page opens on."""
+    cat_groups = player_groups.category_groups(categories)
+    group_stats = {code: [s for s in stat_cols if cat_groups.get(s, "P") == code]
+                   for code, _label, _pos in player_groups.GROUPS}
+
+    def default_group(pre_stats: list[str], asked: str | None) -> str:
+        if asked in group_stats:
+            return asked
+        return player_groups.default_group(pre_stats, cat_groups)
+
+    return {
+        "groups": player_groups.GROUPS,
+        "group_labels": {code: label for code, label, _pos in player_groups.GROUPS},
+        "group_stats": group_stats,
+        "cat_groups": cat_groups,
+        "default_group": default_group,
+    }
+
 
 def _merge_pool(existing: pd.DataFrame, new_rows: pd.DataFrame) -> pd.DataFrame:
     """
@@ -264,14 +288,27 @@ def _waiver_post_impl(
     moves: bool = False,
     week_projection_fn: Callable[[], dict | None] | None = None,
     rising: bool = False,
+    group: str | None = None,
 ):
     form_action = "/demo/api/waiver/players" if demo else "/api/waiver/players"
 
+    # Skaters or goalies, never both: rank only the chosen group's categories and
+    # players (the form keeps the other group's picks for when you switch back).
+    group = player_groups.normalise_group(group)
+    cats = []
+    if stats:
+        cats = demo_module.get_stat_categories() if demo else get_stat_categories(session, league_key)
+        cat_groups = player_groups.category_groups(cats)
+        stats = [s for s in stats if cat_groups.get(s, player_groups.DEFAULT_GROUP) == group]
+    group_positions = next(pos for code, _label, pos in player_groups.GROUPS if code == group)
+    # Rising reads the skater outlook (spec 050); goalies have none.
+    rising = rising and group == "P"
+
     # Empty list or an "All" selection means "no position filter" — fetch and
     # show the combined "All" pool. Otherwise fetch/filter each selected position.
-    selected = [p for p in positions if p and p != "All"]
+    selected = [p for p in positions if p and p != "All" and p in group_positions]
 
-    # Empty-state: no stats selected
+    # Empty-state: no stats selected (for this group)
     if not stats:
         return templates.TemplateResponse(
             request,
@@ -289,9 +326,7 @@ def _waiver_post_impl(
 
     if demo:
         season_pool = demo_module.load_season_pool()
-        cats = demo_module.get_stat_categories()
     else:
-        cats = get_stat_categories(session, league_key)
         name_to_id = {c["stat_name"]: c["stat_id"] for c in cats if c["is_enabled"]}
         id_to_name = {c["stat_id"]: c["stat_name"] for c in cats if c["is_enabled"]}
 
@@ -307,6 +342,10 @@ def _waiver_post_impl(
             # 30 days for each ranked stat (one call per slice, cached for the day).
             season_pool = _merge_pool(season_pool, _pool_slices(
                 session, league_key, fetch_positions, stats, name_to_id, id_to_name, sort="recent"))
+
+    # Only the chosen group, and only players on an active roster (not NA / IR-NR),
+    # before any last-30 fetch so hidden players cost no Yahoo calls.
+    season_pool = player_groups.active_only(player_groups.in_group(season_pool, group))
 
     # ---------------------------------------------------------------------------
     # Last 30 days branch
@@ -523,6 +562,7 @@ def waiver_players(
     page: int = Form(0),
     moves: str = Form(""),
     rising: str = Form(""),
+    group: str = Form(player_groups.DEFAULT_GROUP),
     current_user: CurrentUser = Depends(require_user),
     db=Depends(db_dep),
 ):
@@ -539,6 +579,7 @@ def waiver_players(
         positions, stats, period, page, request,
         demo=False, session=session, league_key=league_key,
         moves=bool(moves), week_projection_fn=week_projection_fn, rising=bool(rising),
+        group=group,
     )
 
 
@@ -551,10 +592,11 @@ def demo_waiver_players(
     page: int = Form(0),
     moves: str = Form(""),
     rising: str = Form(""),
+    group: str = Form(player_groups.DEFAULT_GROUP),
 ):
     return _waiver_post_impl(
         positions, stats, period, page, request,
-        demo=True, moves=bool(moves), rising=bool(rising),
+        demo=True, moves=bool(moves), rising=bool(rising), group=group,
         week_projection_fn=lambda: week_projection(demo_matchup_inputs()),
     )
 

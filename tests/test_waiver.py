@@ -340,14 +340,14 @@ def test_waiver_post_cache_hit_skips_api(ctx):
 
 
 # ---------------------------------------------------------------------------
-# TC8 — Position filter G with stat "Goals" → no rows → empty-state message
+# TC8 — Position filter D with stat "Goals" → no rows → empty-state message
 # ---------------------------------------------------------------------------
 
 def test_waiver_post_position_no_matching_rows(ctx):
     conn, client = ctx
     _insert_session(conn)
 
-    # All players are C position; filtering for G should return no rows
+    # All players are C position; filtering for D should return no rows
     pool_df = _make_season_pool(5)  # display_position = "C"
 
     with (
@@ -360,12 +360,12 @@ def test_waiver_post_position_no_matching_rows(ctx):
     ):
         response = client.post(
             "/api/waiver/players",
-            data={"stats": ["Goals"], "positions": ["G"], "period": "Season", "page": "0"},
+            data={"stats": ["Goals"], "positions": ["D"], "period": "Season", "page": "0"},
             cookies={"session_id": "sid-test"},
         )
 
     assert response.status_code == 200
-    # No rows after G filter — the empty-result message should appear
+    # No rows after D filter — the empty-result message should appear
     assert "No players found" in response.text
 
 
@@ -842,8 +842,12 @@ def test_demo_waiver_shell_renders_position_checkboxes(ctx):
 
     assert response.status_code == 200
     body = response.text
-    for pos in ["C", "LW", "RW", "D", "G"]:
+    for pos in ["C", "LW", "RW", "D"]:
         assert f'type="checkbox" name="positions" value="{pos}"' in body
+    # Goalies are a group of their own (the Skaters/Goalies switch), not a position chip.
+    assert 'name="positions" value="G"' not in body
+    assert 'type="radio" name="group" value="P"' in body
+    assert 'type="radio" name="group" value="G"' in body
     # Position inputs must be checkboxes, never radios.
     assert 'type="radio" name="positions"' not in body
     assert 'name="position"' not in body
@@ -871,8 +875,9 @@ def test_demo_waiver_post_c_lw_only_matching_positions(ctx):
     assert "Net Minder" not in body
 
 
-# AC3 — positions=D + positions=G → union: a D and a G both appear
-def test_demo_waiver_post_d_g_union(ctx):
+# AC3 — positions=D + positions=G while ranking skaters → only the D: goalies are
+# never mixed into a skater ranking (G isn't a skater position, so it's ignored).
+def test_demo_waiver_post_d_with_g_keeps_only_skaters(ctx):
     _, client = ctx
 
     with patch("data.demo.load_season_pool", return_value=_make_multi_position_pool()):
@@ -884,7 +889,7 @@ def test_demo_waiver_post_d_g_union(ctx):
     assert response.status_code == 200
     body = response.text
     assert "Blue Liner" in body   # D-eligible
-    assert "Net Minder" in body   # G-eligible
+    assert "Net Minder" not in body   # a goalie, and the group is skaters
     # A non-selected position is excluded
     assert "Center One" not in body
 
@@ -901,11 +906,11 @@ def test_demo_waiver_post_no_positions_spans_groups(ctx):
 
     assert response.status_code == 200
     body = response.text
-    # Players from more than one position group are present
+    # Every skater position is present; goalies are their own group
     assert "Center One" in body    # C
     assert "Right Winger" in body   # RW
     assert "Blue Liner" in body     # D
-    assert "Net Minder" in body     # G
+    assert "Net Minder" not in body     # G
 
 
 # AC4 (explicit "All") — positions=All behaves the same as no filter
@@ -923,7 +928,7 @@ def test_demo_waiver_post_positions_all_spans_groups(ctx):
     assert "Center One" in body    # C
     assert "Right Winger" in body   # RW
     assert "Blue Liner" in body     # D
-    assert "Net Minder" in body     # G
+    assert "Net Minder" not in body     # G
 
 
 # Live branch — per-position fetch loop: fetch_season_pool once per selected position
@@ -978,7 +983,7 @@ def test_demo_waiver_table_uses_design_system_markup(ctx):
     pool_df.loc[3, "status"] = "DTD"
     pool_df.loc[4, "status"] = "IR"
     pool_df.loc[5, "status"] = "IR-LT"
-    pool_df.loc[6, "status"] = "IR-NR"
+    pool_df.loc[6, "status"] = "O"
 
     with (
         patch("data.demo.load_season_pool", return_value=pool_df),
@@ -998,11 +1003,10 @@ def test_demo_waiver_table_uses_design_system_markup(ctx):
     assert '<span class="pos">2</span>' in html
     # Player 0 has the most goals, so its Goals cell gets the top shade.
     assert '<td class="s4">10</td>' in html
-    # Injury tags: DTD outlined; IR, IR-LT and IR-NR filled.
+    # Injury tags: DTD outlined; IR and IR-LT filled (IR-NR players are hidden).
     assert '<span class="tag tag-dtd" title="Day-to-day">DTD</span>' in html
     assert '<span class="tag tag-out" title="Injured reserve">IR</span>' in html
     assert '<span class="tag tag-out" title="Injured reserve, long-term">IR-LT</span>' in html
-    assert '<span class="tag tag-out" title="Injured reserve, non-roster">IR-NR</span>' in html
 
 
 def test_demo_waiver_phone_layout_puts_every_stat_on_one_line(ctx):

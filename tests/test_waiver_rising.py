@@ -137,11 +137,14 @@ def test_demo_rising_keeps_a_subset(client):
     assert others and others[0] not in risers
 
 
-def test_demo_rising_goalies_only_shows_empty_state(client):
+def test_demo_rising_is_ignored_for_goalies(client):
+    """Rising reads the skater outlook; on Goalies it's hidden and the ranking ignores it."""
     _, c = client
     resp = c.post("/demo/api/waiver/players",
-                  data={"stats": ["Wins"], "positions": ["G"], "period": "Season", "rising": "1"})
-    assert "on the rise right now" in resp.text
+                  data={"stats": ["Wins"], "group": "G", "period": "Season", "rising": "1"})
+    assert "on the rise right now" not in resp.text
+    assert "· rising" not in resp.text
+    assert "<table" in resp.text
 
 
 def test_waiver_page_has_rising_toggle(client):

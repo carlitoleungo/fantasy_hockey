@@ -28,7 +28,7 @@ def test_summary_bar_opens_the_filter_form():
     # the bar is phone-only; the form stays inline from md up
     assert re.search(r'class="wf-sum md:hidden"', body)
     assert 'class="wf-sheet md:flex' in body
-    assert 'x-data="waiverFilters"' in body
+    assert 'x-data="waiverFilters(\'P\')"' in body
     assert 'Alpine.data("waiverFilters"' in body
 
 
@@ -45,10 +45,12 @@ def test_sheet_has_done_button_and_one_form():
 
 def test_summary_defaults_match_the_form():
     body = _page()
-    # server-rendered fallback text matches the form's defaults (All, Season, no stats)
-    # Opens on your weak categories, rest of week (demo: the demo team's).
-    assert "All positions · Rest of week" in body
+    # server-rendered fallback text matches the form's defaults.
+    # Opens on your weak categories, rest of week (demo: the demo team's): skaters
+    # first, so the summary lists only the skater ones; the goalie ones (W, SV) stay
+    # picked under Goalies.
+    assert "Skaters · Rest of week" in body
     summary = body.split('data-testid="waiver-filter-summary"')[1].split("</button>")[0]
-    assert "'Pick categories to rank on'\">PPP · SOG · BLK · W · SV</span>" in summary
+    assert "'Pick categories to rank on'\">PPP · SOG · BLK</span>" in summary
     assert re.search(r'name="positions" value="All"[^>]*checked', body)
     assert re.search(r'name="period" value="Rest of week"[^>]*\n?\s*checked', body)
