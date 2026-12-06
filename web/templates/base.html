@@ -4,7 +4,7 @@
 <html lang="en" {% block theme_attr %}{% endblock %}>
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>{% block title %}Fantasy Hockey{% endblock %}</title>
   {# Installable app (PWA): manifest, icons and the bar colour. See docs/DECISIONS.md. #}
   <link rel="manifest" href="/static/manifest.webmanifest">
@@ -20,15 +20,21 @@
   <script src="/static/vendor/alpinejs-3.17.5.min.js" defer></script>
   {% block head %}{% endblock %}
 </head>
-<body class="min-h-screen bg-app text-fg font-sans antialiased">
-  {% set path = request.url.path if request is defined else "" %}
-  {% set collapsible = not auth_state_unknown and (demo_mode or is_authenticated) %}
+{% set path = request.url.path if request is defined else "" %}
+{# Phones get a bottom tab bar for the three pages (docs/design-system.md "Tab bar");
+   the header keeps only the brand and Log in / Logout. #}
+{% set tabbar = not auth_state_unknown and (demo_mode or is_authenticated) %}
+{% from "_components.html" import icon %}
+<body class="min-h-screen bg-app text-fg font-sans antialiased{% if tabbar %} has-tabbar{% endif %}">
   {% macro navlink(href, text, match) -%}
     {%- set here = match and path.startswith(match) %}
-    <a href="{{ href }}"{% if match %} data-nav-page{% endif %}{% if here %} aria-current="page"{% endif %} class="label-cond text-[12.5px] flex items-center px-3 py-2 md:py-0 {% if here %}text-strong md:shadow-[inset_0_-2px_0_var(--accent)]{% else %}text-muted hover:text-fg{% endif %}">{{ text }}</a>
+    <a href="{{ href }}"{% if match %} data-nav-page{% endif %}{% if here %} aria-current="page"{% endif %} class="label-cond text-[12.5px] items-center px-3 {% if match and tabbar %}hidden md:flex{% else %}flex{% endif %} {% if here %}text-strong md:shadow-[inset_0_-2px_0_var(--accent)]{% else %}text-muted hover:text-fg{% endif %}">{{ text }}</a>
   {%- endmacro %}
-  <header class="relative bg-panel border-b border-line px-4 h-[52px] flex items-center justify-between gap-3"
-    x-data="{ open: false }" @keydown.escape.window="open = false">
+  {% macro tab(href, text, match, ico) -%}
+    {%- set here = path.startswith(match) %}
+    <a href="{{ href }}" class="tab-i"{% if here %} aria-current="page"{% endif %}>{{ icon(ico) }}<span>{{ text }}</span></a>
+  {%- endmacro %}
+  <header class="app-head relative bg-panel border-b border-line px-4 h-[52px] flex items-center justify-between gap-3">
     <div class="flex items-center gap-3 min-w-0">
       <a href="/" class="flex items-center gap-2 font-bold text-[17px] text-strong whitespace-nowrap"><span class="pos pos-brand" aria-hidden="true">FH</span>Fantasy Hockey</a>
       {% if selected_league_name %}
@@ -40,12 +46,7 @@
         {% endif %}
       {% endif %}
     </div>
-    {% if collapsible %}
-      <button type="button" class="md:hidden grid place-content-center gap-1 w-8 h-7 border border-line rounded" aria-label="Menu" :aria-expanded="open.toString()" @click="open = !open">
-        <i class="block w-3.5 h-0.5 bg-fg"></i><i class="block w-3.5 h-0.5 bg-fg"></i><i class="block w-3.5 h-0.5 bg-fg"></i>
-      </button>
-    {% endif %}
-    <nav class="h-full items-stretch {% if collapsible %}hidden md:flex max-md:absolute max-md:top-[52px] max-md:inset-x-0 max-md:z-20 max-md:h-auto max-md:flex-col max-md:bg-panel max-md:border-b max-md:border-line max-md:py-1{% else %}flex{% endif %}" {% if collapsible %}:class="open ? '!flex' : ''"{% endif %}>
+    <nav class="h-full items-stretch flex">
       {# auth_state_unknown comes first: the render site could not resolve a
          user, so the nav claims nothing. The brand link above and error.html's
          "Back to home" are the recovery path. #}
@@ -71,6 +72,14 @@
   </header>
   <div class="nav-progress" aria-hidden="true"></div>
   {% block content %}{% endblock %}
+  {% if tabbar %}
+    {% set pre = "/demo" if demo_mode else "" %}
+    <nav class="tabbar md:hidden" aria-label="Pages" data-testid="tabbar">
+      {{ tab(pre ~ "/overview", "Overview", pre ~ "/overview", "tab-overview") }}
+      {{ tab(pre ~ "/waiver", "Waiver", pre ~ "/waiver", "tab-waiver") }}
+      {{ tab(pre ~ "/projection", "Projection", pre ~ "/projection", "tab-projection") }}
+    </nav>
+  {% endif %}
   <script>
     // Loading bar: on while the next page or an htmx panel loads (docs/design-system.md "Loading").
     (() => {
