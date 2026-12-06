@@ -85,12 +85,8 @@
         <tr>
           <th class="l" scope="col" title="Rank">#</th>
           <th class="l sticky-col" scope="col">Player</th>
-          <th class="l" scope="col">Elig</th>
-          <th class="l" scope="col">Status</th>
-          {% if strips %}<th class="l" scope="col" title="This week's games: white = game, green = off-night, outlined = today">Week</th>{% endif %}
-          {% if last30 %}<th scope="col" title="Games played, last 30 days">GP</th>{% endif %}
-          {% if has_gr %}<th scope="col" title="Games remaining this week">GR</th>{% endif %}
-          {% if has_off %}<th scope="col" title="Games left on off-nights this week: nights when fewer than half the NHL plays, so your lineup likely has open slots">OFF</th>{% endif %}
+          {% if strips %}<th class="l" scope="col" title="This week's games: white = game, green = off-night, outlined = today; then games left">Week</th>
+          {% elif has_gr %}<th scope="col" title="Games remaining this week">GR</th>{% endif %}
           {% for stat in stats %}
             <th class="ranked" scope="col" title="{{ stat }}">{{ stat_abbrev.get(stat, stat) }}</th>
           {% endfor %}
@@ -105,29 +101,21 @@
           {% set mark = marks.get(row.get("player_key")) %}
           <tr{% if preview_url %} class="pv-tap"{% endif %} data-key="{{ row.get('player_key', '') }}"{{ preview_attrs(row) }}>
             <td class="l"><span class="pos{% if rank == 1 %} pos-top{% endif %}">{{ rank }}</span></td>
-            <td class="l sticky-col">
+            {% set gp = row.get("games_played") %}
+            <td class="l sticky-col"{% if last30 and gp is not none and gp == gp %} title="{{ gp | int }} games played, last 30 days"{% endif %}>
               <span class="font-sans font-semibold text-sm text-strong">{{ row.get("player_name", "") }}</span>
-              <span class="label-cond text-[11.5px] text-muted ml-1.5">{{ row.get("team_abbr", "") }}</span>{{ trend_mark(mark) }}
+              <span class="label-cond text-[11.5px] text-muted ml-1.5">{{ row.get("team_abbr", "") }}</span>
+              <span class="ml-1.5">{{ pos_chips(row.get("display_position", "")) }}</span>
+              {% if status_raw %}<span class="ml-1.5">{{ status_tag(status_raw, false) }}</span>{% endif %}{{ trend_mark(mark) }}
             </td>
-            <td class="l">{{ pos_chips(row.get("display_position", "")) }}</td>
-            <td class="l">
-              {{ status_tag(status_raw) }}
-            </td>
+            {% set gr = row.get("games_remaining") %}
+            {% set gr_known = has_gr and gr is not none and gr == gr %}
             {% if strips %}
               {% set days = strips.get(row.get("team_abbr", "")) %}
-              <td class="l">{% if days %}{{ week_strip(days) }}{% else %}<span class="dash">—</span>{% endif %}</td>
-            {% endif %}
-            {% if last30 %}
-              {% set gp = row.get("games_played") %}
-              <td>{% if gp is not none and gp == gp %}{{ gp | int }}{% else %}<span class="dash">—</span>{% endif %}</td>
-            {% endif %}
-            {% if has_gr %}
-              {% set gr = row.get("games_remaining") %}
-              <td>{% if gr is not none and gr == gr %}{{ gr | int }}{% else %}<span class="dash">—</span>{% endif %}</td>
-            {% endif %}
-            {% if has_off %}
               {% set off = row.get("off_night_games") %}
-              <td{% if off and off == off and off > 0 %} class="off-hit"{% endif %}>{% if off is not none and off == off %}{{ off | int }}{% else %}<span class="dash">—</span>{% endif %}</td>
+              <td class="l"><span class="wv-wk">{% if days %}{{ week_strip(days) }}{% endif %}{% if gr_known %}<span class="wv-gr{% if has_off and off and off == off and off > 0 %} off-hit{% endif %}" title="Games left this week{% if has_off and off and off == off and off > 0 %}, {{ off | int }} on off-nights{% endif %}">{{ gr | int }}</span>{% elif not days %}<span class="dash">—</span>{% endif %}</span></td>
+            {% elif has_gr %}
+              <td>{% if gr_known %}{{ gr | int }}{% else %}<span class="dash">—</span>{% endif %}</td>
             {% endif %}
             {% for stat in stats %}
               {% set v = row.get(stat) %}

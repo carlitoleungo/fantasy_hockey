@@ -235,3 +235,24 @@ def trend(values: list[float | None], recent: int = 4, threshold: float = 0.75) 
     if abs(diff) < threshold:
         return 0
     return 1 if diff > 0 else -1
+
+
+def weak_categories(
+    df: pd.DataFrame,
+    team: str | None,
+    cols: list[str],
+    lower_is_better: frozenset[str] | None = None,
+) -> list[str]:
+    """`team`'s weak categories over the completed weeks: league rank in the bottom
+    third, in `cols` order. Empty without a team or data. The Waiver Wire opens ranked
+    on these (declutter audit, 2026-12-06); Projection's targets narrow them to the
+    ones still in play this week."""
+    if not team or df is None or df.empty:
+        return []
+    table = season_table(df, completed_weeks(df), lower_is_better)
+    if team not in set(table["team_name"]):
+        return []
+    n = len(table)
+    weak_from = -(-2 * n // 3)  # ceil(2n/3)
+    ranks = category_ranks(table, team, cols, lower_is_better)
+    return [c for c in cols if ranks.get(c, 0) >= weak_from > 0]

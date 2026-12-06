@@ -853,3 +853,8 @@ body > main { animation: page-in .18s ease-out; }
 .dt-cmp td.win { color: var(--strong); font-weight: 600; }
 .dt-cmp .h2h-team { display: inline-block; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 
+
+/* Waiver desktop Week cell: strip then games left (accent when some fall on off-nights) */
+.wv-wk { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.wv-gr { font: 600 11.5px theme("fontFamily.mono"); color: var(--strong); min-width: 10px; }
+.wv-gr.off-hit { color: var(--accent); }

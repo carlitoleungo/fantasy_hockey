@@ -471,9 +471,9 @@ def test_waiver_post_lastmonth_returns_gp_column_and_footer(ctx):
     body = response.text
     assert "<table" in body
     assert "Last 30 days" in body
-    # GP and GR column headers present
-    assert ">GP<" in body
-    assert ">GR<" in body
+    # Games played moved into the name's title; GR folds into the Week column
+    assert ">GP<" not in body and "games played, last 30 days" in body
+    assert ">Week<" in body and ">GR<" not in body
 
 
 # ---------------------------------------------------------------------------
@@ -532,7 +532,7 @@ def test_waiver_post_season_shows_games_remaining(ctx):
 
     body = response.text
     assert response.status_code == 200
-    assert ">GR<" in body
+    assert ">Week<" in body and 'class="wv-gr"' in body  # strip then games left
     assert ">GP<" not in body
     assert 'data-testid="week-strip"' in body  # phone layout: week strip instead of "3 left"
 
@@ -594,7 +594,7 @@ def test_demo_rest_of_week_projects_last30_pace(ctx):
     body = response.text
     assert response.status_code == 200
     assert "Projected rest of week" in body
-    assert ">GP<" in body and ">GR<" in body
+    assert ">Week<" in body
     assert body.index("Player 1") < body.index("Player 0") < body.index("Player 2")
     assert ">2.4</td>" in body
     assert ">2.0</td>" in body

@@ -128,3 +128,21 @@ def test_week_view_shows_you_card_for_that_week():
     # the week fragment carries it too, so stepping weeks updates the card
     frag = c.get("/demo/overview/table", params={"week": 3}).text
     assert 'aria-label="Your week"' in frag and 'class="card-bar-no">No. ' in frag
+
+
+def test_weak_categories_are_the_bottom_third_in_column_order():
+    from analysis.season import weak_categories
+    import pandas as pd
+    rows = []
+    for week in (1, 2, 3):
+        for i, name in enumerate(["A", "B", "C"]):
+            # A is best at Goals, worst at Hits; GAA: lower is better, A worst.
+            rows.append({"team_key": f"t{i}", "team_name": name, "week": week,
+                         "Goals": 10.0 - i, "Hits": 5.0 + i, "Goals Against Average": 3.0 - i})
+    df = pd.DataFrame(rows)
+    cols = ["Goals", "Hits", "Goals Against Average"]
+    lower = frozenset({"Goals Against Average"})
+    assert weak_categories(df, "A", cols, lower) == ["Hits", "Goals Against Average"]
+    assert weak_categories(df, "C", cols, lower) == ["Goals"]
+    assert weak_categories(df, None, cols, lower) == []
+    assert weak_categories(df, "Nobody", cols, lower) == []

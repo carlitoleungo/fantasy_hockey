@@ -80,12 +80,10 @@ def test_off_column_counts_remaining_games_on_off_nights(ctx):
 
     body = _post(client).text
 
-    assert re.search(r">GR</th>\s*<th[^>]*>OFF</th>", body)
-    tor, edm, unknown = _cells(_row(body, "Player 0")), _cells(_row(body, "Player 1")), _cells(_row(body, "Player 2"))
-    # [pos, name, elig, status, week strip, GR, OFF, Goals]
-    assert tor[5:7] == ["3", "2"]   # Mon and Wed are off-nights
-    assert edm[5:7] == ["2", "0"]   # busy nights only
-    assert unknown[5:7] == ["0", "0"]
+    assert ">OFF</th>" not in body  # off-nights show in the strip, the count turns accent
+    tor, edm = _row(body, "Player 0"), _row(body, "Player 1")
+    assert re.search(r'class="wv-gr off-hit" title="Games left this week, 2 on off-nights">3<', tor)  # Mon, Wed
+    assert re.search(r'class="wv-gr" title="Games left this week">2<', edm)  # busy nights only
     assert '<i class="g o' in body  # off-night games marked in the week strip
 
 
@@ -97,7 +95,7 @@ def test_off_column_shows_in_last_30_days_too(ctx):
         patch("web.routes.waiver.fetch_lastmonth_batch", return_value=pd.DataFrame()),
     ):
         body = _post(client, period="Last 30 days").text
-    assert ">OFF</th>" in body
+    assert "off-hit" in body
 
 
 def test_schedule_failure_renders_dashes_not_500(ctx):
@@ -118,7 +116,7 @@ def test_off_season_empty_slate_still_renders(ctx):
     response = _post(client, slates={"full": {}, "remaining": {}})
 
     assert response.status_code == 200
-    assert _cells(_row(response.text, "Player 0"))[5:7] == ["0", "0"]
+    assert re.search(r'class="wv-gr" title="Games left this week">0<', _row(response.text, "Player 0"))
 
 
 def test_demo_off_column_uses_the_demo_slate(ctx):
@@ -128,7 +126,7 @@ def test_demo_off_column_uses_the_demo_slate(ctx):
         data={"stats": ["Goals"], "period": "Last 30 days", "page": "0"},
     )
     assert response.status_code == 200
-    assert ">OFF</th>" in response.text
+    assert ">Week</th>" in response.text and 'class="g o' in response.text
 
 
 def test_live_pool_without_games_played_takes_season_rows_from_shared_cache(ctx):

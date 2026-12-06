@@ -31,7 +31,9 @@ from data.scoreboard import get_current_matchup
 from db.connection import db_dep
 from web.middleware.session import CurrentUser, require_user
 from web.routes.common import STAT_FALLBACK_ABBREV as _STAT_FALLBACK_ABBREV
-from web.routes.common import get_league_key, my_team_key, shell_context
+from web.routes.common import get_league_key, my_team_key, shell_context, team_name_for_key
+from analysis.season import weak_categories
+from analysis.team_scores import lower_is_better_from_categories
 from analysis.outlook import outlook_lines, paced_for_roster, player_marks
 from web import outlook as outlook_data
 from web.routes.projection import (
@@ -98,12 +100,17 @@ def waiver_shell(
         **_STAT_FALLBACK_ABBREV,
         **{c["stat_name"]: c["abbreviation"] for c in raw_cats if c["is_enabled"]},
     }
+    # Opens ranked on your weak categories (cached weekly totals; the team lookup is
+    # memoised per session, so no new Yahoo call on a warm session).
+    targets = weak_categories(df, team_name_for_key(df, my_team_key(current_user, league_key)), stat_cols,
+                              lower_is_better_from_categories(raw_cats)) if stat_cols else []
     return templates.TemplateResponse(
         request,
         "waiver/index.html",
         {
             "stat_cols": stat_cols,
             "stat_abbrev": stat_abbrev,
+            "default_stats": targets,
             "form_action": "/api/waiver/players",
             **shell_context(current_user, league_name=selected_league_name),
         },
@@ -119,12 +126,15 @@ def demo_waiver_shell(request: Request):
         **_STAT_FALLBACK_ABBREV,
         **{c["stat_name"]: c["abbreviation"] for c in raw_cats if c["is_enabled"]},
     }
+    targets = weak_categories(matchups_df, team_name_for_key(matchups_df, demo_module.get_my_team_key()),
+                              stat_cols, lower_is_better_from_categories(raw_cats)) if stat_cols else []
     return templates.TemplateResponse(
         request,
         "waiver/index.html",
         {
             "stat_cols": stat_cols,
             "stat_abbrev": stat_abbrev,
+            "default_stats": targets,
             "form_action": "/demo/api/waiver/players",
             **shell_context(None, demo=True, league_name="Demo League"),
         },

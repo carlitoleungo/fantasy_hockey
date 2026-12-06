@@ -29,7 +29,9 @@ def test_projection_shows_skeletons_until_the_matchup_loads():
 
 
 def test_waiver_shows_a_skeleton_only_when_it_loads_a_table_straight_away():
-    assert 'data-testid="skeleton"' not in client.get("/demo/waiver").text
+    # Opens ranked on your weak categories, so it loads straight away.
+    assert 'data-testid="skeleton"' in client.get("/demo/waiver").text
+    assert 'data-testid="skeleton"' not in client.get("/demo/waiver?period=Season").text
     page = client.get("/demo/waiver?stats=Goals&period=Rest%20of%20week").text
     assert 'data-testid="skeleton"' in page
 

@@ -153,6 +153,10 @@ and, if it needs more than a few sentences, a full entry in the history file.
 
 ## Analysis
 
+- **The Waiver Wire opens ranked on your weak categories, Rest of week** (owner, 2026-12-05;
+  declutter audit D6). Weak = bottom third over the completed weeks, from cached weekly
+  totals. Owner accepted that this loads the table (and its Yahoo calls on a cold cache)
+  on every plain visit, instead of an empty page waiting for a pick.
 - **Head-to-Head is a sheet on the Overview, not a page** (owner, 2026-12-05; declutter audit
   D2). Every leaderboard row opens it, so comparing starts from the team you're looking at.
   It keeps every option the page had: both teams, quick ranges (Season / Last 4 / This
