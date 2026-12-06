@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<!-- Launch screen: shown by the service worker (web/static/sw.js) while the server wakes up,
+     then replaced by the real page. Self-contained: it must draw with no network at all.
+     docs/design-system.md "Launch screen". -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#211c18" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#fbf6ea" media="(prefers-color-scheme: light)">
+  <title>Loading…</title>
+  <style>
+    @font-face { font-family: "DM Mono"; font-weight: 400; font-display: block;
+      src: url("/static/fonts/dm-mono-latin-400-normal.woff2") format("woff2"); }
+    :root { --app:#1a1613; --muted:#9c9080; --accent:#a9b892; --line-2:#2b241f; --grain:rgb(246 239 226 / .045); color-scheme: dark; }
+    @media (prefers-color-scheme: light) {
+      :root { --app:#fefaf1; --muted:#586e75; --accent:#1b6395; --line-2:#e6dfcb; --grain:rgb(7 54 66 / .05); color-scheme: light; }
+    }
+    html, body { height: 100%; margin: 0; }
+    body { background: var(--app); color: var(--muted); display: flex; align-items: center; justify-content: center;
+      background-image: radial-gradient(var(--grain) 1px, transparent 1.2px); background-size: 4px 4px; }
+    .launch { display: flex; flex-direction: column; align-items: center; gap: 22px;
+      opacity: 0; animation: in .25s ease-out .15s forwards; }
+    .launch img { width: 88px; height: 88px; border-radius: 20px; }
+    .st { display: flex; align-items: center; gap: 8px; font: 12px "DM Mono", ui-monospace, Menlo, monospace; }
+    /* DM Mono has no braille, so the spinner uses the system monospace (as in app.css) */
+    .spin { display: inline-block; width: 1.2ch; color: var(--accent); font-family: ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .blk { display: inline-flex; gap: 2px; margin-left: 4px; }
+    .blk i { width: 7px; height: 10px; background: var(--line-2); animation: blk 1s step-end infinite; }
+    @keyframes blk { 0% { background: var(--accent); } 40% { background: var(--line-2); } }
+    @keyframes in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .launch { animation: none; opacity: 1; } .blk i { animation: none; } }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  </style>
+</head>
+<body>
+  <main class="launch" role="status" aria-busy="true">
+    <img src="/static/icons/icon-192.png" alt="">
+    <span class="sr-only">Loading…</span>
+    <span class="st" aria-hidden="true"><span class="spin">⠋</span>starting up<span class="blk">
+      <i style="animation-delay:0ms"></i><i style="animation-delay:100ms"></i><i style="animation-delay:200ms"></i><i style="animation-delay:300ms"></i><i style="animation-delay:400ms"></i><i style="animation-delay:500ms"></i><i style="animation-delay:600ms"></i><i style="animation-delay:700ms"></i><i style="animation-delay:800ms"></i><i style="animation-delay:900ms"></i></span></span>
+  </main>
+  <script>
+    (function () {
+      var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var el = document.querySelector(".spin"), F = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏", n = 0;
+      if (!still) setInterval(function () { n = (n + 1) % F.length; el.textContent = F[n]; }, 80);
+      // Ask for this page again: the service worker answers with the request it already sent,
+      // and this screen stays up until that answer arrives. Opened directly, go home.
+      var target = location.pathname === "/static/launch.html" ? "/" : location.href;
+      location.replace(target);
+    })();
+  </script>
+</body>
+</html>

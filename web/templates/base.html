@@ -18,6 +18,8 @@
   <link rel="stylesheet" href="/static/app.css?v={{ static_version }}">
   <script src="/static/vendor/htmx-2.0.4.min.js"></script>
   <script src="/static/vendor/alpinejs-3.17.5.min.js" defer></script>
+  {# Launch screen while the server wakes up (web/static/sw.js). Caches no pages or data. #}
+  <script>if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("/sw.js"); });</script>
   {% block head %}{% endblock %}
 </head>
 {% set path = request.url.path if request is defined else "" %}
