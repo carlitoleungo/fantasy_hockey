@@ -78,7 +78,7 @@ fantasy_hockey/
     routes/
       auth.py                # /auth/login, /auth/callback, logout
       home.py                # / (league picker or logged-out landing)
-      overview.py            # /overview, head-to-head, plus /demo/overview*
+      overview.py            # /overview, compare sheet, plus /demo/overview*
       waiver.py              # /waiver + HTMX fragment endpoints, plus /demo/waiver*
       projection.py          # /projection + matchup fragment, plus /demo/projection*
       common.py              # shared route helpers (league key, shell context)

@@ -6,6 +6,8 @@ Projection page and move planner. No network.
 
 from __future__ import annotations
 
+import re
+
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -98,7 +100,10 @@ def test_settings_carry_roster_positions():
 
 def test_demo_projection_marks_players_who_would_sit():
     body = client.get("/demo/projection/matchup", params={"team_key": demo_module.get_my_team_key()}).text
-    assert 'class="pj-sits"' in body and "lineup full" in body
+    # Week strip with the sit night hatched, and "2/3" = plays 2 of his team's 3 games.
+    assert re.search(r'<i class="g s"[^>]*title="Lineup full: sits"', body)
+    assert re.search(r'class="pj-fit" title="Plays \d of his team\'s \d games left: lineup full on the others">\d/\d<', body)
+    assert "lineup full, he sits" in body  # the key, behind ⓘ
 
 
 def test_demo_planner_hatches_nights_he_would_sit():

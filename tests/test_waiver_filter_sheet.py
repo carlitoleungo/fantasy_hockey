@@ -46,7 +46,9 @@ def test_sheet_has_done_button_and_one_form():
 def test_summary_defaults_match_the_form():
     body = _page()
     # server-rendered fallback text matches the form's defaults (All, Season, no stats)
-    assert "All positions · Season" in body
-    assert "Pick categories to rank on" in body
+    # Opens on your weak categories, rest of week (demo: the demo team's).
+    assert "All positions · Rest of week" in body
+    summary = body.split('data-testid="waiver-filter-summary"')[1].split("</button>")[0]
+    assert "'Pick categories to rank on'\">PPP · SOG · BLK · W · SV</span>" in summary
     assert re.search(r'name="positions" value="All"[^>]*checked', body)
-    assert re.search(r'name="period" value="Season"[^>]*\n?\s*checked', body)
+    assert re.search(r'name="period" value="Rest of week"[^>]*\n?\s*checked', body)

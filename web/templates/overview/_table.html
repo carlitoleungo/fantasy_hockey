@@ -1,34 +1,29 @@
 {% from "overview/_macros.html" import stat_value, stat_label %}
 {% from "_components.html" import card_bar, icon %}
+{% from "overview/_macros.html" import compare_attrs with context %}
 {% if ranked is not none and not ranked.empty %}
 {% if you %}<div class="mb-4">{% include "overview/_you_card.html" %}</div>{% endif %}
 {% set n = stat_cols | length %}
-{% set flipped = [] %}
-{% for col in stat_cols if col in lower_is_better %}{% set _ = flipped.append(stat_abbrev.get(col, col)) %}{% endfor %}
 <div class="grid-panel">
-  {{ card_bar("Leaderboard", "Wk " ~ week) }}
-  <div class="grid-bar border-b border-line">
-    <span></span>
-    <span class="legend" aria-label="Cell shading: darker ranks higher in the league">worse <i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i> better</span>
-  </div>
+  {{ card_bar("Leaderboard · Week " ~ week) }}
   {# Desktop: one row per team. Phones get the two-line layout below, so no sideways scrolling. #}
   <div class="hidden md:block overflow-x-auto">
     <table class="dt dt-lb">
       <thead>
         <tr>
-          <th class="l" scope="col">Pos</th>
+          <th class="l" scope="col" title="League position">#</th>
           <th class="l sticky-col" scope="col">Team</th>
           {% for col in stat_cols %}
             <th scope="col">{{ stat_label(col, stat_abbrev) }}</th>
           {% endfor %}
-          <th class="avg" scope="col" title="Average category rank, lower is better">Avg Rk</th>
+          <th class="avg" scope="col" title="Average category rank, lower is better">Avg</th>
         </tr>
       </thead>
       <tbody>
         {% for idx, row in ranked.iterrows() %}
           {% set row_shades = shades.get(idx, {}) %}
           {% set is_me = my_team and row["team_name"] == my_team %}
-          <tr{% if is_me %} class="me"{% endif %}>
+          <tr{% if is_me %} class="me"{% else %}{{ compare_attrs(row["team_name"]) }}{% endif %}>
             <td class="l"><span class="pos{% if loop.first or is_me %} pos-top{% endif %}">{{ loop.index }}</span></td>
             <td class="l sticky-col"><span class="lb-team">{{ row["team_name"] }}</span>{% if is_me %} {{ icon("you", "You", "ico-you") }}{% endif %}</td>
             {% for col in stat_cols %}
@@ -41,33 +36,31 @@
       </tbody>
     </table>
   </div>
-  {# 11+ categories wrap onto two lines on phones so the numbers have room. #}
-  <div class="md:hidden{% if n >= 11 %} pg-wrap{% elif n >= 9 %} pg-tight{% endif %}" style="--n: {{ n }}; --cols: {{ ((n + 1) // 2) }}">
-    <div class="pg-head">
-      {% for col in stat_cols %}{{ stat_label(col, stat_abbrev) }}{% endfor %}
+  {# Phones: one line per team; a tap opens its categories, each cell labelled. #}
+  <div class="md:hidden lb-ph{% if n >= 11 %} pg-wrap{% elif n >= 9 %} pg-tight{% endif %}" style="--n: {{ n }}; --cols: {{ ((n + 1) // 2) }}" x-data="{ all: false }">
+    <div class="grid-bar border-b border-line items-center">
+      <span>Avg category rank</span>
+      <button type="button" class="lb-all" @click="all = !all" x-text="all ? 'Hide categories' : 'Show categories'" data-testid="lb-all">Show categories</button>
     </div>
     {% for idx, row in ranked.iterrows() %}
       {% set row_shades = shades.get(idx, {}) %}
       {% set is_me = my_team and row["team_name"] == my_team %}
-      <div class="pg-row{% if is_me %} me{% endif %}">
-        <div class="pg-top">
+      <div class="pg-row lb-row{% if is_me %} me{% endif %}" x-data="{ open: false }" :class="(open || all) && 'lb-open'">
+        <button type="button" class="pg-top lb-top" @click="open = !open" :aria-expanded="(open || all).toString()">
           <span class="pos{% if loop.first or is_me %} pos-top{% endif %}">{{ loop.index }}</span>
           <span class="pg-name font-semibold text-[13.5px] text-strong">{{ row["team_name"] }}</span>
           {% if is_me %}{{ icon("you", "You", "ico-you") }}{% endif %}
-          <span class="ml-auto flex-none font-mono text-[11px] text-muted whitespace-nowrap" title="Average category rank, lower is better">avg rk <span class="text-strong font-semibold">{{ "%.2f" | format(row["avg_rank"]) }}</span></span>
-        </div>
-        <div class="pg-cells">
+          <span class="ml-auto flex-none font-mono text-[11px] text-strong font-semibold whitespace-nowrap lb-avg" title="Average category rank, lower is better">{{ "%.2f" | format(row["avg_rank"]) }}</span>
+        </button>
+        <div class="pg-cells lb-cells" x-show="open || all" x-cloak>
           {% for col in stat_cols %}
             {% set lvl = row_shades.get(col, 0) %}
-            <span{% if lvl %} class="s{{ lvl }}"{% endif %}>{{ stat_value(col, row[col], is_rate_stat) }}</span>
+            <span{% if lvl %} class="s{{ lvl }}"{% endif %}><small>{{ stat_abbrev.get(col, col) }}</small>{{ stat_value(col, row[col], is_rate_stat) }}</span>
           {% endfor %}
         </div>
+        {% if not is_me and compare_url %}<button type="button" class="btn lb-cmp" x-show="open" x-cloak{{ compare_attrs(row["team_name"], false) }}>Compare with you →</button>{% endif %}
       </div>
     {% endfor %}
-  </div>
-  <div class="grid-bar border-t border-line">
-    <span>{% if flipped %}{{ flipped | join(", ") }}: lower is better, shading flips. {% endif %}Ties share a rank.</span>
-    <span>Avg Rk = mean category rank</span>
   </div>
 </div>
 {% else %}

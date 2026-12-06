@@ -139,7 +139,7 @@ def test_table_shading_correct_position(ctx):
     first and Gamma's row has no shaded cells.
     """
     body = _week2_fragment(ctx)
-    desktop = body[: body.index('class="pg-head"')]
+    desktop = body[: body.index('lb-ph')]
     alpha, beta, gamma = (desktop.index(n) for n in ("Alpha", "Beta", "Gamma"))
     assert alpha < beta < gamma
     assert desktop[alpha:beta].count('class="s4"') == 3

@@ -139,7 +139,7 @@ def test_leaderboard_marks_my_row(ctx):
     rows = _me_rows(response.text)
     assert len(rows) == 1
     assert "Beta" in rows[0] and "You" in rows[0]
-    assert 'class="pg-row me"' in response.text
+    assert 'class="pg-row lb-row me"' in response.text
 
 
 def test_leaderboard_week_fragment_marks_my_row(ctx):
@@ -161,11 +161,11 @@ def test_leaderboard_without_my_team_marks_nothing(ctx):
     assert "tag-you" not in response.text
 
 
-def test_head_to_head_defaults_team_a_to_my_team(ctx):
-    response = _get_overview(ctx, "/overview/head-to-head")
+def test_compare_sheet_defaults_team_a_to_my_team(ctx):
+    response = _get_overview(ctx, "/overview/compare")
 
-    team_a = re.search(r'id="h2h-team-a".*?</select>', response.text, flags=re.S).group(0)
-    team_b = re.search(r'id="h2h-team-b".*?</select>', response.text, flags=re.S).group(0)
+    team_a = re.search(r'name="team_a".*?</select>', response.text, flags=re.S).group(0)
+    team_b = re.search(r'name="team_b".*?</select>', response.text, flags=re.S).group(0)
     assert re.search(r'value="Beta"\s+selected', team_a)
     assert re.search(r'value="Alpha"\s+selected', team_b)
 

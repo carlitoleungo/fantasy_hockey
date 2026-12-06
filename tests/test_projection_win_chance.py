@@ -100,13 +100,15 @@ def test_scoreboard_shows_week_chance_and_days_left():
     assert "chance to win" in body
 
 
-def test_strip_marks_targets_and_links_to_pickups():
+def test_category_table_highlights_targets_and_links_to_pickups():
     body = _page()
-    strip = body[body.index('aria-label="Your categories"'):body.index('id="pj-categories"')]
-    assert strip.count('class="pj-tile') == 14
-    targets = re.findall(r'class="pj-tile pj-tg" title="([^:]+):', strip)
+    assert 'aria-label="Your categories"' not in body  # merged into the table
+    table = body[body.index('id="pj-categories"'):body.index('data-categories="skip"') if 'data-categories="skip"' in body else None]
+    targets = re.findall(r'<tr data-category="([^"]+)" data-target', table)
     assert targets  # demo: weak season categories still in play this week
-    link = re.search(r'href="(/demo/waiver\?period=Rest\+of\+week[^"]*)"', strip).group(1)
+    assert table.count("pj-tgr") == len(targets)
+    assert "Szn" not in table and "◀" not in table
+    link = re.search(r'href="(/demo/waiver\?period=Rest\+of\+week[^"]*)"', table).group(1)
     for t in targets:
         assert "stats=" + t.replace(" ", "%20") in link.replace("&amp;", "&")
 

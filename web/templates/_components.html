@@ -38,6 +38,13 @@
 {%- endmacro %}
 
 
+{# ⓘ toggle for an explanation or key. The caller's x-data holds `info`; the text it opens
+   is a sibling with x-show="info" x-cloak. #}
+{% macro info_btn(label="About this") -%}
+  <button type="button" class="info-btn" @click="info = !info" :aria-expanded="info.toString()" aria-expanded="false" aria-label="{{ label }}">{{ icon("info") }}</button>
+{%- endmacro %}
+
+
 {# Card name bar: the title strip and "No." box from an O-Pee-Chee card back.
    Sits as the first child of a .grid-panel. #}
 {# `roll` names the "No." box so motion.js can roll it to a new value after an htmx swap. #}

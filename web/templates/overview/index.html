@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}Leaderboard{% endblock %}
+{% block title %}Overview{% endblock %}
 
 {% block content %}
 <main class="max-w-6xl mx-auto px-4 pt-5 pb-10 flex flex-col gap-4">
   <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-    <h1 class="page-title">Leaderboard</h1>
+    <h1 class="page-title">Overview</h1>
     {% if weeks %}
       <div class="flex flex-wrap items-center gap-3">
         <nav class="seg" aria-label="Leaderboard view">
@@ -38,7 +38,6 @@
           </div>
         </div>
         {% endif %}
-        <a href="{{ head_to_head_url }}" class="btn">Head-to-Head →</a>
       </div>
     {% endif %}
   </div>
@@ -57,5 +56,12 @@
       <p class="px-4 py-8 text-sm text-muted text-center">No matchup data available yet. Check back once the season starts.</p>
     </div>
   {% endif %}
+  {# Compare sheet: a leaderboard row loads it into #cmp-body. #}
+  <div x-data="{ open: false }" @keydown.escape.window="open = false">
+    <div class="pv-scrim" x-show="open" x-cloak @click="open = false" aria-hidden="true"></div>
+    <div class="pv-sheet cmp-sheet" :class="open && 'pv-open'" role="dialog" aria-modal="true" aria-label="Compare two teams">
+      <div id="cmp-body"></div>
+    </div>
+  </div>
 </main>
 {% endblock %}

@@ -78,7 +78,7 @@ def forget_my_teams(session_id: str) -> None:
 
 def team_name_for_key(df: pd.DataFrame | None, team_key: str | None) -> str | None:
     """A team's current name from the matchups frame (names can change mid-season)."""
-    if df is None or df.empty or not team_key:
+    if df is None or df.empty or not team_key or "team_key" not in df.columns:
         return None
     rows = df[df["team_key"] == team_key]
     if rows.empty:
@@ -91,7 +91,7 @@ def team_name_for_key(df: pd.DataFrame | None, team_key: str | None) -> str | No
 STAT_FALLBACK_ABBREV: dict[str, str] = {
     "Goals": "G",
     "Assists": "A",
-    "Points": "Pts",
+    "Points": "P",
     "Plus/Minus": "+/-",
     "Penalty Minutes": "PIM",
     "Power Play Goals": "PPG",
@@ -111,7 +111,7 @@ STAT_FALLBACK_ABBREV: dict[str, str] = {
     "Save Percentage": "SV%",
     "Goals Against Average": "GAA",
     "Saves": "SV",
-    "Shutouts": "SO",
+    "Shutouts": "SHO",
     "Goals Against": "GA",
-    "Faceoffs Won": "FOW",
+    "Faceoffs Won": "FW",
 }

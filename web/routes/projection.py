@@ -5,7 +5,8 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 
 from analysis.matchup_sim import tally
-from analysis.lineup import fit_games, starting_slots
+from analysis.lineup import fit_days, fit_games, starting_slots
+from analysis.off_nights import week_strip
 from analysis.moves import can_activate
 from analysis.outlook import paced_for_roster, player_marks
 from analysis.projection import (
@@ -72,6 +73,26 @@ def projection_shell(
 # Matchup fragment
 # ---------------------------------------------------------------------------
 
+def _add_week_strips(rows, roster, lastmonth_stats, lineup, week_slate, stats, start, end, today,
+                     team_games_lastmonth=None):
+    """Give each breakdown row a week strip ("days", one box per day of the fantasy week)
+    with the nights he'd sit marked "sit": his team plays but the daily lineup is full
+    (spec 051). No lineup or a ruled-out player: no sit nights."""
+    nights = {}
+    if lineup and lineup.get("slots"):
+        nights = fit_days(roster, lastmonth_stats, lineup.get("nights") or {}, lineup["slots"], stats,
+                          team_games_lastmonth=team_games_lastmonth,
+                          team_of=lineup.get("team_of") or (lambda a: a))
+    remaining = set((lineup or {}).get("nights") or {})
+    for r in rows:
+        days = week_strip(schedule_module.to_nhl_abbr(r["team_abbr"]), week_slate, [], start, end, today)
+        played = nights.get(r["player_key"])
+        if played is not None and r["sits"]:
+            for d in days:
+                d["sit"] = d["game"] and d["date"] in remaining and d["date"] not in played
+        r["days"] = days
+
+
 def _player_breakdown(roster, lastmonth_stats, games_remaining, enabled_stats, team_games_lastmonth=None,
                       fitted=None):
     """Per-player projected contribution for one team.
@@ -125,6 +146,10 @@ def _player_breakdown(roster, lastmonth_stats, games_remaining, enabled_stats, t
             "out": out,
             "dtd": is_day_to_day(player) and not out,
         })
+        r = rows[-1]
+        # Worth a look on your roster: activate him, he sits a night, he's day-to-day, or
+        # he's ruled out but holding a lineup slot.
+        r["act"] = bool(r["activate"] or r["sits"] or r["dtd"] or (out and not r["on_ir"]))
     rows.sort(key=lambda r: (not r["out"], r["games_left"]), reverse=True)
     return rows
 
@@ -203,6 +228,8 @@ def _live_matchup_inputs(session, league_key: str, my_team_key: str) -> dict:
     # Daily lineup fit (spec 051): the nights left and the league's starting slots.
     lineup = make_lineup(schedule_module.get_lineup_nights(from_date, week_end),
                          settings.get("roster_positions"))
+    # The whole week's games for the roster's week strips (same memoised NHL fetch).
+    week_slate = schedule_module.get_week_slate(week_start, week_end)
 
     my_current = {s: float(live_by_key.get(my_team_key, {}).get(s, 0.0)) for s in enabled_stats}
     opp_current = {s: float(live_by_key.get(opponent_key, {}).get(s, 0.0)) for s in enabled_stats}
@@ -228,6 +255,7 @@ def _live_matchup_inputs(session, league_key: str, my_team_key: str) -> dict:
         team_games_lastmonth=team_games_lastmonth,
         games_played_week=games_played_week,
         lineup=lineup,
+        week_slate=week_slate,
         # Cached weekly totals for the swing and season ranks: no Yahoo call here.
         matchups=get_cached_matchups(league_key),
         today=date.today(),
@@ -398,6 +426,7 @@ def _render_matchup(
     opp_team_key: str | None = None,
     move_url: str | None = None,
     lineup: dict | None = None,
+    week_slate: dict | None = None,
 ):
     """Project both teams, tally categories, and render the matchup fragment.
 
@@ -500,6 +529,11 @@ def _render_matchup(
     opp_fit = fit_games(opp_roster, lastmonth_stats, lineup, enabled_stats, **fit_kw)
     my_breakdown = _player_breakdown(my_roster, lastmonth_stats, games_remaining, enabled_stats, team_games_lastmonth, my_fit)
     opp_breakdown = _player_breakdown(opp_roster, lastmonth_stats, games_remaining, enabled_stats, team_games_lastmonth, opp_fit)
+    if week_slate:
+        start, end = date.fromisoformat(week_start), date.fromisoformat(week_end)
+        for roster, rows in ((my_roster, my_breakdown), (opp_roster, opp_breakdown)):
+            _add_week_strips(rows, roster, lastmonth_stats, lineup, week_slate, enabled_stats,
+                             start, end, today or date.today(), team_games_lastmonth)
 
     # Roster-breakdown columns, split by Yahoo's stat group so goalie-only
     # categories never render against skaters (and vice versa). `name` keys
@@ -666,6 +700,7 @@ def demo_matchup_inputs(selected: str | None = None) -> dict:
         games_played_week={},
         # Daily lineup fit (spec 051) over the demo week's remaining nights.
         lineup=make_lineup(demo_module.load_week_slates()["remaining"], demo_module.get_roster_positions()),
+        week_slate=demo_module.load_week_slates()["full"],
         # The demo snapshot was taken at the start of its week: show it as Monday.
         matchups=demo_module.get_matchups(),
         today=date.fromisoformat(scoreboard["week_start"]),

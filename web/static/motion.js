@@ -51,7 +51,7 @@
 
   // Draw-ins: blocks whose charts draw themselves once (CSS under .mo-in). Off-screen blocks
   // wait, paused on their first frame, until they scroll into view.
-  const DRAW = ".you-g, .pj-score, .pj-strip, .pj-cmp, .ms-chart, .ms-heat";
+  const DRAW = ".you-g, .pj-score, .pj-cmp, .ms-chart, .ms-heat";
   const DRAW_MS = 2600; // longer than the longest draw-in, then .mo-in comes off
   const seen = "IntersectionObserver" in window
     ? new IntersectionObserver((entries) => {

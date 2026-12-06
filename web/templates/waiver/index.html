@@ -2,12 +2,12 @@
 
 {% block title %}Waiver Wire{% endblock %}
 
-{% from "_components.html" import icon, skeleton %}
+{% from "_components.html" import icon, skeleton, info_btn %}
 {% block content %}
 <main class="max-w-6xl mx-auto px-4 pt-5 pb-10 flex flex-col gap-4">
-  <div>
-    <h1 class="page-title">Waiver Wire</h1>
-    <p class="mt-1 text-[13.5px] text-muted max-w-3xl">Available players ranked across the categories you pick. Lower composite rank is better. Last 30 days separates hot streaks from steady producers; Rest of week projects that pace over the games each player has left.</p>
+  <div x-data="{ info: false }">
+    <div class="flex items-center gap-2"><h1 class="page-title">Waiver Wire</h1>{{ info_btn("About the Waiver Wire") }}</div>
+    <p class="page-info mt-1" x-show="info" x-cloak>Available players ranked across the categories you pick; lower composite rank is better. Last 30 days separates hot streaks from steady producers. Rest of week projects that pace over the games each player has left. Tap a player to preview adding him.</p>
   </div>
 
   {% if not stat_cols %}
@@ -20,14 +20,18 @@
      Desktop shows the same form inline. One form either way, so htmx sees one set of inputs. #}
   {# Links can preselect: ?stats=Hits&stats=Blocks&period=Rest+of+week (Projection's
      Find pickups). With stats given, the table loads straight away. #}
-  {% set pre_stats = request.query_params.getlist("stats") | select("in", stat_cols) | list %}
+  {# With no stats in the link, it opens ranked on your weak categories ("your targets"),
+     rest of week, the moment the page loads. #}
+  {% set asked = request.query_params.getlist("stats") | select("in", stat_cols) | list %}
+  {% set by_default = not asked and not request.query_params.get("period") and (default_stats | default([])) %}
+  {% set pre_stats = asked if asked else (default_stats | default([]) if by_default else []) %}
   {% set pre_period = request.query_params.get("period") %}
-  {% set pre_period = pre_period if pre_period in ["Season", "Last 30 days", "Rest of week"] else "Season" %}
+  {% set pre_period = pre_period if pre_period in ["Season", "Last 30 days", "Rest of week"] else ("Rest of week" if by_default else "Season") %}
   <div class="contents" x-data="waiverFilters" @keydown.escape.window="open = false">
   <button type="button" class="wf-sum md:hidden" data-testid="waiver-filter-summary"
     @click="open = true" :aria-expanded="open.toString()" aria-controls="waiver-filters">
-    <span class="wf-sum-t" x-text="scope">All positions · Season</span>
-    <span class="wf-sum-c" :class="!cats && 'wf-sum-empty'" x-text="cats || 'Pick categories to rank on'">Pick categories to rank on</span>
+    <span class="wf-sum-t" x-text="scope">All positions · {{ pre_period }}</span>
+    <span class="wf-sum-c" :class="!cats && 'wf-sum-empty'" x-text="cats || 'Pick categories to rank on'">{% if pre_stats %}{% for s in pre_stats %}{{ stat_abbrev.get(s, s) }}{{ " · " if not loop.last }}{% endfor %}{% else %}Pick categories to rank on{% endif %}</span>
     <span class="wf-sum-e" aria-hidden="true">Edit</span>
   </button>
   <div class="wf-scrim md:hidden" x-show="open" x-cloak @click="open = false" aria-hidden="true"></div>

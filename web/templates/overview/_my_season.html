@@ -22,7 +22,7 @@
 
 <div id="my-season" class="flex flex-col gap-4 scroll-mt-4">
 <section class="grid-panel" aria-label="Your weekly rank">
-      {{ card_bar("Your weekly rank", "Wk " ~ ms.weeks[0] ~ "–" ~ ms.weeks[-1], numbered=false) }}
+      {{ card_bar("Your weekly rank") }}
       <div class="px-3 pt-3 pb-2">
         {{ rank_svg(ms.chart, "hidden md:block") }}
         {{ rank_svg(ms.chart_phone, "md:hidden") }}
@@ -30,25 +30,17 @@
     </section>
 
     <section class="grid-panel" aria-label="Rank by category">
-      {{ card_bar("Your rank by category", "Wk " ~ ms.weeks[0] ~ "–" ~ ms.weeks[-1], numbered=false) }}
+      {{ card_bar("Your rank by category") }}
       <div class="ms-heat" style="--w: {{ ms.weeks | length }}; --wp: {{ ms.weeks[ms.phone_from:] | length }}">
         <span></span>
         {% for w in ms.weeks %}<span class="ms-cl{% if loop.index0 < ms.phone_from %} ms-old{% endif %}">{{ w }}</span>{% endfor %}
         <span></span>
-
-        <span class="ms-rl">All</span>
-        {% for c in ms.overall %}<span class="ms-ov{% if loop.index0 < ms.phone_from %} ms-old{% endif %}" style="--mo-k: {{ loop.index0 }}"><span class="pos{% if c.shade == 4 %} pos-top{% endif %}">{{ c.rank }}</span></span>{% endfor %}
-        <span class="ms-tr">{{ arrow(ms.overall_trend) }}</span>
 
         {% for r in ms.rows %}
           <span class="ms-rl" title="{{ r.stat }}">{{ r.abbr }}</span>
           {% for c in r.cells %}<span class="ms-hc{% if c.shade %} s{{ c.shade }}{% endif %}{% if loop.index0 < ms.phone_from %} ms-old{% endif %}" style="--mo-k: {{ loop.index0 }}">{{ c.rank if c.rank is not none else "—" }}</span>{% endfor %}
           <span class="ms-tr">{{ arrow(r.trend) }}</span>
         {% endfor %}
-      </div>
-      <div class="grid-bar border-t border-line">
-        <span class="legend" aria-label="Cell shading: darker ranks higher in the league">worse <i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i> better</span>
-        <span>Your rank among {{ ms.n_teams }} teams each week · ▲▼ last 4 weeks vs before</span>
       </div>
     </section>
 </div>

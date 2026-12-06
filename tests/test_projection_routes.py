@@ -71,7 +71,7 @@ def test_projection_shell_returns_200_with_header(ctx):
     response = _patched_get(client, {"session_id": "sid-test"})
     assert response.status_code == 200
     assert "<h1" in response.text
-    assert "Week Projection" in response.text
+    assert ">Projection</h1>" in response.text
 
 
 # ---------------------------------------------------------------------------

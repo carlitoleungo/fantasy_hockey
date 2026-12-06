@@ -234,7 +234,6 @@ DEMO_PAGES = [
     "/demo/overview",
     "/demo/waiver",
     "/demo/projection",
-    "/demo/overview/head-to-head",
 ]
 
 
@@ -253,7 +252,6 @@ def _authenticated_feature_get(client, path):
     ])
     module = {
         "/overview": "overview",
-        "/overview/head-to-head": "overview",
         "/waiver": "waiver",
         "/projection": "projection",
     }[path]
@@ -338,26 +336,10 @@ def test_authenticated_feature_pages_render_authenticated_nav(ctx, path):
 # to lose the spread in a future edit and the ones that fail most quietly.
 # ---------------------------------------------------------------------------
 
-# Branch 1 — authenticated /overview/head-to-head, populated (>= 2 teams).
-# The helper's df already has two teams (Alpha, Beta), so `len(teams) < 2` is
-# false and this lands on the populated branch.
+# Branch 2 — the authenticated empty state: `df is None or df.empty` on
+# /overview (Head-to-Head is now a sheet on the Overview). The handler binds `get_matchups` at import time, so the target is the route module.
 
-def test_authenticated_head_to_head_renders_authenticated_nav(ctx):
-    conn, client = ctx
-    _insert_session(conn, league_key="419.l.11111")
-
-    response = _authenticated_feature_get(client, "/overview/head-to-head")
-
-    assert response.status_code == 200
-    assert _nav_links(response.text) == AUTHENTICATED_NAV
-    assert "Alpha League" in _header_left(response.text)
-
-
-# Branches 2 and 3 — the authenticated empty states: `df is None or df.empty`
-# on /overview, and `len(teams) < 2` on /overview/head-to-head. Both handlers
-# bind `get_matchups` at import time, so the target is the route module.
-
-@pytest.mark.parametrize("path", ["/overview", "/overview/head-to-head"])
+@pytest.mark.parametrize("path", ["/overview"])
 def test_authenticated_empty_state_renders_authenticated_nav(ctx, path):
     conn, client = ctx
     _insert_session(conn, league_key="419.l.11111")
@@ -374,15 +356,14 @@ def test_authenticated_empty_state_renders_authenticated_nav(ctx, path):
     assert "Alpha League" in _header_left(response.text)
 
 
-# Branches 4 and 5 — the demo empty states: `df is None or df.empty` on
-# /demo/overview, and `len(teams) < 2` on /demo/overview/head-to-head.
+# Branch 3 — the demo empty state: `df is None or df.empty` on /demo/overview.
 # The demo handlers import `data.demo` lazily *inside the function body*, so
 # the patch target inverts: `data.demo.get_matchups`, not the route module
 # (docs/LEARNINGS.md "Tests must patch the importing module's namespace",
 # exception clause). Patching the route module here does nothing and the test
 # would silently run against the populated branch instead.
 
-@pytest.mark.parametrize("path", ["/demo/overview", "/demo/overview/head-to-head"])
+@pytest.mark.parametrize("path", ["/demo/overview"])
 def test_demo_empty_state_renders_demo_nav(ctx, path):
     _, client = ctx
 

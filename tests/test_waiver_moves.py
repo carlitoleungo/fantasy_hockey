@@ -50,14 +50,14 @@ def test_moves_on_marks_cells_in_rest_of_week():
     body = _post(moves="1")
     assert body.count('class="lv lv-') > 0
     assert 'data-testid="week-impact-legend"' in body
-    assert "adding him lifts that category" in body
+    assert "Adding him lifts that category" in body
 
 
 def test_week_impact_says_so_when_no_pickup_lifts_anything():
     with patch.object(waiver_routes, "_page_moves", return_value={}):
         body = _post(moves="1")
     assert 'data-testid="week-impact-legend"' in body
-    assert "no one on this page lifts" in body
+    assert "No one on this page lifts" in body
 
 
 def test_moves_on_other_periods_asks_for_rest_of_week():

@@ -1,16 +1,16 @@
 {% extends "base.html" %}
 
-{% block title %}Week Projection{% endblock %}
+{% block title %}Projection{% endblock %}
 
-{% from "_components.html" import skeleton %}
+{% from "_components.html" import skeleton, info_btn %}
 {% block content %}
 {% set team_keys = teams | map(attribute="team_key") | list %}
 {% set default_key = my_team_key if my_team_key in team_keys else (teams[0].team_key if teams else none) %}
 <main class="max-w-6xl mx-auto px-4 pt-5 pb-10 flex flex-col gap-4">
   <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-    <div class="min-w-0">
-      <h1 class="page-title">Week Projection</h1>
-      <p class="mt-1 text-[13.5px] text-muted max-w-3xl">How this week's matchup is likely to end. Each player's last-30-day per-game average × their remaining NHL games this week, added to what's already banked.</p>
+    <div class="min-w-0" x-data="{ info: false }">
+      <div class="flex items-center gap-2"><h1 class="page-title">Projection</h1>{{ info_btn("About the Projection") }}</div>
+      <p class="page-info mt-1" x-show="info" x-cloak>How this week's matchup is likely to end: each player's last-30-day per-game average × the games he'd play this week, added to what's already banked. Tap a category for the working, or one of your players to plan a move.</p>
     </div>
     {% if teams %}
       <label class="flex items-center gap-2 min-w-0 max-w-full">

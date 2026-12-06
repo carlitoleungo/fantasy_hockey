@@ -470,10 +470,10 @@ def test_waiver_post_lastmonth_returns_gp_column_and_footer(ctx):
     assert response.status_code == 200
     body = response.text
     assert "<table" in body
-    assert "last 30 days stats" in body
-    # GP and GR column headers present
-    assert ">GP<" in body
-    assert ">GR<" in body
+    assert "Last 30 days" in body
+    # Games played moved into the name's title; GR folds into the Week column
+    assert ">GP<" not in body and "games played, last 30 days" in body
+    assert ">Week<" in body and ">GR<" not in body
 
 
 # ---------------------------------------------------------------------------
@@ -502,8 +502,8 @@ def test_waiver_post_season_footer_and_no_gp(ctx):
 
     assert response.status_code == 200
     body = response.text
-    assert "season stats" in body
-    assert "last 30 days stats" not in body
+    assert 'data-testid="wv-period">Season<' in body
+    assert "Last 30 days" not in body
     assert ">GP<" not in body
     # The week couldn't be resolved (no matchups), so no GR column either.
     assert ">GR<" not in body
@@ -532,7 +532,7 @@ def test_waiver_post_season_shows_games_remaining(ctx):
 
     body = response.text
     assert response.status_code == 200
-    assert ">GR<" in body
+    assert ">Week<" in body and 'class="wv-gr"' in body  # strip then games left
     assert ">GP<" not in body
     assert 'data-testid="week-strip"' in body  # phone layout: week strip instead of "3 left"
 
@@ -593,8 +593,8 @@ def test_demo_rest_of_week_projects_last30_pace(ctx):
 
     body = response.text
     assert response.status_code == 200
-    assert "projected rest of week" in body
-    assert ">GP<" in body and ">GR<" in body
+    assert "Projected rest of week" in body
+    assert ">Week<" in body
     assert body.index("Player 1") < body.index("Player 0") < body.index("Player 2")
     assert ">2.4</td>" in body
     assert ">2.0</td>" in body
@@ -615,7 +615,7 @@ def test_rest_of_week_without_games_remaining_says_so(ctx):
 
     assert response.status_code == 200
     assert "Can&#39;t project the rest of the week" in response.text or "Can't project the rest of the week" in response.text
-    assert "last 30 days stats" in response.text
+    assert "Last 30 days" in response.text
 
 
 # ---------------------------------------------------------------------------
@@ -643,7 +643,7 @@ def test_demo_waiver_post_lastmonth_no_yahoo_no_cache(ctx):
 
     assert response.status_code == 200
     assert "<table" in response.text
-    assert "last 30 days stats" in response.text
+    assert "Last 30 days" in response.text
     mock_upsert.assert_not_called()
     mock_fetch.assert_not_called()
     mock_matchup.assert_not_called()
@@ -703,7 +703,7 @@ def test_waiver_post_lastmonth_matchups_none_no_500(ctx):
     assert response.status_code == 200
     assert "<table" in response.text
     # No games_remaining column added; template renders — for missing values
-    assert "last 30 days stats" in response.text
+    assert "Last 30 days" in response.text
 
 
 # ---------------------------------------------------------------------------
@@ -738,7 +738,7 @@ def test_waiver_post_lastmonth_matchup_raises_no_500(ctx):
 
     assert response.status_code == 200
     assert "<table" in response.text
-    assert "last 30 days stats" in response.text
+    assert "Last 30 days" in response.text
 
 
 def test_waiver_post_nhl_schedule_failure_still_renders_table(ctx):

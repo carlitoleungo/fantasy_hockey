@@ -49,7 +49,7 @@ def test_overview_season_view_shows_weekly_rank_and_heat_grid():
     body = client.get("/demo/overview").text
     assert 'id="my-season"' in body
     assert 'aria-label="Your weekly rank' in body and '<path d="M' in body
-    assert body.count('class="ms-rl"') == 1 + 14  # All + one row per category
+    assert body.count('class="ms-rl"') == 14  # one row per category (the hero already shows All)
     assert 'href="/demo/season"' not in body  # no separate nav item any more
 
 

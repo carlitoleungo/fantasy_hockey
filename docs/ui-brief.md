@@ -51,7 +51,7 @@ What they do:
 
 This is the widest table in the app. It must scroll horizontally on mobile without the page itself scrolling sideways, ideally with the team-name column pinned.
 
-### 4. Head-to-Head (`/overview/head-to-head`)
+### 4. Head-to-Head (compare sheet on the Overview since 2026-12-05)
 
 Answers "how do I compare to one specific rival over a stretch of the season?"
 

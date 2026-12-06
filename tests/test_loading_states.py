@@ -29,7 +29,9 @@ def test_projection_shows_skeletons_until_the_matchup_loads():
 
 
 def test_waiver_shows_a_skeleton_only_when_it_loads_a_table_straight_away():
-    assert 'data-testid="skeleton"' not in client.get("/demo/waiver").text
+    # Opens ranked on your weak categories, so it loads straight away.
+    assert 'data-testid="skeleton"' in client.get("/demo/waiver").text
+    assert 'data-testid="skeleton"' not in client.get("/demo/waiver?period=Season").text
     page = client.get("/demo/waiver?stats=Goals&period=Rest%20of%20week").text
     assert 'data-testid="skeleton"' in page
 
@@ -37,7 +39,7 @@ def test_waiver_shows_a_skeleton_only_when_it_loads_a_table_straight_away():
 def test_overview_phone_grid_wraps_many_categories_onto_two_lines():
     for url in ("/demo/overview", "/demo/overview?view=week"):
         page = client.get(url).text
-        m = re.search(r'class="md:hidden pg-wrap" style="--n: (\d+); --cols: (\d+)"', page)
+        m = re.search(r'class="md:hidden lb-ph pg-wrap" style="--n: (\d+); --cols: (\d+)"', page)
         assert m, url
         n, cols = int(m.group(1)), int(m.group(2))
         assert n >= 11 and cols == (n + 1) // 2

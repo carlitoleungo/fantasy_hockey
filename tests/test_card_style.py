@@ -33,7 +33,7 @@ def test_waiver_panel_has_card_bar_with_count():
 def test_leaderboard_card_bar_shows_week():
     body = client.get("/demo/overview?view=week").text
     assert "Classement" not in body
-    assert "No. Wk " in body
+    assert "Leaderboard · Week " in body
 
 
 def test_projection_has_category_and_roster_totals():
