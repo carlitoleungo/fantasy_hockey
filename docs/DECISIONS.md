@@ -150,6 +150,13 @@ and, if it needs more than a few sentences, a full entry in the history file.
 - **The landing page previews real demo data, not a picture** (2026-12-02).
   `web.routes.home.landing_preview()` ranks the demo last-30 pool on G + A + PPP and is
   memoised (the snapshot is static), so logged-out visits cost no Yahoo calls.
+- **The app is installable (PWA) with a manifest and icons, but no service worker**
+  (Carlin, 2026-12-06). Chrome no longer needs a service worker to offer "Install", and the
+  data is live, so an offline cache would only show stale numbers (and a cached HTML shell
+  could outlive a Vercel deploy). Manifest: `web/static/manifest.webmanifest`, `start_url` `/`
+  (signed in = league picker, signed out = landing). Icons in `web/static/icons/` are rendered
+  from `scripts/app-icon/icon.html` by `node scripts/app-icon/render.js <option>` (dev-only,
+  needs Playwright); `/favicon.ico` is served from the root for browsers that ask for it.
 
 ## Analysis
 
