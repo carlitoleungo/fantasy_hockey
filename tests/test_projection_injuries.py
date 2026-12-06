@@ -73,7 +73,7 @@ def test_breakdown_shows_tag_and_dashes_for_ruled_out_player(client):  # noqa: F
     fine_row = re.search(r"<tr[^>]*>\s*<td[^>]*title=\"Fine Player\".*?</tr>", body, flags=re.S).group(0)
     assert "DTD" in fine_row
     assert "3.0" in fine_row  # 10 goals / 10 GP × 3 EDM games left
-    assert "ruled-out players count 0" in body
+    assert "faded = ruled out, counts 0" in body
 
 
 # ---------------------------------------------------------------------------

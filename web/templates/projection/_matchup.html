@@ -1,4 +1,4 @@
-{% from "_components.html" import pos_chips, status_tag, card_bar, icon, trend_mark, slot_label, info_btn %}
+{% from "_components.html" import pos_chips, status_tag, card_bar, icon, trend_mark, slot_label, info_btn, week_strip %}
 {# Swapped into #projection-matchup (a flex column) by htmx, so every top-level element
    here is one block of the page. #}
 {% if not has_matchup %}
@@ -44,33 +44,11 @@
     </div>
   </section>
 
-  {# Your categories: season rank (puck) x this week's level (icon). Targets = weak over
-     the season and still in play this week; they feed Find pickups. #}
-  {% if ranks %}
-  <section class="grid-panel" aria-label="Your categories">
-    {{ card_bar("Your categories", (v.targets | length ~ (" target" if v.targets | length == 1 else " targets")) if v.targets else none, numbered=false) }}
-    <div class="pj-strip" style="--n: {{ cat_n }}">
-      {% for r in v.comparison %}
-        {% set rk = ranks.get(r.category) %}
-        <div class="pj-tile{% if r.category in v.targets %} pj-tg{% endif %}" title="{{ r.category }}: {{ rk }} of {{ n_teams }} this season{% if r.level %}, {{ r.level.label | lower }} this week{% endif %}" style="--mo-k: {{ loop.index0 }}">
-          <span class="pj-tc">{{ abbr.get(r.category, r.category) }}</span>
-          {% if rk %}<span class="pj-rk {{ rank_shade(rk) }}">{{ rk }}</span>{% endif %}
-          {{ level_icon(r.level) }}
-        </div>
-      {% endfor %}
-    </div>
-    {% if v.targets %}
-      <div class="grid-bar border-t border-line pj-foot">
-        <a class="btn btn-primary" href="{{ waiver_url }}?period=Rest+of+week{% for c in v.targets %}&amp;stats={{ c | urlencode }}{% endfor %}">Find pickups for {% for c in v.targets %}{{ abbr.get(c, c) }}{{ " · " if not loop.last }}{% endfor %} →</a>
-        <span class="pj-key">{% for lv in levels %}<span class="lv lv-{{ lv.key }}">{{ icon(lv.icon) }}</span>{{ lv.label }}{% endfor %}</span>
-      </div>
-    {% endif %}
-  </section>
-  {% endif %}
-
-  {# Range table: projected totals, the likely gap by Sunday (dot = projected margin,
-     band = the likely range), the chance to win it, and its level. Tap a row for the working. #}
-  <div class="grid-panel" data-categories="{{ key }}"{% if key == "count" %} id="pj-categories"{% endif %} x-data="{ open: null }">
+  {# Categories: projected totals, the likely gap by Sunday (dot = projected margin,
+     band = the likely range), the chance to win it, and its level. Targets (weak over the
+     season, still in play this week) are highlighted and feed Find pickups. Tap a row for
+     the working. The level key sits behind ⓘ. #}
+  <div class="grid-panel" data-categories="{{ key }}"{% if key == "count" %} id="pj-categories"{% endif %} x-data="{ open: null, info: false }">
     {{ card_bar("Categories") }}
     <table class="dt pj-cmp">
       <thead>
@@ -88,8 +66,9 @@
           {% set a_cls = "win" if r.winner == "team_a" else ("lose" if r.winner == "team_b" else "") %}
           {% set b_cls = "win" if r.winner == "team_b" else ("lose" if r.winner == "team_a" else "") %}
           {% set w = working.get(r.category) %}
-          <tr data-category="{{ r.category }}"{% if w %} class="pj-tap" tabindex="0" role="button" :aria-expanded="(open === '{{ r.category }}').toString()" @click="open = open === '{{ r.category }}' ? null : '{{ r.category }}'" @keydown.enter.prevent="$el.click()" :class="open === '{{ r.category }}' && 'pj-open'"{% endif %}>
-            <td class="l"><span class="label-cond text-[12.5px] text-strong" title="{{ r.category }}">{{ abbr.get(r.category, r.category) }}</span></td>
+          {% set tg = r.category in v.targets %}
+          <tr data-category="{{ r.category }}"{% if tg %} data-target{% endif %}{% if w %} class="pj-tap{% if tg %} pj-tgr{% endif %}" tabindex="0" role="button" :aria-expanded="(open === '{{ r.category }}').toString()" @click="open = open === '{{ r.category }}' ? null : '{{ r.category }}'" @keydown.enter.prevent="$el.click()" :class="open === '{{ r.category }}' && 'pj-open'"{% elif tg %} class="pj-tgr"{% endif %}>
+            <td class="l"><span class="label-cond text-[12.5px] text-strong" title="{{ r.category }}{% if tg %}: a target{% endif %}">{{ abbr.get(r.category, r.category) }}</span></td>
             <td class="{{ a_cls }}">{{ fmt(r.category, r.team_a) }}{% if w %} <span class="pj-i">{{ icon("info") }}</span>{% endif %}</td>
             <td class="pj-gap-c">
               {% if r.gap %}
@@ -128,6 +107,14 @@
         {% endfor %}
       </tbody>
     </table>
+    <div class="grid-bar border-t border-line pj-foot">
+      {% if v.targets %}<a class="btn btn-primary" href="{{ waiver_url }}?period=Rest+of+week{% for c in v.targets %}&amp;stats={{ c | urlencode }}{% endfor %}">Find pickups for {% for c in v.targets %}{{ abbr.get(c, c) }}{{ " · " if not loop.last }}{% endfor %} →</a>{% endif %}
+      <span class="ml-auto">{{ info_btn("Key") }}</span>
+    </div>
+    <div class="grid-info" x-show="info" x-cloak data-testid="pj-key">
+      <span class="pj-key">{% for lv in levels %}<span><span class="lv lv-{{ lv.key }}">{{ icon(lv.icon) }}</span>{{ lv.label }}</span>{% endfor %}</span>
+      <span>tap a row for the working</span>
+    </div>
   </div>
   {% endmacro %}
 
@@ -164,24 +151,54 @@
     {%- if mine and move_url and p.player_key in can_activate %}<button type="button" class="btn btn-primary mv-act" hx-get="{{ move_url }}" hx-target="#mv-body" hx-vals='{{ {"activate": p.player_key} | tojson }}' data-testid="activate">Activate</button>{% endif -%}
   {%- endmacro %}
 
+  {# Games he'd play: the week strip (sit nights hatched) and, when he sits any, "2/3" =
+     plays 2 of his team's 3 games left. Without the week's slate, "N left". #}
+  {% macro games_cell(p) -%}
+    {%- if p.days -%}
+      {{ week_strip(p.days) }}<span class="pj-fit"{% if p.sits %} title="Plays {{ p.games_left }} of his team's {{ p.games_left + p.sits }} games left: lineup full on the others">{{ p.games_left }}/{{ p.games_left + p.sits }}{% else %}>{% endif %}</span>
+    {%- else -%}
+      <span class="font-mono text-[11px]" title="Games he'd play this week">{{ p.games_left }} left{% if p.sits %} · {{ p.games_left }}/{{ p.games_left + p.sits }}{% endif %}</span>
+    {%- endif -%}
+  {%- endmacro %}
+
+  {# One card per group (Skaters, Goalies). Your roster opens on the players to act on
+     (activate, sits, day-to-day, ruled out in a lineup slot); "Show all" adds the rest.
+     Show stats swaps in every player's projected numbers and the Totals line. #}
   {% macro roster_grid(label, rows, columns, mine=false) %}
-    <div class="grid-panel pj-roster" data-section="{{ label }}">
+    {% set n_act = rows | selectattr("act") | list | length %}
+    <div class="grid-panel pj-roster" data-section="{{ label }}"{% if mine and not n_act %} x-show="all || stats" x-cloak{% endif %}>
       {{ card_bar(label, rows | length) }}
       {% set ns = namespace(hot=false) %}{% for r in rows %}{% if (marks.get(r.player_key) or {}).get("player") == "hot" %}{% set ns.hot = true %}{% endif %}{% endfor %}
-      {% set hot_here = ns.hot %}
       <div x-data="{ info: false }">
         <div class="grid-bar border-b border-line items-center">
-          <span>Projected rest of week</span>
-          {{ info_btn("Key") }}
+          <span>Games this week</span>
+          <span class="flex items-center gap-2"><button type="button" class="lb-all" @click="stats = !stats" x-text="stats ? 'Hide stats' : 'Show stats'" data-testid="roster-stats">Show stats</button>{{ info_btn("Key") }}</span>
         </div>
         <div class="grid-info" x-show="info" x-cloak>
-          <span>GR = games he'd play</span>
-          {% if rows | selectattr("sits") | list %}<span>sit = lineup full that night</span>{% endif %}
-          {% if rows | selectattr("out") | list %}<span>ruled-out players count 0</span>{% endif %}
-          {% if hot_here %}<span class="trend-key" data-testid="trend-legend"><span class="trend-hot">{{ icon("trend-down") }}</span> running hot</span>{% endif %}
+          {% if rows | selectattr("sits") | list %}<span><span class="wk"><i class="g s">T</i></span> lineup full, he sits · 2/3 = plays 2 of 3</span>{% endif %}
+          {% if rows | selectattr("out") | list %}<span>faded = ruled out, counts 0</span>{% endif %}
+          {% if ns.hot %}<span class="trend-key" data-testid="trend-legend"><span class="trend-hot">{{ icon("trend-down") }}</span> running hot</span>{% endif %}
           {% if mine and move_url %}<span>tap a player to plan a move</span>{% endif %}
         </div>
       </div>
+      <div x-show="!stats">
+      {% for p in rows %}
+        <div class="pj-pr{% if p.out or not p.games_left %} pj-idle{% endif %}{% if p.dtd %} pj-dtd{% endif %}{% if mine and move_url and not p.on_ir %} pv-tap{% endif %}" data-player="{{ p.player_key }}"{% if mine and not p.act %} x-show="all" x-cloak{% endif %}{{ move_attrs(p, mine) }}>
+          <span class="pj-slot">{{ slot_label(p) }}</span>
+          <span class="pj-who">
+            <span class="pg-name font-semibold text-[13.5px] text-strong" title="{{ p.player_name }}">{{ short_name(p.player_name) }}</span>
+            <span class="label-cond text-[11px] text-muted flex-none">{{ p.team_abbr }}</span>
+            <span class="flex-none">{{ pos_chips(p.position) }}</span>
+            {% if p.status %}<span class="flex-none">{{ status_tag(p.status, false) }}</span>{% endif %}
+            {% set mk = marks.get(p.player_key) %}{% if mk and mk.player %}<span class="flex-none">{{ trend_mark(mk) }}</span>{% endif %}
+          </span>
+          <span class="pj-gm">{{ games_cell(p) }}</span>
+          {{ activate_btn(p, mine) }}
+        </div>
+      {% endfor %}
+      </div>
+      {# Show stats: every player's projected rest-of-week line, with Totals. #}
+      <div x-show="stats" x-cloak>
       {# Desktop and tablet: one row per player. #}
       <div class="hidden md:block overflow-x-auto">
         <table class="dt">
@@ -205,7 +222,7 @@
                   {% if p.status %}<span class="ml-1.5">{{ status_tag(p.status, false) }}</span>{% endif %}{{ trend_mark(marks.get(p.player_key)) }}{{ activate_btn(p, mine) }}
                 </td>
                 <td>{{ slot_label(p) }}</td>
-                <td{% if p.sits %} title="Sits {{ p.sits }} of his team's {{ p.games_left + p.sits }} games: lineup full"{% endif %}>{{ p.games_left }}{% if p.sits %}<span class="pj-sits">{{ p.sits }} sit</span>{% endif %}</td>
+                <td{% if p.sits %} title="Plays {{ p.games_left }} of his team's {{ p.games_left + p.sits }} games left: lineup full on the others"{% endif %}>{{ p.games_left }}{% if p.sits %}<span class="pj-fit">/{{ p.games_left + p.sits }}</span>{% endif %}</td>
                 {% for c in columns %}
                   <td>{% if p.out %}<span class="dash">—</span>{% else %}{{ fmt(c.name, p.stats[c.name]) }}{% endif %}</td>
                 {% endfor %}
@@ -240,7 +257,7 @@
               <span class="flex-none">{{ pos_chips(p.position) }}</span>
               {% if p.status %}<span class="flex-none">{{ status_tag(p.status, false) }}</span>{% endif %}
               {% set mk = marks.get(p.player_key) %}{% if mk and mk.player %}<span class="flex-none">{{ trend_mark(mk) }}</span>{% endif %}
-              <span class="ml-auto flex-none font-mono text-[11px] whitespace-nowrap" title="Games he'd play this week{% if p.sits %}; sits {{ p.sits }}, lineup full{% endif %}">{{ p.games_left }} left{% if p.sits %}<span class="pj-sits">{{ p.sits }} sit</span>{% endif %}</span>{{ activate_btn(p, mine) }}
+              <span class="ml-auto flex-none font-mono text-[11px] whitespace-nowrap" title="Games he'd play this week{% if p.sits %}, of his team's {{ p.games_left + p.sits }}: lineup full on the others{% endif %}">{{ p.games_left }}{% if p.sits %}/{{ p.games_left + p.sits }}{% endif %} left</span>{{ activate_btn(p, mine) }}
             </div>
             {% if columns %}
               <div class="pg-cells">
@@ -249,6 +266,7 @@
             {% endif %}
           </div>
         {% endfor %}
+      </div>
       </div>
     </div>
   {% endmacro %}
@@ -273,10 +291,15 @@
         <span class="tab-name">{{ opponent_name }}</span><span class="tab-n">{{ opp_breakdown | length }}</span>
       </button>
     </div>
-    <div class="flex flex-col gap-3" data-team="me" role="tabpanel" x-show="tab === 'me'">
+    {% set my_act = my_breakdown | selectattr("act") | list | length %}
+    <div class="flex flex-col gap-3" data-team="me" role="tabpanel" x-show="tab === 'me'" x-data="{ all: {{ 'false' if my_act else 'true' }}, stats: false }">
+      {% if not my_act %}<p class="text-sm text-muted" data-testid="nothing-to-act">Nothing to act on: everyone plays every game.</p>{% endif %}
       {{ team_breakdown(my_breakdown, true) }}
+      {% if my_act and my_act < my_breakdown | length %}
+        <button type="button" class="pv-more self-start" @click="all = !all" x-text="all ? 'Show only players to act on' : 'Show all {{ my_breakdown | length }} players'" data-testid="roster-all">Show all {{ my_breakdown | length }} players</button>
+      {% endif %}
     </div>
-    <div class="flex flex-col gap-3" data-team="opp" role="tabpanel" x-show="tab === 'opp'" x-cloak>
+    <div class="flex flex-col gap-3" data-team="opp" role="tabpanel" x-show="tab === 'opp'" x-cloak x-data="{ all: true, stats: false }">
       {{ team_breakdown(opp_breakdown) }}
     </div>
   </section>

@@ -569,10 +569,6 @@ body > main { animation: page-in .18s ease-out; }
 @keyframes mo-stack { from { transform: scaleY(0); } }
 /* Projection: category tiles flip face-up, then targets pulse once; likely-gap bands grow out of
    the centre line and the dot slides to the projected margin. */
-.mo-in.pj-strip { perspective: 700px; }
-.mo-in .pj-tile { animation: mo-tile .34s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--mo-k, 0) * 32ms); }
-.mo-in .pj-tile.pj-tg { animation: mo-tile .34s cubic-bezier(.2, .8, .2, 1) both, mo-pulse .9s ease-out both;
-  animation-delay: calc(var(--mo-k, 0) * 32ms), calc(600ms + var(--mo-k, 0) * 32ms); }
 @keyframes mo-tile { from { opacity: 0; transform: rotateY(-80deg); } }
 @keyframes mo-pulse { from { outline: 2px solid var(--accent); outline-offset: 0; } to { outline: 2px solid transparent; outline-offset: 6px; } }
 .mo-in .pj-mbar i { transform-origin: left; animation: mo-grow .6s steps(12, end) both; }
@@ -643,18 +639,7 @@ body > main { animation: page-in .18s ease-out; }
   .pj-mbar i { display: block; height: 100%; background: var(--accent); }
   .pj-ml { font: 500 10.5px theme("fontFamily.cond"); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 
-  .pj-strip { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px; padding: 10px; }
-  .pj-tile { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 8px 2px; border: 1px solid transparent; border-radius: 4px; }
-  .pj-tg { border-color: var(--accent); background: var(--accent-soft); }
-  .pj-tc { font: 500 10.5px theme("fontFamily.cond"); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-  .pj-tg .pj-tc { color: var(--strong); }
-  .pj-rk { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line);
-    font: 500 12px/1 theme("fontFamily.mono"); color: var(--fg); }
-  .pj-rk.s4 { background: var(--h4); color: var(--strong); font-weight: 600; } .pj-rk.s3 { background: var(--h3); }
-  .pj-rk.s2 { background: var(--h2); } .pj-rk.s1 { background: var(--h1); }
   .pj-foot { align-items: center; }
-  .pj-key { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-  .pj-key .lv { margin-right: 3px; }
 
   .pj-cmp .pj-gap-h { text-align: center; }
   .pj-rng { position: relative; display: block; width: 260px; height: 16px; margin: 0 auto; }
@@ -688,7 +673,6 @@ body > main { animation: page-in .18s ease-out; }
     .pj-score { grid-template-columns: 1fr 1fr; padding: 12px 14px 14px; }
     .pj-meter { grid-column: 1 / -1; grid-row: 2; }
     .pj-big { font-size: 52px; }
-    .pj-strip { grid-template-columns: repeat(7, minmax(0, 1fr)); }
     .pj-rng { width: 84px; }
     .pj-cmp th, .pj-cmp td { padding-left: 6px; padding-right: 6px; }
   }
@@ -796,9 +780,24 @@ body > main { animation: page-in .18s ease-out; }
 .tc-cold::after { border-right-color: var(--up); }
 .trend-key { display: inline-flex; align-items: center; gap: 4px; }
 .trend-key .ico { width: 12px; height: 12px; }
-/* Daily lineup fit (spec 051): games he would sit out because the lineup is full */
-.pj-sits { margin-left: 5px; padding: 0 3px; border-radius: 2px; font-size: 10.5px; color: var(--muted);
-  background: repeating-linear-gradient(135deg, transparent 0 2.5px, var(--line-2) 2.5px 3.5px); }
+/* Projection roster rows (declutter, 2026-12-06): slot, who, week strip (sit nights
+   hatched) and "2/3" when the daily lineup is full on some of his nights (spec 051). */
+.pj-pr { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto; align-items: center; gap: 0 10px;
+  min-height: 40px; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+.pj-pr:last-child { border-bottom: 0; }
+.pj-pr .mv-act { margin-left: 0; }
+.pj-who { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pj-gm { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pj-fit { min-width: 24px; font: 600 11px theme("fontFamily.mono"); color: var(--strong); }
+.pj-idle .pj-who > span, .pj-idle .pj-gm { color: var(--dim); opacity: .7; }
+.skip-dtd .pj-dtd .pj-gm { opacity: .5; }
+@media (max-width: 420px) { .pj-pr { grid-template-columns: 34px minmax(0, 1fr) auto; padding: 6px 10px; gap: 0 7px; }
+  .pj-pr .mv-act { grid-column: 2 / -1; justify-self: start; margin-top: 4px; } .pj-pr .wk i { width: 11px; } }
+/* Target categories: highlighted rows in the Categories table */
+.pj-cmp tr.pj-tgr > td { background: var(--accent-soft); }
+.pj-cmp tr.pj-tgr > td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.pj-key { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.pj-key .lv { margin-right: 3px; }
 /* Move planner (Projection): docs/design-system.md "Move planner" */
 .mv { white-space: normal; }
 .mv-act { padding: 2px 8px; font-size: 12px; margin-left: 8px; }

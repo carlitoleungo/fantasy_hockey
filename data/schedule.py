@@ -190,6 +190,15 @@ def get_goalie_schedule_context(
         return {}, {}
 
 
+def get_week_slate(from_date: date, to_date: date) -> dict[str, list[str]]:
+    """Every game of the week, finished ones included, for the Projection roster's week
+    strips. Empty if the NHL API can't be reached: the strips are then left out."""
+    try:
+        return get_nightly_slate(from_date, to_date, include_finished=True)
+    except requests.RequestException:
+        return {}
+
+
 def get_lineup_nights(from_date: date, to_date: date) -> dict[str, list[str]]:
     """The slate of games still to play in [from_date, to_date], for the daily lineup
     fit (spec 051). Empty if the NHL API can't be reached: projections then count

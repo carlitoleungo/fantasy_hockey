@@ -98,7 +98,6 @@ def test_projection_bands_grow_from_the_centre_line():
     page = client.get(url).text
     origins = [int(o) for o in re.findall(r'class="pj-band" style="[^"]*transform-origin: (-?\d+)% 50%"', page)]
     assert origins and all(0 <= o <= 100 for o in origins)
-    assert re.search(r'class="pj-tile[^"]*" title="[^"]*" style="--mo-k: \d+"', page)
 
 
 def test_numbers_that_change_in_place_are_named_for_the_roll():
