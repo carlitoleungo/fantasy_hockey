@@ -740,6 +740,7 @@ body > main { animation: page-in .18s ease-out; }
 .pv { display: flex; flex-direction: column; gap: 14px; }
 .pv-head { display: flex; align-items: center; justify-content: space-between; }
 .pv-x { font-size: 22px; line-height: 1; color: var(--muted); padding: 2px 6px; }
+.pv-form { display: flex; flex-direction: column; gap: 10px; }
 .pv-swap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .pv-for { padding-left: 10px; }
 @media (min-width: 768px) {

@@ -5,37 +5,52 @@
 {% macro num(stat, v) -%}{% if v is none or v != v %}–{% elif is_rate_stat(stat) %}{{ "%.2f" | format(v) }}{% else %}{{ "%.1f" | format(v) }}{% endif %}{%- endmacro %}
 <div class="pv" x-init="open = true" data-testid="add-drop-preview">
   <div class="pv-head">
-    <span class="label-cond text-[11px] text-muted">Preview this week</span>
+    <span class="label-cond text-[11px] text-muted">Preview add</span>
     <button type="button" class="pv-x" @click="open = false" aria-label="Close preview">×</button>
   </div>
   {% if not available %}
     <p class="text-sm text-muted">Can't preview {{ add.player_name or "this player" }} right now: it needs this week's matchup and his last-30-day stats.</p>
   {% else %}
     {% set d = result.week_after - result.week_before if result.week_after is not none and result.week_before is not none else none %}
-    <form class="pv-swap" hx-get="{{ preview_url }}" hx-target="#pv-body" hx-trigger="change">
+    <form class="pv-form" hx-get="{{ preview_url }}" hx-target="#pv-body" hx-trigger="change">
       {% for k, v in [("player_key", add.player_key), ("name", add.player_name), ("team", add.team_abbr), ("pos", add.display_position), ("status", add.status)] %}
         <input type="hidden" name="{{ k }}" value="{{ v }}">
       {% endfor %}
+      <div class="mv-bar">
+        <span class="seg mv-seg" role="radiogroup" aria-label="Week" data-testid="preview-week-toggle">
+          {% for key, label in [("tw", "Rest of week"), ("nw", "Next week")] %}
+            <label><input type="radio" name="h" value="{{ key }}" class="peer sr-only"{% if h == key %} checked{% endif %}><span class="seg-opt">{{ label }}</span></label>
+          {% endfor %}
+        </span>
+        <span class="mv-meta">{{ week_range }}{% if opponent_name %} · vs {{ opponent_name }}{% endif %}</span>
+      </div>
+      {% if no_next_week %}<p class="text-[12.5px] text-muted">There's no next week in this season.</p>{% endif %}
+      <div class="pv-swap">
       <div class="pv-pick">
         <span class="label-cond text-[10.5px] text-muted">Add</span>
         <span class="pv-name">{{ add.player_name }}</span>
-        <span class="pv-meta">{{ pos_chips(add.display_position) }} {{ add.team_abbr }} · {{ add_games }} game{{ "" if add_games == 1 else "s" }} left</span>
+        <span class="pv-meta">{{ pos_chips(add.display_position) }} {{ add.team_abbr }} · {{ add_games }} game{{ "" if add_games == 1 else "s" }}{{ " left" if h == "tw" else "" }}</span>
       </div>
       <span class="pv-for label-cond text-[10.5px] text-muted">for</span>
       <label class="pv-pick pv-drop">
         <span class="label-cond text-[10.5px] text-muted">Drop</span>
         <select name="drop" class="pv-select" aria-label="Player to drop">
           {% for c in candidates %}
-            <option value="{{ c.player_key }}"{% if c.player_key == drop_key %} selected{% endif %}>{{ c.player_name }} · {{ pct(c.week_after) }}{% if c.out %} · out{% endif %}{% if c.player_key == best_key %} · best{% endif %}</option>
+            <option value="{{ c.player_key }}"{% if c.player_key == drop_key %} selected{% endif %}>{{ c.player_name }} · {{ pct(c.week_after) }}{% if c.out %} · out{% endif %}</option>
           {% endfor %}
         </select>
-        <span class="pv-meta">Week win chance after each swap, best first</span>
+        <span class="pv-meta">{{ "Week" if h == "tw" else "Next week's" }} win chance after each swap, best first</span>
       </label>
+      </div>
     </form>
     <div class="pv-week" data-week-before="{{ result.week_before }}" data-week-after="{{ result.week_after }}">
-      <span class="label-cond text-[11px] text-muted">Week</span>
+      {% if result.week_before is not none %}
+      <span class="label-cond text-[11px] text-muted">{{ "Week" if h == "tw" else "Next wk" }}</span>
       <b data-roll="pv-before">{{ pct(result.week_before) }}</b><span class="text-muted">→</span><b data-roll="pv-after">{{ pct(result.week_after) }}</b>
       {% if d is not none %}<span class="pv-d {{ 'up' if d > 0.005 else ('dn' if d < -0.005 else 'z') }}" data-roll="pv-d" data-bump>{{ "%+.0f" | format(d * 100) }}</span>{% endif %}
+      {% else %}
+      <span class="text-[12.5px] text-muted">Next week's opponent isn't set yet, so these are totals only.</span>
+      {% endif %}
     </div>
     {# Categories the swap moves come first; the unchanged ones fold behind a toggle. #}
     {% set ns = namespace(still=0) %}
@@ -68,7 +83,7 @@
         <p class="text-[11.5px] text-dim">Projected from this season, the last 30 days and last season.</p>
       </div>
     {% endif %}
-    <p class="pv-note">End-of-week totals vs {{ opponent_name }}. Coloured icons changed level.</p>
+    <p class="pv-note">{{ "End-of-week" if h == "tw" else "Next week's" }} totals{% if opponent_name %} vs {{ opponent_name }}{% endif %}. Coloured icons changed level.</p>
   {% endif %}
   <div class="pv-cta">
     {% if yahoo_url %}<a class="btn btn-primary" href="{{ yahoo_url }}" target="_blank" rel="noopener">Open Yahoo ↗</a>{% endif %}

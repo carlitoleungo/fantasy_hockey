@@ -280,6 +280,10 @@ and, if it needs more than a few sentences, a full entry in the history file.
   totals go through the shared cache). Made only when the planner's Next week is opened and
   memoised 10 minutes per copy (`web/routes/moves.py`). Games come from the NHL schedule.
   The demo replays its week's schedule a week later against the same opponent.
+- **The add/drop preview has the same Rest of week / Next week switch** (Carlin, 2026-12-06).
+  Next week reuses the planner's week (`web.routes.moves.next_week` and its 10-minute memo),
+  so it adds no Yahoo calls beyond the planner's; the add's games come from the schedule.
+  Drops are listed best first without a "best" tag, as in the planner.
 - **Projections count only the games a player would be in the lineup for** (spec 051;
   Carlin, 2026-12-05: lineups are daily). Each night fills the league's starting slots
   best projected value first; the rest sit. Applies everywhere `project_team_stats` and

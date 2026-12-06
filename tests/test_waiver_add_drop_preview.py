@@ -96,7 +96,7 @@ def test_demo_preview_renders_before_and_after():
     assert re.search(r'data-week-before="0\.\d+" data-week-after="0\.\d+"', body)
     assert body.count('class="pv-row') >= 10
     options = re.findall(r'<option value="([^"]+)"', body)
-    assert len(options) > 5 and "· best" in body
+    assert len(options) > 5 and "· best" not in body
     # choosing another drop re-renders with that drop selected
     params["drop"] = options[-1]
     again = client.get("/demo/api/waiver/preview", params=params).text
@@ -146,3 +146,82 @@ def test_swap_uses_the_player_simulation_when_given_opponent_draws():
     same = swap_preview(my_roster=ROSTER, drop_key="b", theirs_sims=theirs_sims,
                         **_kw(add=ROSTER[1], add_lastmonth=LM["b"]))
     assert same["week_after"] == same["week_before"]
+
+
+# ---------------------------------------------------------------------------
+# Next week (h=nw): same sheet, judged against next week's opponent and schedule
+# ---------------------------------------------------------------------------
+
+def _demo_params():
+    import json
+    _, raw = _demo_row()
+    return json.loads(raw.replace("&#34;", '"'))
+
+
+def test_preview_offers_rest_of_week_and_next_week():
+    body = client.get("/demo/api/waiver/preview", params=_demo_params()).text
+    assert 'data-testid="preview-week-toggle"' in body
+    assert re.search(r'name="h" value="tw" class="peer sr-only" checked', body)
+    assert 'name="h" value="nw"' in body and "End-of-week totals" in body
+
+
+def test_demo_next_week_preview_uses_next_weeks_schedule():
+    from data import demo as demo_module
+    params = _demo_params()
+    this = client.get("/demo/api/waiver/preview", params=params).text
+    nxt = client.get("/demo/api/waiver/preview", params={**params, "h": "nw"}).text
+    assert re.search(r'name="h" value="nw" class="peer sr-only" checked', nxt)
+    assert re.search(r'data-week-before="0\.\d+" data-week-after="0\.\d+"', nxt)
+    assert "Next wk" in nxt and "Next week&#39;s totals" in nxt.replace("'", "&#39;")
+    _, start, end = demo_module.load_next_week_slate()
+    assert f"{start:%b} {start.day} – {end:%b} {end.day}" in nxt
+    # a full week from nothing banked: different numbers from the rest of this week
+    wk = lambda b: re.search(r'data-week-before="([^"]+)"', b).group(1)
+    assert wk(this) != wk(nxt)
+    # the drop choice survives the switch
+    options = re.findall(r'<option value="([^"]+)"', nxt)
+    again = client.get("/demo/api/waiver/preview", params={**params, "h": "nw", "drop": options[-1]}).text
+    assert f'<option value="{options[-1]}" selected>' in again
+
+
+def _live_preview(next_bundle):
+    from web.routes import moves as moves_routes
+    from web.routes.projection import demo_matchup_inputs, week_projection
+    inputs = demo_matchup_inputs()
+    proj = week_projection(inputs)
+    lm = pd.DataFrame([{"player_key": "465.p.1", "games_played": 10, "Goals": 3.0, "Hits": 20.0}])
+    with (
+        patch.object(waiver_routes, "get_league_key", return_value="465.l.999"),
+        patch.object(waiver_routes, "my_team_key", return_value="465.l.999.t.1"),
+        patch.object(waiver_routes, "make_session"),
+        patch.object(waiver_routes, "_cached_week", return_value=(inputs, proj)),
+        patch.object(waiver_routes.cache, "read_lastmonth_cache", return_value=lm),
+        patch.object(moves_routes, "_live_next", return_value=next_bundle(inputs)) as nx,
+    ):
+        app.dependency_overrides[waiver_routes.require_user] = lambda: type("U", (), {"session_id": "s", "access_token": {}})()
+        try:
+            body = client.get("/api/waiver/preview",
+                              params={"player_key": "465.p.1", "name": "Live Guy", "team": "TOR", "h": "nw"}).text
+        finally:
+            app.dependency_overrides.pop(waiver_routes.require_user, None)
+    nx.assert_called_once()
+    return body
+
+
+def test_live_next_week_preview_reuses_the_planners_next_week():
+    from web.routes.moves import _demo_next
+    body = _live_preview(_demo_next)
+    assert 'data-testid="add-drop-preview"' in body and "Next wk" in body
+
+
+def test_next_week_without_an_opponent_shows_totals_only():
+    from web.routes.moves import _demo_next
+    body = _live_preview(lambda inputs: {**_demo_next(inputs), "opp_roster": [], "opponent_name": ""})
+    assert "set yet, so these are totals only" in body
+    assert "pv-row" in body
+
+
+def test_next_week_at_season_end_falls_back_to_this_week():
+    body = _live_preview(lambda inputs: None)
+    assert "no next week in this season." in body
+    assert re.search(r'name="h" value="tw" class="peer sr-only" checked', body)

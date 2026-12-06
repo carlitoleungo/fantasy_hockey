@@ -564,11 +564,19 @@ def _preview_impl(
     yahoo_url: str | None,
     add_season: dict | None = None,
     add_prev: dict | None = None,
+    h: str = "tw",
+    nxt_fn=None,
 ):
-    ctx = {"add": add, "preview_url": preview_url, "yahoo_url": yahoo_url, "available": False}
+    """`h` picks the week judged: "tw" the rest of this week, "nw" next week
+    (`nxt_fn` returns the move planner's next-week bundle, or None at season end)."""
+    h = "nw" if h == "nw" and nxt_fn is not None else "tw"
+    ctx = {"add": add, "preview_url": preview_url, "yahoo_url": yahoo_url, "available": False, "h": h}
     if inputs is None or proj is None or not add_lastmonth or add_games is None:
         return templates.TemplateResponse(request, "waiver/_preview.html", ctx)
-    games_remaining = {**inputs["games_remaining"], add["team_abbr"]: add_games}
+    nxt = nxt_fn() if h == "nw" else None
+    if h == "nw" and nxt is None:
+        h = ctx["h"] = "tw"
+        ctx["no_next_week"] = True
     # Projected pace for the roster and the added player (spec 050).
     key = add["player_key"]
     cats = inputs["stat_categories"]
@@ -577,20 +585,48 @@ def _preview_impl(
         {key: add_lastmonth}, [add], {key: add_season} if add_season else None,
         {key: add_prev} if add_prev else None, cats,
     )[key]
-    kwargs = dict(
-        my_current=inputs["my_current"],
-        theirs=proj["theirs"],
-        lastmonth_stats=projected_lastmonth(inputs),
-        games_remaining=games_remaining,
-        stat_categories=inputs["stat_categories"],
-        swing=proj["swing"],
-        days=proj["days"],
-        lower=proj["lower"],
-        add=add,
-        add_lastmonth=add_lastmonth,
-        theirs_sims=proj.get("theirs_sims"),
-        **schedule_kwargs(inputs),
-    )
+    if h == "nw":
+        # Next week: the move planner's week (next opponent, next week's schedule,
+        # nothing banked), with the add's games that week. No extra Yahoo calls.
+        from web.routes.moves import next_week  # moves imports this module
+
+        week = next_week(inputs, proj, nxt)
+        add_games = count_games([add["team_abbr"]], nxt["slate"]).get(add["team_abbr"], 0)
+        kwargs = dict(
+            my_current=week["current"],
+            theirs=week["theirs"],
+            lastmonth_stats=week["lastmonth_stats"],
+            games_remaining={**week["games"], add["team_abbr"]: add_games},
+            stat_categories=week["stat_categories"],
+            swing=week["swing"],
+            days=week["days"],
+            lower=week["lower"],
+            add=add,
+            add_lastmonth=add_lastmonth,
+            theirs_sims=week["theirs_sims"],
+            team_games_lastmonth=week["team_games_lastmonth"],
+            games_played_week=week["games_played_week"],
+            lineup=week["lineup"],
+        )
+        start, end = date.fromisoformat(nxt["week_start"]), date.fromisoformat(nxt["week_end"])
+        opponent = nxt.get("opponent_name") or ""
+    else:
+        kwargs = dict(
+            my_current=inputs["my_current"],
+            theirs=proj["theirs"],
+            lastmonth_stats=projected_lastmonth(inputs),
+            games_remaining={**inputs["games_remaining"], add["team_abbr"]: add_games},
+            stat_categories=inputs["stat_categories"],
+            swing=proj["swing"],
+            days=proj["days"],
+            lower=proj["lower"],
+            add=add,
+            add_lastmonth=add_lastmonth,
+            theirs_sims=proj.get("theirs_sims"),
+            **schedule_kwargs(inputs),
+        )
+        start, end = date.fromisoformat(inputs["week_start"]), date.fromisoformat(inputs["week_end"])
+        opponent = inputs.get("opponent_name", "")
     roster = [p for p in inputs["my_roster"] if p["player_key"] != add["player_key"]]
     candidates = drop_candidates(roster, **kwargs)
     keys = [c["player_key"] for c in candidates]
@@ -604,10 +640,10 @@ def _preview_impl(
         available=True,
         candidates=candidates,
         drop_key=drop_key,
-        best_key=keys[0],
         result=result,
         add_games=add_games,
-        opponent_name=inputs.get("opponent_name", ""),
+        opponent_name=opponent,
+        week_range=f"{start:%b} {start.day} – {end:%b} {end.day}",
         stat_abbrev=abbrev,
         is_rate_stat=is_rate_stat,
         outlook=outlook,
@@ -629,6 +665,7 @@ def waiver_preview(
     pos: str = Query(""),
     status: str = Query(""),
     drop: str | None = Query(None),
+    h: str = Query("tw"),
     current_user: CurrentUser = Depends(require_user),
     db=Depends(db_dep),
 ):
@@ -668,12 +705,21 @@ def waiver_preview(
                 add_games = get_remaining_games([team], from_date, week_end).get(team, 0)
             except (requests.RequestException, ValueError, KeyError):
                 add_games = None
+    def nxt_fn():
+        from web.routes.moves import _live_next  # moves imports this module
+
+        try:
+            return _live_next(session, league_key, team_key, inputs)
+        except (requests.RequestException, ValueError, KeyError):
+            logger.warning("next week unavailable for %s", league_key, exc_info=True)
+            return None
+
     league_id = league_key.split(".l.")[-1]
     return _preview_impl(
         request, inputs=inputs, proj=proj, add=add, add_lastmonth=add_lm, add_games=add_games,
         drop=drop, preview_url="/api/waiver/preview",
         yahoo_url=f"https://hockey.fantasysports.yahoo.com/hockey/{league_id}",
-        add_season=add_season, add_prev=add_prev,
+        add_season=add_season, add_prev=add_prev, h=h, nxt_fn=nxt_fn,
     )
 
 
@@ -686,7 +732,10 @@ def demo_waiver_preview(
     pos: str = Query(""),
     status: str = Query(""),
     drop: str | None = Query(None),
+    h: str = Query("tw"),
 ):
+    from web.routes.moves import _demo_next  # moves imports this module
+
     inputs = demo_matchup_inputs()
     proj = week_projection(inputs)
     lm = demo_module.load_lastmonth_pool()
@@ -701,5 +750,6 @@ def demo_waiver_preview(
         preview_url="/demo/api/waiver/preview", yahoo_url=None,
         add_season=outlook_data.demo_season_stats().get(player_key),
         add_prev=outlook_data.demo_prev_stats().get(player_key),
+        h=h, nxt_fn=lambda: _demo_next(inputs),
     )
 
