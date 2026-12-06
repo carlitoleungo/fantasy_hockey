@@ -96,7 +96,7 @@ def test_demo_overview_defaults_to_season_with_you_card():
     assert "You · AHO-V-O Crew" in body
     assert "Percentile in league" in body
     assert "All-play" in body
-    assert 'class="card-bar-no">No. Season' in body
+    assert 'class="card-bar-no">No. 5' in body
     assert 'aria-current="page">Season' in body
     # the week stepper belongs to the week view only
     assert 'aria-label="Previous week"' not in body
@@ -127,4 +127,4 @@ def test_week_view_shows_you_card_for_that_week():
     assert m and sum(int(x) for x in m.groups()) == 11  # 12-team demo league
     # the week fragment carries it too, so stepping weeks updates the card
     frag = c.get("/demo/overview/table", params={"week": 3}).text
-    assert 'aria-label="Your week"' in frag and "Wk 3 · " in frag
+    assert 'aria-label="Your week"' in frag and 'class="card-bar-no">No. ' in frag

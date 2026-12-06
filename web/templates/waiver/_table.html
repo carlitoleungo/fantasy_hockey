@@ -1,4 +1,4 @@
-{% from "_components.html" import pos_chips, status_tag, card_bar, icon, week_strip, trend_mark, trend_cell, trend_cell_title %}
+{% from "_components.html" import pos_chips, status_tag, card_bar, icon, week_strip, trend_mark, trend_cell, trend_cell_title, info_btn %}
 {% if rows is none or stats | length == 0 %}
 <div class="grid-panel">
   <p class="px-4 py-8 text-sm text-muted text-center">
@@ -43,8 +43,13 @@
 {% endif %}
 <div class="grid-panel">
   {{ card_bar("Waiver Wire", total_rows, roll="wv-no") }}
-  <div class="grid-bar border-b border-line">
-    <span><b data-roll="wv-total">{{ total_rows }}</b> available · stats: <b>{{ period_label }}</b></span>
+  <div x-data="{ info: false }">
+  <div class="grid-bar border-b border-line items-center">
+    <span data-testid="wv-period">{{ period_label | capitalize }}</span>
+    {% if strips or any_hot or any_cold %}{{ info_btn("Key") }}{% endif %}
+  </div>
+  {% if strips or any_hot or any_cold %}
+  <div class="grid-info" x-show="info" x-cloak>
     {% if strips %}
       <span class="wk-key" aria-hidden="true"><span class="wk"><i class="g">M</i></span> game <span class="wk"><i class="g o">T</i></span> off-night <span class="wk"><i class="t">W</i></span> today</span>
     {% endif %}
@@ -55,20 +60,21 @@
         {%- if any_cold %}<span class="trend-cold">{{ icon("trend-up") }}</span> running cold{% endif -%}
       </span>
     {% endif %}
-    <span class="legend" aria-label="Cell shading: darker is better">worse <i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i> better</span>
+  </div>
+  {% endif %}
   </div>
   {% if moves_on and projected %}
     {% set any_moves = moves.values() | select | list %}
     <div class="wv-impact grid-bar border-b border-line" data-testid="week-impact-legend">
       {% if any_moves %}
-        <span>Week impact: an icon in a cell means adding him lifts that category in your matchup to</span>
+        <span>Adding him lifts that category to</span>
         <span class="wv-impact-keys">
           {% for key, ic, label in [("protect", "shield", "Protect"), ("likely", "check", "Likely"), ("safe", "lock", "Safe")] %}
             <span class="lv lv-{{ key }}">{{ icon(ic) }}<span>{{ label }}</span></span>
           {% endfor %}
         </span>
       {% else %}
-        <span>Week impact: no one on this page lifts one of your categories a level this week. Try other categories or the next page.</span>
+        <span>No one on this page lifts a category a level this week.</span>
       {% endif %}
     </div>
   {% endif %}
@@ -77,7 +83,7 @@
     <table class="dt">
       <thead>
         <tr>
-          <th class="l" scope="col">Pos</th>
+          <th class="l" scope="col" title="Rank">#</th>
           <th class="l sticky-col" scope="col">Player</th>
           <th class="l" scope="col">Elig</th>
           <th class="l" scope="col">Status</th>
@@ -189,7 +195,7 @@
     {% endfor %}
   </div>
   <div class="grid-bar border-t border-line">
-    <span>{{ total_rows }} players · {{ "projected rest of week (projected pace × games left)" if projected else ("last 30 days stats" if last30 else "season stats") }}{% if preview_url %} · tap a player to preview the add{% endif %}</span>
+    <span></span>
     <span class="flex items-center gap-2">
       <button type="button" class="pager-btn"
         {% if current_page == 0 %}disabled{% endif %}

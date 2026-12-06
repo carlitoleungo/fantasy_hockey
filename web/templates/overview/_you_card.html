@@ -21,7 +21,7 @@
   </div>
 {%- endmacro %}
 <section class="grid-panel" aria-label="{{ 'Your week' if you.single_week else 'Your season' }}">
-  {{ card_bar("You · " ~ you.team, ("Wk " ~ you.weeks[0].week ~ " · " if you.single_week else "") ~ you.position, numbered=not you.single_week) }}
+  {{ card_bar("You · " ~ you.team, you.position) }}
   <div class="you-g">
     <div>
       <span class="you-lab">Percentile in league</span>

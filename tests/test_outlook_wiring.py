@@ -242,7 +242,7 @@ def test_demo_waiver_rest_of_week_has_cell_marks(client):
     })
     assert r.status_code == 200
     assert "tc-hot" in r.text or "tc-cold" in r.text
-    assert "projected pace × games left" in r.text
+    assert "Projected rest of week" in r.text
 
 
 def test_demo_preview_has_outlook_block(client):

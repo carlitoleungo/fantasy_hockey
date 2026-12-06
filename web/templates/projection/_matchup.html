@@ -1,4 +1,4 @@
-{% from "_components.html" import pos_chips, status_tag, card_bar, icon, trend_mark, slot_label %}
+{% from "_components.html" import pos_chips, status_tag, card_bar, icon, trend_mark, slot_label, info_btn %}
 {# Swapped into #projection-matchup (a flex column) by htmx, so every top-level element
    here is one block of the page. #}
 {% if not has_matchup %}
@@ -71,13 +71,13 @@
   {# Range table: projected totals, the likely gap by Sunday (dot = projected margin,
      band = the likely range), the chance to win it, and its level. Tap a row for the working. #}
   <div class="grid-panel" data-categories="{{ key }}"{% if key == "count" %} id="pj-categories"{% endif %} x-data="{ open: null }">
-    {{ card_bar("Categories", cat_n) }}
+    {{ card_bar("Categories") }}
     <table class="dt pj-cmp">
       <thead>
         <tr>
           <th class="l" scope="col">Cat</th>
           <th scope="col" title="{{ my_team_name }}">You</th>
-          <th class="pj-gap-h" scope="col">Likely gap</th>
+          <th class="pj-gap-h" scope="col" title="Likely final margin: left = you lead, right = they lead">Lead</th>
           <th scope="col" title="{{ opponent_name }}">Them</th>
           <th scope="col">Win</th>
           <th scope="col"><span class="sr-only">Level</span></th>
@@ -128,10 +128,6 @@
         {% endfor %}
       </tbody>
     </table>
-    <div class="grid-bar border-t border-line">
-      <span>◀ you lead · they lead ▶</span>
-      <span>Tap a row for the working</span>
-    </div>
   </div>
   {% endmacro %}
 
@@ -141,11 +137,11 @@
     {% if outcomes.skip %}
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span class="label-cond text-[11px] text-dim">Day-to-day ({{ dtd_count }})</span>
-        <div class="seg" role="radiogroup" aria-label="Day-to-day and game-time-decision players">
+        <div class="seg" role="radiogroup" aria-label="Day-to-day and game-time-decision players, both teams" title="Applies to both teams">
           <label><input type="radio" class="sr-only peer" name="pj-dtd" value="count" checked @change="skipDtd = false"><span class="seg-opt">Count them</span></label>
           <label><input type="radio" class="sr-only peer" name="pj-dtd" value="skip" @change="skipDtd = true"><span class="seg-opt">Leave out</span></label>
         </div>
-        <span class="text-[12.5px] text-muted">Applies to both teams.</span>
+        
       </div>
       <div class="flex flex-col gap-4" x-show="!skipDtd">{{ outcome_view(outcomes.count, "count") }}</div>
       <div class="flex flex-col gap-4" x-show="skipDtd" x-cloak>{{ outcome_view(outcomes.skip, "skip") }}</div>
@@ -171,14 +167,20 @@
   {% macro roster_grid(label, rows, columns, mine=false) %}
     <div class="grid-panel pj-roster" data-section="{{ label }}">
       {{ card_bar(label, rows | length) }}
-      <div class="grid-bar border-b border-line">
-        <span>Projected rest of week{% if rows | selectattr("out") | list %} · ruled-out players count 0{% endif %}{% if mine and move_url %} · tap a player to plan a move{% endif %}</span>
-        {% set ns = namespace(hot=false) %}{% for r in rows %}{% if (marks.get(r.player_key) or {}).get("player") == "hot" %}{% set ns.hot = true %}{% endif %}{% endfor %}
-        {% set hot_here = ns.hot %}
-        <span class="flex items-center gap-3">
+      {% set ns = namespace(hot=false) %}{% for r in rows %}{% if (marks.get(r.player_key) or {}).get("player") == "hot" %}{% set ns.hot = true %}{% endif %}{% endfor %}
+      {% set hot_here = ns.hot %}
+      <div x-data="{ info: false }">
+        <div class="grid-bar border-b border-line items-center">
+          <span>Projected rest of week</span>
+          {{ info_btn("Key") }}
+        </div>
+        <div class="grid-info" x-show="info" x-cloak>
+          <span>GR = games he'd play</span>
+          {% if rows | selectattr("sits") | list %}<span>sit = lineup full that night</span>{% endif %}
+          {% if rows | selectattr("out") | list %}<span>ruled-out players count 0</span>{% endif %}
           {% if hot_here %}<span class="trend-key" data-testid="trend-legend"><span class="trend-hot">{{ icon("trend-down") }}</span> running hot</span>{% endif %}
-          <span class="hidden md:inline">GR = games he'd play{% if rows | selectattr("sits") | list %} · sit = lineup full that night{% endif %}</span>
-        </span>
+          {% if mine and move_url %}<span>tap a player to plan a move</span>{% endif %}
+        </div>
       </div>
       {# Desktop and tablet: one row per player. #}
       <div class="hidden md:block overflow-x-auto">

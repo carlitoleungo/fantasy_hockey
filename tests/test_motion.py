@@ -116,4 +116,4 @@ def test_waiver_rows_carry_their_player_key_for_the_slide():
     keys = re.findall(r'<tr class="pv-tap" data-key="([^"]+)"', table)
     phone = re.findall(r'class="pg-row pv-tap" data-key="([^"]+)"', table)
     assert keys and keys == phone
-    assert 'data-roll="wv-total"' in table and 'data-roll="wv-no" class="card-bar-no"' in table
+    assert 'data-roll="wv-no" class="card-bar-no"' in table

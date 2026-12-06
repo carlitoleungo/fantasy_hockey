@@ -3,25 +3,19 @@
 {% if ranked is not none and not ranked.empty %}
 {% if you %}<div class="mb-4">{% include "overview/_you_card.html" %}</div>{% endif %}
 {% set n = stat_cols | length %}
-{% set flipped = [] %}
-{% for col in stat_cols if col in lower_is_better %}{% set _ = flipped.append(stat_abbrev.get(col, col)) %}{% endfor %}
 <div class="grid-panel">
-  {{ card_bar("Leaderboard", "Wk " ~ week) }}
-  <div class="grid-bar border-b border-line">
-    <span></span>
-    <span class="legend" aria-label="Cell shading: darker ranks higher in the league">worse <i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i> better</span>
-  </div>
+  {{ card_bar("Leaderboard · Week " ~ week) }}
   {# Desktop: one row per team. Phones get the two-line layout below, so no sideways scrolling. #}
   <div class="hidden md:block overflow-x-auto">
     <table class="dt dt-lb">
       <thead>
         <tr>
-          <th class="l" scope="col">Pos</th>
+          <th class="l" scope="col" title="League position">#</th>
           <th class="l sticky-col" scope="col">Team</th>
           {% for col in stat_cols %}
             <th scope="col">{{ stat_label(col, stat_abbrev) }}</th>
           {% endfor %}
-          <th class="avg" scope="col" title="Average category rank, lower is better">Avg Rk</th>
+          <th class="avg" scope="col" title="Average category rank, lower is better">Avg</th>
         </tr>
       </thead>
       <tbody>
@@ -54,7 +48,7 @@
           <span class="pos{% if loop.first or is_me %} pos-top{% endif %}">{{ loop.index }}</span>
           <span class="pg-name font-semibold text-[13.5px] text-strong">{{ row["team_name"] }}</span>
           {% if is_me %}{{ icon("you", "You", "ico-you") }}{% endif %}
-          <span class="ml-auto flex-none font-mono text-[11px] text-muted whitespace-nowrap" title="Average category rank, lower is better">avg rk <span class="text-strong font-semibold">{{ "%.2f" | format(row["avg_rank"]) }}</span></span>
+          <span class="ml-auto flex-none font-mono text-[11px] text-muted whitespace-nowrap" title="Average category rank, lower is better">avg <span class="text-strong font-semibold">{{ "%.2f" | format(row["avg_rank"]) }}</span></span>
         </div>
         <div class="pg-cells">
           {% for col in stat_cols %}
@@ -64,10 +58,6 @@
         </div>
       </div>
     {% endfor %}
-  </div>
-  <div class="grid-bar border-t border-line">
-    <span>{% if flipped %}{{ flipped | join(", ") }}: lower is better, shading flips. {% endif %}Ties share a rank.</span>
-    <span>Avg Rk = mean category rank</span>
   </div>
 </div>
 {% else %}

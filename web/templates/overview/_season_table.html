@@ -4,13 +4,13 @@
 {% from "_components.html" import card_bar, icon %}
 {% set n = stat_cols | length %}
 <div class="grid-panel">
-  {{ card_bar("Leaderboard", "Season") }}
+  {{ card_bar("Leaderboard · Weeks " ~ first_week ~ "–" ~ last_week) }}
   {# Desktop: one row per team. Phones get the two-line layout below, so no sideways scrolling. #}
   <div class="hidden md:block overflow-x-auto">
     <table class="dt dt-lb">
       <thead>
         <tr>
-          <th class="l" scope="col">Pos</th>
+          <th class="l" scope="col" title="League position">#</th>
           <th class="l sticky-col" scope="col">Team</th>
           <th class="l" scope="col"><span class="sr-only">Change</span></th>
           {% for col in stat_cols %}
@@ -63,9 +63,5 @@
         </div>
       </div>
     {% endfor %}
-  </div>
-  <div class="grid-bar border-t border-line">
-    <span class="legend" aria-label="Cell shading: darker ranks higher in the league">worse <i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i> better</span>
-    <span>Weekly averages, weeks {{ first_week }}–{{ last_week }} · Avg = mean category rank</span>
   </div>
 </div>

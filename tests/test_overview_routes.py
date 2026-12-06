@@ -106,7 +106,7 @@ def test_overview_returns_200_with_leaderboard(ctx):
     assert 'title="Goals">G<' in body
     assert 'title="Assists">A<' in body
     assert "Shots" in body
-    assert "Avg Rk" in body
+    assert ">Avg<" in body
 
 
 # ---------------------------------------------------------------------------
@@ -175,7 +175,7 @@ def test_overview_table_has_color_classes(ctx):
     assert response.status_code == 200
     body = response.text
     assert 'class="s4"' in body
-    assert 'class="legend"' in body
+    assert 'class="legend"' not in body  # no shading legends (declutter audit)
     assert "bg-green-100" not in body and "bg-red-100" not in body
 
 

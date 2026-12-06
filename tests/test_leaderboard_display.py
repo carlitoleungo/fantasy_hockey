@@ -100,7 +100,7 @@ def test_leaderboard_formats_and_labels(client):
     assert '<td class="s4">+4</td>' in body          # plus/minus carries its sign
     assert '<td class="s4">2.10</td>' in body        # GAA: two decimals, lowest is best
     assert 'title="Goals Against Average">GAA<' in body
-    assert "GAA: lower is better" in body
+    assert "worse" not in body  # no shading legend
 
 
 def test_leaderboard_has_phone_grid_with_every_stat(client):

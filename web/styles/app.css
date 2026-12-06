@@ -72,6 +72,18 @@
   .page-title { font: 800 30px/1.05 theme("fontFamily.sans"); letter-spacing: -.02em; color: var(--strong); }
   @media (min-width: 768px) { .page-title { font-size: 38px; } }
 
+  /* ⓘ toggle: explanations and keys live behind it (docs/design-system.md "Explain on request") */
+  .info-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%;
+    color: var(--muted); cursor: pointer; }
+  .info-btn:hover, .info-btn[aria-expanded="true"] { color: var(--strong); }
+  .info-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .info-btn .ico { width: 17px; height: 17px; }
+  .page-info { max-width: 48rem; font-size: 13.5px; color: var(--muted); }
+  .grid-info { padding: 7px 12px; border-bottom: 1px dashed var(--line); font: 400 11.5px/1.6 theme("fontFamily.mono"); color: var(--muted);
+    display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+
+  .pv-more { display: block; margin-top: 4px; padding: 4px 0; font: 500 12px theme("fontFamily.mono"); color: var(--accent); cursor: pointer; }
+
   /* filter label prefix: a terminal prompt */
   .flabel::before { content: "❯ "; color: var(--accent); }
 

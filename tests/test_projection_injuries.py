@@ -114,7 +114,7 @@ def test_toggle_renders_both_outcomes_when_someone_is_day_to_day(client):  # noq
     ]
     body = _run(client, my_roster).text
 
-    assert "Day-to-day (1)" in body and "Applies to both teams." in body
+    assert "Day-to-day (1)" in body and "Applies to both teams" in body
     verdicts = _verdicts(body)
     assert verdicts["count"][0] == "1"   # Goals won when he counts
     assert verdicts["skip"][2] == "1"    # lost when he's left out

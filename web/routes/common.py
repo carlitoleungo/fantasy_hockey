@@ -91,7 +91,7 @@ def team_name_for_key(df: pd.DataFrame | None, team_key: str | None) -> str | No
 STAT_FALLBACK_ABBREV: dict[str, str] = {
     "Goals": "G",
     "Assists": "A",
-    "Points": "Pts",
+    "Points": "P",
     "Plus/Minus": "+/-",
     "Penalty Minutes": "PIM",
     "Power Play Goals": "PPG",
@@ -111,7 +111,7 @@ STAT_FALLBACK_ABBREV: dict[str, str] = {
     "Save Percentage": "SV%",
     "Goals Against Average": "GAA",
     "Saves": "SV",
-    "Shutouts": "SO",
+    "Shutouts": "SHO",
     "Goals Against": "GA",
-    "Faceoffs Won": "FOW",
+    "Faceoffs Won": "FW",
 }

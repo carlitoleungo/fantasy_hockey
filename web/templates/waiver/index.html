@@ -2,12 +2,12 @@
 
 {% block title %}Waiver Wire{% endblock %}
 
-{% from "_components.html" import icon, skeleton %}
+{% from "_components.html" import icon, skeleton, info_btn %}
 {% block content %}
 <main class="max-w-6xl mx-auto px-4 pt-5 pb-10 flex flex-col gap-4">
-  <div>
-    <h1 class="page-title">Waiver Wire</h1>
-    <p class="mt-1 text-[13.5px] text-muted max-w-3xl">Available players ranked across the categories you pick. Lower composite rank is better. Last 30 days separates hot streaks from steady producers; Rest of week projects that pace over the games each player has left.</p>
+  <div x-data="{ info: false }">
+    <div class="flex items-center gap-2"><h1 class="page-title">Waiver Wire</h1>{{ info_btn("About the Waiver Wire") }}</div>
+    <p class="page-info mt-1" x-show="info" x-cloak>Available players ranked across the categories you pick; lower composite rank is better. Last 30 days separates hot streaks from steady producers. Rest of week projects that pace over the games each player has left. Tap a player to preview adding him.</p>
   </div>
 
   {% if not stat_cols %}

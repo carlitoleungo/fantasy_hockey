@@ -29,6 +29,22 @@ cardboard dark, round 3 card details). The earlier navy "pro terminal" palette i
    card. No mascots, sweaters, team colours or cartoons.
 6. **Light and dark are both first-class.** Dark is the default; light mirrors it.
 
+### Declutter principles (owner, 2026-12-05)
+
+From the declutter audit (https://claude.ai/artifact/WvKdkcNCg5aoZGMWcpDnd7). They add to the six above.
+
+1. **Say it once.** Each fact appears once per screen: a count in the name bar or the status bar, not both plus the footer.
+2. **One mark per meaning.** Shape + colour on one mark (▲ in blue, a coloured level icon) is fine; two separate marks for the same fact is not.
+3. **Overview first, details on demand.** Phones show the summary line; stats, workings and keys open on tap.
+4. **The first phone screen answers the page.** Title, the answer, the main control. No intro paragraph above it.
+5. **Explain on request.** Intro sentences and keys sit behind an ⓘ (`info_btn` macro); any key left in view is a few words. No worse-to-better shading legends: darker = better is learned once.
+6. **Same word everywhere.** Nav label = page title. One abbreviation per stat, Yahoo's: G A P +/- PIM PPP SOG FW HIT BLK W GAA SV SHO.
+7. **Precision fits the decision.** Averages to one decimal at most, win chance in whole %, GAA two places.
+8. **Thumb first on phone.** Main pages in reach, 44 px targets, sheets rise from the bottom.
+9. **Colour flags what needs you.** Neutral by default; colour marks you, targets, levels and things to do.
+10. **No blank screens.** Every page opens with a useful default.
+11. **Remove before you add.** A new element replaces one, or earns its place against the five questions.
+
 ## Tokens
 
 Defined once as CSS custom properties in `web/styles/app.css`; Tailwind classes reference them
@@ -87,7 +103,7 @@ copied from `@fontsource` by `web/styles/copy-fonts.mjs`.
 | Piece | Spec |
 |---|---|
 | **Card frame** | `.grid-panel`: 1 px `--strong` border, 9 px radius, a second 1 px `--line` outline 3 px outside it, and a faint dot grain (`--grain`). |
-| **Name bar** | Macro `card_bar(title, no)` in `_components.html`: a `--pos-bg` bar with the title in caps and a boxed `No. 43` on the right (count, week, or category total). First child of each main panel. |
+| **Name bar** | Macro `card_bar(title, no)` in `_components.html`: a `--pos-bg` bar with the title in caps and a boxed `No. 43` on the right, only for a real count or place (players, league position). Weeks go in the title ("Leaderboard · Week 14"). First child of each main panel. |
 | **Totals line** | `tr.tot`: 3 px double `--strong` rule above, label in sans caps. Projection uses it for "Cats won" and the roster "Totals" (rate stats show a dash). |
 | **Puck** | `.pos` is a 26 px round puck (22 px in phone rows); `.pos-brand` keeps the square FH mark. |
 
@@ -101,10 +117,10 @@ copied from `@fontsource` by `web/styles/copy-fonts.mjs`.
 | **Filter sheet** (Waiver Wire, below `md`) | The filters fold into one summary bar (`.wf-sum`): position and period in muted mono, then the ranked categories (`SOG · HIT · BLK`), and an accent **Edit**. Edit opens the same form as a bottom sheet (`.wf-sheet.wf-open`) over a scrim, with bigger chips and a **Done** button; Escape or a tap on the scrim closes it. The table updates live behind the sheet. Desktop keeps every pill inline. Chosen over dropdowns and a scrolling pill row (mockups: https://claude.ai/artifact/LSLHxFhVzVdHodVxSShqAB). |
 | **Segmented toggle** | Season / Last 30 days / Rest of week, week ‹ › picker. Selected segment filled `--accent`, `--accent-fg` text. |
 | **Tabs** | Condensed caps with a mono count (`SCREEN 248`). Active = `--strong` + accent underline. |
-| **Data grid** | Panel with a mono status bar on top (count, filters, period, legend) and a footer (pagination, notes). First column sticky. Ranked-on columns get an accent underline in the header. |
+| **Data grid** | Panel with a mono status bar on top (a few words: the period) and an ⓘ that opens the key (`.grid-info`), and a footer for pagination only. First column sticky. Ranked-on columns get an accent underline in the header. |
 | **Phone grid** (below `md`) | **No sideways scrolling: the stats are the point of the screen.** Each player is two lines: position block, name, team, position chips and status on top; every ranked stat on one shaded line underneath, lined up under a single header (`--n` columns). At 9+ stats the numbers drop to 11 px. The name line ends with `14 GP · 3 left` (games played last 30, games left this week). Rest of week values show one decimal. Classes `.pg-head`, `.pg-row`, `.pg-cells`. Chosen over a squeezed one-line table and a heat strip (mockups: https://claude.ai/artifact/HKCmHiRGreZQNkx6r8f6BN, option B2). With 11+ categories (Overview) the cells wrap onto two lines under a two-line head (`.pg-wrap`, `--cols` = half, rounded up). |
 | **Position chip** | One chip per eligible position (`C,LW` → two chips), condensed 700 11 px, position colour on a 16 % tint of itself. The label is always shown, so colour is a second cue. Macro `pos_chips()` in `web/templates/_components.html`. |
-| **Rank shading** | Classes `s4`…`s1` on cells, computed per column; `s4` also bold `--strong`. Lower-is-better stats (GAA) flip the order. Always show the legend (worse ▢▢▢▢ better). |
+| **Rank shading** | Classes `s4`…`s1` on cells, computed per column; `s4` also bold `--strong`. Lower-is-better stats (GAA) flip the order. No legend (owner, 2026-12-05). |
 | **Status tag** | Condensed 700 11 px. Filled `--inj`: IR, IR-LT, IR-NR, OUT. Outlined `--dtd`: DTD, GTD, NA, SUSP and any other code (shown as Yahoo sends it). Healthy = em dash. |
 | **Roster slot** (Projection) | Where the player sits in the lineup (C, LW, UTIL, BN, IR+…), kept apart from the status tag so a player never shows two injury-looking tags. Mono 10.5 px, `--muted`; plain for scoring slots, dashed box for bench and IR slots, accent box when a healthy player sits in an IR slot ("activate him to score"). Desktop: Slot column after Player. Phone: first item on the name line. |
 | **Running hot / cold mark** | `icon("trend-down")` ↘ running hot (`--down`): projected pace ≥ 15 % below season pace, expect fewer. `icon("trend-up")` ↗ running cold (`--up`), Shots and Hits only. Name line shows ↘ when 2+ in-view categories run hot and none cold (`trend_mark`); ranked cells get a 5 px corner triangle (`trend_cell`, `.tc-hot` / `.tc-cold`). Legend in the grid bar only when a mark is on the page. Spec 050. |
@@ -130,6 +146,7 @@ copied from `@fontsource` by `web/styles/copy-fonts.mjs`.
 | **Scoreboard** (H2H) | `.vs` bar: A's wins in an accent block, ties and week range in the middle, B's wins in a position-colour block. Names truncate. |
 | **Landing** (logged out, `/`) | Two columns on desktop, stacked on phone: accent condensed eyebrow, 28/34 px headline, Log in with Yahoo (primary) and Try the demo, a mono "read-only" line. Beside it, a real slice of the demo Waiver Wire (top 5 skaters, last 30 days, G + A + PPP, shaded) that links to `/demo/waiver`. Below, three `.feature` cards (Leaderboard, Waiver Wire, Projection), each linking to its demo page. |
 | **League picker** (signed in, `/`) | A grid panel listing this season's leagues as `.league-row`s: name (sans 600 15 px), then a mono meta line `12 teams · week 9 · H2H` (em dash when Yahoo leaves a value out). Selected row = `--accent-soft` fill, "✓ Selected" in accent condensed caps and an **Open →** primary button to `/overview`; other rows get a secondary **Select**, which saves the league and goes to `/overview`. A single league gets a primary **Open →**. No leagues = panel with a sentence, **Log out and switch account** and **Try the demo**. The app bar's league chip links back here (signed in only). |
+| **Info toggle** | `info_btn(label)` in `_components.html`: a 28 px round ⓘ button that flips Alpine `info` in the caller's `x-data`. Page intros use `.page-info` under the title; panel keys use `.grid-info` under the status bar. |
 | **Notice** | `.notice`: `--accent-soft` panel with an accent border and a × to dismiss (Alpine). Used for "You have been logged out." |
 | **Empty / loading** | Empty: plain sentence in `--muted` inside the grid panel. Loading: a run of accent blocks steps along a 3 px bar at the top of the window while a page or an htmx panel loads (`.nav-progress`, toggled by `is-loading` on `<html>` from base.html). A panel that loads after the page shows `skeleton(title, rows)` from `_components.html`: the card bar, a mono status line (a braille spinner `.mo-spin` that motion.js turns, "loading <title>", and a 10-block bar lit in a travelling run), then grey `.skel` rows. See "Motion". |
 
