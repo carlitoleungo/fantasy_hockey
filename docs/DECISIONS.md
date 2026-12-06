@@ -310,6 +310,21 @@ and, if it needs more than a few sentences, a full entry in the history file.
   last 30 days per ranked stat (`sort_type=lastmonth`, cache slice `ww_recent__…`, daily),
   only while the toggle is on. Scripts and results: project files
   `analysis/rising-backtest/`.
+- **The Waiver Wire ranks skaters or goalies, never both** (Carlin, 2026-12-06: mixing
+  them "usually just shows goalies first"). A Skaters/Goalies switch replaces the G
+  position chip; position and category chips follow it, and the server drops the other
+  group's categories, so picks for the hidden group are kept for when you switch back.
+  Groups are Yahoo position types (`analysis/player_groups.GROUPS`); a category Yahoo
+  counts for both (goalie Assists) ranks with skaters. Opens on the group of the first
+  suggested category; `?group=G` picks one in a link. Rising is skater-only, so hidden on
+  Goalies.
+- **Players not on an active roster are hidden on the Waiver Wire**: Yahoo status `NA`
+  (Not Active: minors, unsigned) and `IR-NR` (non-roster). Long-term IR stays, as a stash
+  option for leagues with IR slots. Dropped before the last-30 fetch, so no extra calls.
+- **Shutouts are never suggested** (Carlin, 2026-12-06: "almost random"). Neither the
+  Waiver's opening categories nor Projection's Find pickups include them
+  (`player_groups.RANDOM_CATEGORIES`); you can still pick the chip by hand, and Projection
+  still highlights it as a weak spot.
 
 ## Testing
 

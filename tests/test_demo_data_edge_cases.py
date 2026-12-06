@@ -55,13 +55,16 @@ def test_demo_games_remaining_match_the_nightly_slate():
 
 
 def test_demo_waiver_last30_renders_defence_goalies_and_accented_name():
-    response = client.post(
+    skaters = client.post(
         "/demo/api/waiver/players",
-        data={"positions": ["D", "G"], "stats": ["Points", "Saves"], "period": "Last 30 days"},
+        data={"positions": ["D"], "stats": ["Points"], "period": "Last 30 days"},
     )
-    assert response.status_code == 200
-    body = response.text
-    assert "Joey Daccord" in body
-    assert "Sam Malinski" in body
-    assert "Charles-Édouard D" in body
+    goalies = client.post(
+        "/demo/api/waiver/players",
+        data={"group": "G", "stats": ["Saves"], "period": "Last 30 days"},
+    )
+    assert skaters.status_code == goalies.status_code == 200
+    assert "Sam Malinski" in skaters.text
+    assert "Charles-Édouard D" in skaters.text
+    assert "Joey Daccord" in goalies.text
 

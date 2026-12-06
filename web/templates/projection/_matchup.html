@@ -108,7 +108,7 @@
       </tbody>
     </table>
     <div class="grid-bar border-t border-line pj-foot">
-      {% if v.targets %}<a class="btn btn-primary" href="{{ waiver_url }}?period=Rest+of+week{% for c in v.targets %}&amp;stats={{ c | urlencode }}{% endfor %}">Find pickups for {% for c in v.targets %}{{ abbr.get(c, c) }}{{ " · " if not loop.last }}{% endfor %} →</a>{% endif %}
+      {% if v.pickups %}<a class="btn btn-primary" href="{{ waiver_url }}?period=Rest+of+week{% for c in v.pickups %}&amp;stats={{ c | urlencode }}{% endfor %}">Find pickups for {% for c in v.pickups %}{{ abbr.get(c, c) }}{{ " · " if not loop.last }}{% endfor %} →</a>{% endif %}
       <span class="ml-auto">{{ info_btn("Key") }}</span>
     </div>
     <div class="grid-info" x-show="info" x-cloak data-testid="pj-key">

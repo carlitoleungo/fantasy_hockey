@@ -7,7 +7,7 @@
 <main class="max-w-6xl mx-auto px-4 pt-5 pb-10 flex flex-col gap-4">
   <div x-data="{ info: false }">
     <div class="flex items-center gap-2"><h1 class="page-title">Waiver Wire</h1>{{ info_btn("About the Waiver Wire") }}</div>
-    <p class="page-info mt-1" x-show="info" x-cloak>Available players ranked across the categories you pick; lower composite rank is better. Last 30 days separates hot streaks from steady producers. Rest of week projects that pace over the games each player has left. Rising keeps only players producing more lately whose outlook backs it: they have gone on to beat their season pace by about 12 %. Tap a player to preview adding him.</p>
+    <p class="page-info mt-1" x-show="info" x-cloak>Available players ranked across the categories you pick; lower composite rank is better. Skaters and goalies are ranked separately, and players not on an active roster (NA, IR-NR) are left out. Last 30 days separates hot streaks from steady producers. Rest of week projects that pace over the games each player has left. Rising keeps only players producing more lately whose outlook backs it: they have gone on to beat their season pace by about 12 %. Tap a player to preview adding him.</p>
   </div>
 
   {% if not stat_cols %}
@@ -25,13 +25,14 @@
   {% set asked = request.query_params.getlist("stats") | select("in", stat_cols) | list %}
   {% set by_default = not asked and not request.query_params.get("period") and (default_stats | default([])) %}
   {% set pre_stats = asked if asked else (default_stats | default([]) if by_default else []) %}
+  {% set pre_group = default_group(pre_stats, request.query_params.get("group")) %}
   {% set pre_period = request.query_params.get("period") %}
   {% set pre_period = pre_period if pre_period in ["Season", "Last 30 days", "Rest of week"] else ("Rest of week" if by_default else "Season") %}
-  <div class="contents" x-data="waiverFilters" @keydown.escape.window="open = false">
+  <div class="contents" x-data="waiverFilters('{{ pre_group }}')" @keydown.escape.window="open = false">
   <button type="button" class="wf-sum md:hidden" data-testid="waiver-filter-summary"
     @click="open = true" :aria-expanded="open.toString()" aria-controls="waiver-filters">
-    <span class="wf-sum-t" x-text="scope">All positions · {{ pre_period }}</span>
-    <span class="wf-sum-c" :class="!cats && 'wf-sum-empty'" x-text="cats || 'Pick categories to rank on'">{% if pre_stats %}{% for s in pre_stats %}{{ stat_abbrev.get(s, s) }}{{ " · " if not loop.last }}{% endfor %}{% else %}Pick categories to rank on{% endif %}</span>
+    <span class="wf-sum-t" x-text="scope">{{ group_labels[pre_group] }} · {{ pre_period }}</span>
+    <span class="wf-sum-c" :class="!cats && 'wf-sum-empty'" x-text="cats || 'Pick categories to rank on'">{% set shown = pre_stats | select("in", group_stats[pre_group]) | list %}{% if shown %}{% for s in shown %}{{ stat_abbrev.get(s, s) }}{{ " · " if not loop.last }}{% endfor %}{% else %}Pick categories to rank on{% endif %}</span>
     <span class="wf-sum-e" aria-hidden="true">Edit</span>
   </button>
   <div class="wf-scrim md:hidden" x-show="open" x-cloak @click="open = false" aria-hidden="true"></div>
@@ -54,12 +55,21 @@
       <button type="button" class="wf-done" @click="open = false">Done</button>
     </div>
 
-    <!-- Position: "All" (no filter) or one/more specific positions -->
+    <!-- Players: skaters or goalies, never mixed (a goalie has no Hits, a skater no Wins),
+         then positions within the group. The category chips follow the switch. -->
     <fieldset class="flex items-center gap-2 min-w-0 max-w-full">
-      <legend class="sr-only">Position</legend>
-      <span class="label-cond flabel text-[11px] text-muted" aria-hidden="true">Pos</span>
-      <div class="flex gap-[3px] overflow-x-auto">
-        {% for pos in ["All", "C", "LW", "RW", "D", "G"] %}
+      <legend class="sr-only">Players</legend>
+      <div class="seg" data-testid="waiver-group">
+        {% for code, label, _ in groups %}
+          <label>
+            <input type="radio" name="group" value="{{ code }}" class="sr-only peer" x-model="group"{% if code == pre_group %} checked{% endif %}>
+            <span class="seg-opt">{{ label }}</span>
+          </label>
+        {% endfor %}
+      </div>
+      {% for code, label, positions in groups if positions | length > 1 %}
+      <div class="flex gap-[3px] overflow-x-auto" x-show="group === '{{ code }}'"{% if code != pre_group %} style="display: none"{% endif %}>
+        {% for pos in ["All"] + (positions | list) %}
           <label>
             {% if pos == "All" %}
               <input type="checkbox" name="positions" value="All" class="sr-only peer" checked
@@ -72,6 +82,7 @@
           </label>
         {% endfor %}
       </div>
+      {% endfor %}
     </fieldset>
 
     <!-- Period: the streak-vs-consistency toggle -->
@@ -95,8 +106,9 @@
       <span class="label-cond flabel text-[11px] text-muted whitespace-nowrap" aria-hidden="true">Rank on</span>
       <div class="flex flex-wrap gap-[3px]">
         {% for stat in stat_cols %}
-          <label>
-            <input type="checkbox" name="stats" value="{{ stat }}" class="sr-only peer"{% if stat in pre_stats %} checked{% endif %}>
+          {% set g = cat_groups.get(stat, "P") %}
+          <label x-show="group === '{{ g }}'"{% if g != pre_group %} style="display: none"{% endif %}>
+            <input type="checkbox" name="stats" value="{{ stat }}" data-group="{{ g }}" class="sr-only peer"{% if stat in pre_stats %} checked{% endif %}>
             <span class="chip" title="{{ stat }}">{{ stat_abbrev.get(stat, stat) }}</span>
           </label>
         {% endfor %}
@@ -107,7 +119,7 @@
     <div class="wv-togs">
     <!-- Rising: only players producing more over the last 30 days whose outlook backs it
          (analysis/rising.py). -->
-    <label class="wv-moves" title="Only players producing more over the last 30 days, where their outlook backs it up">
+    <label class="wv-moves" x-show="group === 'P'"{% if pre_group != "P" %} style="display: none"{% endif %} title="Only players producing more over the last 30 days, where their outlook backs it up">
       <input type="checkbox" name="rising" value="1" class="sr-only peer"{% if request.query_params.get("rising") %} checked{% endif %}>
       <span class="wv-tog">{{ icon("trend-up") }}<span>Rising</span></span>
     </label>
@@ -143,18 +155,23 @@
 <script>
   // Phone summary bar for the waiver filters: reads the form, never writes it.
   document.addEventListener("alpine:init", () => {
-    Alpine.data("waiverFilters", () => ({
-      open: false, scope: "", cats: "",
-      init() { this.read(); },
+    // `group` (skaters or goalies) shows that group's position and category chips; the
+    // server ranks only the chosen group's categories, so hidden picks are kept for later.
+    Alpine.data("waiverFilters", (group) => ({
+      open: false, scope: "", cats: "", group,
+      init() { this.read(); this.$watch("group", () => this.read()); },
       read() {
         const f = this.$root.querySelector("form");
         const on = (n) => [...f.querySelectorAll(`input[name=${n}]:checked`)];
+        const g = on("group").map((i) => i.value)[0] || this.group;
+        const label = on("group").map((i) => i.nextElementSibling.textContent.trim())[0] || "";
         const pos = on("positions").map((i) => i.value).filter((v) => v !== "All");
         const period = on("period").map((i) => i.value)[0] || "Season";
-        this.scope = (pos.length ? pos.join(", ") : "All positions") + " · " + period;
-        if (f.querySelector("input[name=rising]")?.checked) this.scope += " · Rising";
+        this.scope = (g === "P" && pos.length ? pos.join(", ") : label) + " · " + period;
+        if (g === "P" && f.querySelector("input[name=rising]")?.checked) this.scope += " · Rising";
         if (f.querySelector("input[name=moves]")?.checked) this.scope += " · Week impact";
-        this.cats = on("stats").map((i) => i.nextElementSibling.textContent.trim()).join(" · ");
+        this.cats = on("stats").filter((i) => i.dataset.group === g)
+          .map((i) => i.nextElementSibling.textContent.trim()).join(" · ");
       },
     }));
   });
