@@ -38,6 +38,11 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith("/auth/") || url.pathname.startsWith("/static/")) return;
 
+  // ?launch-preview shows the launch screen on demand (it moves on by itself after 4 s).
+  if (url.searchParams.has("launch-preview")) {
+    event.respondWith(caches.match(SHELL).then((r) => r || fetch(req)));
+    return;
+  }
   // The launch screen asking for its page: hand over the answer already on its way.
   const first = pending.get(req.url);
   if (first) {

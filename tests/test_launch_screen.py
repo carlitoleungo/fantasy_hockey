@@ -56,3 +56,15 @@ def test_launch_screen_needs_nothing_it_has_not_cached():
 @pytest.mark.parametrize("path", ["/", "/demo/overview", "/demo/waiver", "/demo/projection"])
 def test_pages_register_the_worker(path):
     assert 'navigator.serviceWorker.register("/sw.js")' in client.get(path).text
+
+
+def test_launch_screen_is_visible_from_the_first_frame():
+    # Android keeps its splash up until the page's first visible paint.
+    html = client.get("/static/launch.html").text
+    assert "font-display: swap" in html
+    assert "opacity: 0" not in html
+
+
+def test_launch_preview_is_available_on_demand():
+    assert 'searchParams.has("launch-preview")' in _sw()
+    assert "launch-preview" in client.get("/static/launch.html").text
