@@ -163,10 +163,21 @@ and, if it needs more than a few sentences, a full entry in the history file.
 - **The landing page previews real demo data, not a picture** (2026-12-02).
   `web.routes.home.landing_preview()` ranks the demo last-30 pool on G + A + PPP and is
   memoised (the snapshot is static), so logged-out visits cost no Yahoo calls.
-- **The app is installable (PWA) with a manifest and icons, but no service worker**
-  (Carlin, 2026-12-06). Chrome no longer needs a service worker to offer "Install", and the
-  data is live, so an offline cache would only show stale numbers (and a cached HTML shell
-  could outlive a Vercel deploy). Manifest: `web/static/manifest.webmanifest`, `start_url` `/`
+- **The app is installable (PWA) with a manifest and icons** (Carlin, 2026-12-06). Chrome no
+  longer needs a service worker to offer "Install". The data is live, so nothing that holds
+  data is ever cached: no offline mode, no cached pages (a cached HTML page could also outlive
+  a Vercel deploy).
+- **A service worker shows a launch screen during cold starts, and does nothing else**
+  (Carlin asked for a loading page on launch, 2026-12-06). A manifest splash only covers the
+  browser starting, not Vercel waking the function, and static files come from the function
+  too, so only a worker can paint something before the server answers. `web/static/sw.js`
+  caches just `launch.html`, the 192 px icon and one font. On a launch (no app window open)
+  it sends the page request as usual; if no answer comes within 450 ms it shows the launch
+  screen, which at once asks for the page again, and the worker answers that with the first
+  request still in flight, so the server renders once. In-app navigation, `/auth/*`, non-GET
+  and non-page requests pass straight through. No navigation preload: the browser would send
+  the launch screen's repeat request to the server as well. Served at `/sw.js` (root scope,
+  `no-cache`) with a cache name hashed from the files it caches. Manifest: `web/static/manifest.webmanifest`, `start_url` `/`
   (signed in = league picker, signed out = landing). Icons in `web/static/icons/` are rendered
   from `scripts/app-icon/icon.html` by `node scripts/app-icon/render.js <option>` (dev-only,
   needs Playwright); `/favicon.ico` is served from the root for browsers that ask for it.

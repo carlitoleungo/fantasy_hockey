@@ -180,6 +180,15 @@ and the Overview called it three times (3.6-4 s per page on Vercel, 2026-12-06).
 arrays (`analysis/season.all_play`) it takes about 5 ms. Loop over plain arrays or vectorise
 whenever a loop is nested over teams, weeks or categories.
 
+### Service worker navigation preload duplicates a request you hand over
+
+With `navigationPreload` enabled the browser sends every in-scope navigation to the server,
+even one the worker then answers from memory. The launch screen's repeat request for its own
+page reached the server twice (once as preload, once as the handed-over first request) until
+preload was turned off in `web/static/sw.js`. Playwright's `page.screenshot()` and
+`waitForSelector` also wait for a pending navigation, so to capture the launch screen use a
+CDP `Page.captureScreenshot`.
+
 ## Styles and demo data
 
 - **Demo season totals are 2025-26 through 2026-03-31, not the demo week.** The snapshot's

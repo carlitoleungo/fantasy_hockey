@@ -182,6 +182,16 @@ before the first paint.
 Rules: animate only transform, opacity and clip; stagger at most 8 rows; no 3D on long lists;
 presses ≤ 120 ms, sheets ≤ 340 ms, draw-ins ≤ 600 ms; nothing blocks input.
 
+### Launch screen
+
+When the app is opened with no window of it already open (home-screen launch or a fresh tab)
+and the server hasn't answered within 450 ms (a cold start), a launch screen fills the window:
+the app icon in the middle on the app background with the grain, and under it the skeleton's
+status line, "⠋ starting up" with the braille spinner and the 10-block bar. It fades in over
+250 ms after a 150 ms pause, so a page that arrives just after never flashes it. It follows
+the system light/dark setting and uses no hockey words, so it carries over to other sports.
+File: `web/static/launch.html` (self-contained; shown by `web/static/sw.js`).
+
 ## Wiring
 
 Decided with the owner on 2026-11-05: built Tailwind, self-hosted fonts, follow the system theme.
