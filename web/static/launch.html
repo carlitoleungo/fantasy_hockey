@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#fbf6ea" media="(prefers-color-scheme: light)">
   <title>Loading…</title>
   <style>
-    @font-face { font-family: "DM Mono"; font-weight: 400; font-display: block;
+    @font-face { font-family: "DM Mono"; font-weight: 400; font-display: swap;
       src: url("/static/fonts/dm-mono-latin-400-normal.woff2") format("woff2"); }
     :root { --app:#1a1613; --muted:#9c9080; --accent:#a9b892; --line-2:#2b241f; --grain:rgb(246 239 226 / .045); color-scheme: dark; }
     @media (prefers-color-scheme: light) {
@@ -19,8 +19,10 @@
     html, body { height: 100%; margin: 0; }
     body { background: var(--app); color: var(--muted); display: flex; align-items: center; justify-content: center;
       background-image: radial-gradient(var(--grain) 1px, transparent 1.2px); background-size: 4px 4px; }
-    .launch { display: flex; flex-direction: column; align-items: center; gap: 22px;
-      opacity: 0; animation: in .25s ease-out .15s forwards; }
+    /* Visible from the very first frame: Android keeps its own splash up until the page's
+       first visible paint, so a fade-in (or text hidden while the font loads) would leave
+       the splash covering this screen. */
+    .launch { display: flex; flex-direction: column; align-items: center; gap: 22px; }
     .launch img { width: 88px; height: 88px; border-radius: 20px; }
     .st { display: flex; align-items: center; gap: 8px; font: 12px "DM Mono", ui-monospace, Menlo, monospace; }
     /* DM Mono has no braille, so the spinner uses the system monospace (as in app.css) */
@@ -28,8 +30,7 @@
     .blk { display: inline-flex; gap: 2px; margin-left: 4px; }
     .blk i { width: 7px; height: 10px; background: var(--line-2); animation: blk 1s step-end infinite; }
     @keyframes blk { 0% { background: var(--accent); } 40% { background: var(--line-2); } }
-    @keyframes in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-    @media (prefers-reduced-motion: reduce) { .launch { animation: none; opacity: 1; } .blk i { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .blk i { animation: none; } }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   </style>
 </head>
@@ -47,8 +48,17 @@
       if (!still) setInterval(function () { n = (n + 1) % F.length; el.textContent = F[n]; }, 80);
       // Ask for this page again: the service worker answers with the request it already sent,
       // and this screen stays up until that answer arrives. Opened directly, go home.
+      // ?launch-preview (any page) holds the screen for 4 s, to see it without a cold start.
+      if (/[?&]launch-preview\b/.test(location.search)) {
+        setTimeout(function () { location.replace(location.pathname); }, 4000);
+        return;
+      }
+      // Wait for this screen's load event and first frame (Android hides its splash on
+      // either) before moving on; the page request is already running meanwhile.
       var target = location.pathname === "/static/launch.html" ? "/" : location.href;
-      location.replace(target);
+      addEventListener("load", function () {
+        requestAnimationFrame(function () { setTimeout(function () { location.replace(target); }, 0); });
+      });
     })();
   </script>
 </body>

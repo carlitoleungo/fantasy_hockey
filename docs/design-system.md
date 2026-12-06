@@ -187,8 +187,10 @@ presses ≤ 120 ms, sheets ≤ 340 ms, draw-ins ≤ 600 ms; nothing blocks input
 When the app is opened with no window of it already open (home-screen launch or a fresh tab)
 and the server hasn't answered within 450 ms (a cold start), a launch screen fills the window:
 the app icon in the middle on the app background with the grain, and under it the skeleton's
-status line, "⠋ starting up" with the braille spinner and the 10-block bar. It fades in over
-250 ms after a 150 ms pause, so a page that arrives just after never flashes it. It follows
+status line, "⠋ starting up" with the braille spinner and the 10-block bar. It is fully drawn
+from its first frame (no fade, text never hidden while the font loads), because Android keeps
+its own splash over the app until the page's first visible paint. Add `?launch-preview` to
+any page to see it for 4 s without a cold start. It follows
 the system light/dark setting and uses no hockey words, so it carries over to other sports.
 File: `web/static/launch.html` (self-contained; shown by `web/static/sw.js`).
 

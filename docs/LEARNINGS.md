@@ -180,6 +180,14 @@ and the Overview called it three times (3.6-4 s per page on Vercel, 2026-12-06).
 arrays (`analysis/season.all_play`) it takes about 5 ms. Loop over plain arrays or vectorise
 whenever a loop is nested over teams, weeks or categories.
 
+### Android's PWA splash stays up until the page's first visible paint
+
+Chrome on Android shows its own splash (icon on `background_color`) at launch and hides it on
+the first visually non-empty paint or the load event. A launch screen that fades in from
+opacity 0, or whose text waits on a `font-display: block` font, paints nothing visible at
+first, so the splash can cover it entirely. The launch screen draws fully on frame one and
+waits for its load event before moving on (`web/static/launch.html`).
+
 ### Service worker navigation preload duplicates a request you hand over
 
 With `navigationPreload` enabled the browser sends every in-scope navigation to the server,
