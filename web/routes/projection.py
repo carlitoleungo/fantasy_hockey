@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 import pandas as pd
@@ -160,76 +161,86 @@ def _live_matchup_inputs(session, league_key: str, my_team_key: str) -> dict:
     Returns the keyword arguments _render_matchup takes, plus "has_matchup". Used by
     the Projection page and by the Waiver Wire's move icons.
     """
-    settings, stat_categories = get_settings_and_categories(session, league_key)
-    current_week = settings["current_week"]
-    enabled_stats = [c["stat_name"] for c in stat_categories if c["is_enabled"]]
-
-    teams = get_teams(session, league_key)
-    scoreboard_data = scoreboard_module.get_current_matchup(
-        session, league_key, current_week
-    )
-
-    # Resolve opponent from scoreboard matchup pairings (04_week_projection:352-369)
-    opponent_key = None
-    for m in scoreboard_data["matchups"]:
-        if m["team_a_key"] == my_team_key:
-            opponent_key = m["team_b_key"]
-            break
-        elif m["team_b_key"] == my_team_key:
-            opponent_key = m["team_a_key"]
-            break
-
-    my_team_name = next(
-        (t["team_name"] for t in teams if t["team_key"] == my_team_key),
-        my_team_key,
-    )
-
-    if opponent_key is None:
-        return {"has_matchup": False, "current_week": current_week, "my_team_name": my_team_name}
-
-    opponent_name = next(
-        (t["team_name"] for t in teams if t["team_key"] == opponent_key),
-        opponent_key,
-    )
-
-    # Live week-to-date for all teams in one bulk call (never per-team).
-    live_stats_rows = get_all_teams_week_stats(
-        session, league_key, current_week, stat_categories
-    )
-    live_by_key = {row["team_key"]: row for row in live_stats_rows}
-
-    # Today's date excludes players dropped mid-week (04_week_projection:396-398).
+    # Independent Yahoo/NHL calls run side by side, in rounds that follow the data
+    # they need: settings -> this week and my roster -> opponent roster -> player
+    # stats. Same calls as before, so no extra Yahoo cost; the page waits for the
+    # slowest call of each round, not the sum of them all.
     today_str = date.today().isoformat()
-    my_roster = roster_module.get_team_roster(session, my_team_key, date=today_str)
-    opp_roster = roster_module.get_team_roster(session, opponent_key, date=today_str)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        f_settings = pool.submit(get_settings_and_categories, session, league_key)
+        f_teams = pool.submit(get_teams, session, league_key)
+        settings, stat_categories = f_settings.result()
+        current_week = settings["current_week"]
+        enabled_stats = [c["stat_name"] for c in stat_categories if c["is_enabled"]]
 
-    all_player_keys = [p["player_key"] for p in my_roster + opp_roster]
-    all_abbrs = list({p["team_abbr"] for p in my_roster + opp_roster if p["team_abbr"]})
+        f_scoreboard = pool.submit(scoreboard_module.get_current_matchup, session, league_key, current_week)
+        # Live week-to-date for all teams in one bulk call (never per-team).
+        f_live = pool.submit(get_all_teams_week_stats, session, league_key, current_week, stat_categories)
+        # Today's date excludes players dropped mid-week (04_week_projection:396-398).
+        # Fetched with the scoreboard, so a week without a matchup only waits on it.
+        f_my_roster = pool.submit(roster_module.get_team_roster, session, my_team_key, date=today_str)
+        teams = f_teams.result()
+        scoreboard_data = f_scoreboard.result()
 
-    # Bulk last-30-day stats for both rosters at once (batches of 25 internally).
-    lastmonth_stats = players_module.get_players_lastmonth_stats(
-        session, league_key, all_player_keys, stat_categories
-    )
-    # Projected pace (spec 050): season totals (shared cache, daily) and last season
-    # (kept for good). At most one call per 25 players the cache hasn't seen.
-    id_to_name = {c["stat_id"]: c["stat_name"] for c in stat_categories if c["is_enabled"]}
-    skater_keys = [p["player_key"] for p in my_roster + opp_roster if "G" not in (p.get("display_position") or "").split(",")]
-    season_stats = outlook_data.live_season_stats(session, skater_keys, id_to_name)
-    prev_stats = outlook_data.live_prev_stats(session, league_key, skater_keys, id_to_name)
+        # Resolve opponent from scoreboard matchup pairings (04_week_projection:352-369)
+        opponent_key = None
+        for m in scoreboard_data["matchups"]:
+            if m["team_a_key"] == my_team_key:
+                opponent_key = m["team_b_key"]
+                break
+            elif m["team_b_key"] == my_team_key:
+                opponent_key = m["team_a_key"]
+                break
 
-    week_end = date.fromisoformat(scoreboard_data["week_end"])
-    week_start = date.fromisoformat(scoreboard_data["week_start"])
-    from_date = max(date.today(), week_start)
-    games_remaining = schedule_module.get_remaining_games(all_abbrs, from_date, week_end)
-    # Goalie start shares and the banked GAA/SV% weight (NHL schedule only).
-    team_games_lastmonth, games_played_week = schedule_module.get_goalie_schedule_context(
-        all_abbrs, week_start, date.today()
-    )
-    # Daily lineup fit (spec 051): the nights left and the league's starting slots.
-    lineup = make_lineup(schedule_module.get_lineup_nights(from_date, week_end),
-                         settings.get("roster_positions"))
-    # The whole week's games for the roster's week strips (same memoised NHL fetch).
-    week_slate = schedule_module.get_week_slate(week_start, week_end)
+        my_team_name = next(
+            (t["team_name"] for t in teams if t["team_key"] == my_team_key),
+            my_team_key,
+        )
+
+        if opponent_key is None:
+            return {"has_matchup": False, "current_week": current_week, "my_team_name": my_team_name}
+
+        opponent_name = next(
+            (t["team_name"] for t in teams if t["team_key"] == opponent_key),
+            opponent_key,
+        )
+
+        f_opp_roster = pool.submit(roster_module.get_team_roster, session, opponent_key, date=today_str)
+        week_end = date.fromisoformat(scoreboard_data["week_end"])
+        week_start = date.fromisoformat(scoreboard_data["week_start"])
+        from_date = max(date.today(), week_start)
+        # The NHL schedule doesn't depend on the rosters' players, only on the dates.
+        # Daily lineup fit (spec 051): the nights left. The whole week's games feed
+        # the roster's week strips (same memoised NHL fetch).
+        f_nights = pool.submit(schedule_module.get_lineup_nights, from_date, week_end)
+        f_slate = pool.submit(schedule_module.get_week_slate, week_start, week_end)
+        live_by_key = {row["team_key"]: row for row in f_live.result()}
+        my_roster = f_my_roster.result()
+        opp_roster = f_opp_roster.result()
+
+        all_player_keys = [p["player_key"] for p in my_roster + opp_roster]
+        all_abbrs = list({p["team_abbr"] for p in my_roster + opp_roster if p["team_abbr"]})
+
+        # Bulk last-30-day stats for both rosters at once (batches of 25 internally).
+        f_lastmonth = pool.submit(
+            players_module.get_players_lastmonth_stats, session, league_key, all_player_keys, stat_categories
+        )
+        # Projected pace (spec 050): season totals (shared cache, daily) and last season
+        # (kept for good). At most one call per 25 players the cache hasn't seen.
+        id_to_name = {c["stat_id"]: c["stat_name"] for c in stat_categories if c["is_enabled"]}
+        skater_keys = [p["player_key"] for p in my_roster + opp_roster if "G" not in (p.get("display_position") or "").split(",")]
+        f_season = pool.submit(outlook_data.live_season_stats, session, skater_keys, id_to_name)
+        f_prev = pool.submit(outlook_data.live_prev_stats, session, league_key, skater_keys, id_to_name)
+        games_remaining = schedule_module.get_remaining_games(all_abbrs, from_date, week_end)
+        # Goalie start shares and the banked GAA/SV% weight (NHL schedule only).
+        team_games_lastmonth, games_played_week = schedule_module.get_goalie_schedule_context(
+            all_abbrs, week_start, date.today()
+        )
+        lineup = make_lineup(f_nights.result(), settings.get("roster_positions"))
+        week_slate = f_slate.result()
+        lastmonth_stats = f_lastmonth.result()
+        season_stats = f_season.result()
+        prev_stats = f_prev.result()
 
     my_current = {s: float(live_by_key.get(my_team_key, {}).get(s, 0.0)) for s in enabled_stats}
     opp_current = {s: float(live_by_key.get(opponent_key, {}).get(s, 0.0)) for s in enabled_stats}

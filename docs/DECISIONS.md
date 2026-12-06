@@ -87,6 +87,16 @@ and, if it needs more than a few sentences, a full entry in the history file.
 - **One `/settings` call per page**: `get_settings_and_categories()` when both the weeks and
   the categories are needed, and pass the categories down instead of re-fetching
   (2026-12-02).
+- **The weekly totals count as fresh for 3 minutes after a refresh** (`data/matchups.py`
+  `FRESH_SECONDS`, 2026-12-06, page speed). Within that window `get_matchups()` reads the
+  cache and skips both Yahoo calls (`/settings` and this week's totals), so moving between
+  pages doesn't wait on Yahoo. The check is the cache entry's `updated_at`, shared by every
+  copy of the app. `current_week` can be up to 3 minutes late at a week's rollover.
+- **Independent Yahoo calls in one request run side by side** (2026-12-06, page speed). The
+  Projection inputs run in rounds (settings and teams, then this week's scoreboard, totals and
+  your roster, then the opponent's roster and the NHL schedule, then the player stats); the
+  Waiver pool fetches its (position, stat) pools at once. Same calls as before, at most 4 at
+  a time; the request waits for the slowest call of a round, not their sum.
 
 ## Web layer
 
