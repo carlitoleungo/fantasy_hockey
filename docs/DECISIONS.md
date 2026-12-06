@@ -174,6 +174,9 @@ and, if it needs more than a few sentences, a full entry in the history file.
   declutter audit D6). Weak = bottom third over the completed weeks, from cached weekly
   totals. Owner accepted that this loads the table (and its Yahoo calls on a cold cache)
   on every plain visit, instead of an empty page waiting for a pick.
+- **Phones navigate with a bottom tab bar, not a hamburger menu** (owner, 2026-12-06;
+  declutter audit D1). The three pages sit at the thumb and are always one tap away, which
+  suits the installed app (PR #45). Desktop keeps the top nav.
 - **Head-to-Head is a sheet on the Overview, not a page** (owner, 2026-12-05; declutter audit
   D2). Every leaderboard row opens it, so comparing starts from the team you're looking at.
   It keeps every option the page had: both teams, quick ranges (Season / Last 4 / This
