@@ -7,8 +7,8 @@
 </div>
 {% elif rows.empty %}
 <div class="grid-panel">
-  <p class="px-4 py-8 text-sm text-muted text-center">
-    No players found for the selected position and categories.
+  <p class="px-4 py-8 text-sm text-muted text-center" data-testid="wv-empty">
+    {% if rising_on | default(false) %}No one in these categories is on the rise right now. Rising covers skaters only.{% else %}No players found for the selected position and categories.{% endif %}
   </p>
 </div>
 {% else %}
@@ -45,7 +45,7 @@
   {{ card_bar("Waiver Wire", total_rows, roll="wv-no") }}
   <div x-data="{ info: false }">
   <div class="grid-bar border-b border-line items-center">
-    <span data-testid="wv-period">{{ period_label | capitalize }}</span>
+    <span data-testid="wv-period">{{ period_label | capitalize }}{% if rising_on | default(false) %} · rising{% endif %}</span>
     {% if strips or any_hot or any_cold %}{{ info_btn("Key") }}{% endif %}
   </div>
   {% if strips or any_hot or any_cold %}

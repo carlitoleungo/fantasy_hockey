@@ -251,3 +251,10 @@ host answers `password authentication failed` to a wrong password. Copy the host
 dashboard's *Connect* panel. The pooler can't be reached from the cloud dev container (raw TCP
 is blocked), so test connections from a Vercel deployment.
 
+### Waiver pools only hold the top 25 on the season
+
+`fetch_season_pool` asks for the top 25 available by each ranked stat with
+`sort_type=season`, so the Last 30 days view only re-ranks players who were already good
+over the season. A player whose role grew a month ago rarely makes that list. Yahoo's
+`sort_type=lastmonth` sorts by the last 30 days instead; the returned stats are still season
+totals. The Rising filter uses it (2026-12-06); not yet checked against a live response.

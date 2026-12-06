@@ -36,6 +36,7 @@ from web.routes.common import get_league_key, my_team_key, shell_context, team_n
 from analysis.season import weak_categories
 from analysis.team_scores import lower_is_better_from_categories
 from analysis.outlook import outlook_lines, paced_for_roster, player_marks
+from analysis.rising import rising_players
 from web import outlook as outlook_data
 from web.routes.projection import (
     _live_matchup_inputs,
@@ -216,6 +217,40 @@ def _page_moves(page_df: pd.DataFrame, stats: list[str], proj: dict | None) -> d
     return out
 
 
+def _pool_slices(session, league_key: str, fetch_positions: list[str], stats: list[str],
+                 name_to_id: dict, id_to_name: dict, sort: str = "season") -> pd.DataFrame:
+    """Top-25 available players per (position, ranked stat), from the day's cache or Yahoo.
+
+    sort "season" ranks on season totals; "recent" on the last 30 days (Yahoo's
+    sort_type=lastmonth; the rows still carry season totals).
+    """
+    extra = {"sort_type": "lastmonth"} if sort == "recent" else {}
+
+    def pool_for(pos: str, stat: str) -> pd.DataFrame:
+        if not cache.is_player_pool_stale(league_key, pos, stat, sort=sort):
+            cached = cache.read_player_pool(league_key, pos, stat, sort=sort)
+            if cached is not None:
+                return cached
+        fetched = fetch_season_pool(
+            session, league_key, name_to_id[stat], id_to_name,
+            position=None if pos == "All" else pos, **extra,
+        )
+        if not fetched.empty:
+            cache.write_player_pool(league_key, pos, stat, fetched, sort=sort)
+        return fetched
+
+    # Each (position, stat) pool is its own cache entry and, when stale, its own
+    # Yahoo call: run them side by side, then merge in the original order so the
+    # same copy of a player wins as before.
+    jobs = [(pos, stat) for pos in fetch_positions for stat in stats if stat in name_to_id]
+    with ThreadPoolExecutor(max_workers=4) as workers:
+        parts = list(workers.map(lambda job: pool_for(*job), jobs))
+    pool = pd.DataFrame()
+    for part in parts:
+        pool = _merge_pool(pool, part)
+    return pool
+
+
 def _waiver_post_impl(
     positions: list[str],
     stats: list[str],
@@ -228,6 +263,7 @@ def _waiver_post_impl(
     league_key: str | None = None,
     moves: bool = False,
     week_projection_fn: Callable[[], dict | None] | None = None,
+    rising: bool = False,
 ):
     form_action = "/demo/api/waiver/players" if demo else "/api/waiver/players"
 
@@ -265,28 +301,12 @@ def _waiver_post_impl(
         # selection ⇒ fetch the combined "All" pool as before.
         fetch_positions = selected if selected else ["All"]
 
-        def pool_for(pos: str, stat: str) -> pd.DataFrame:
-            if not cache.is_player_pool_stale(league_key, pos, stat):
-                cached = cache.read_player_pool(league_key, pos, stat)
-                if cached is not None:
-                    return cached
-            fetched = fetch_season_pool(
-                session, league_key, name_to_id[stat], id_to_name,
-                position=None if pos == "All" else pos,
-            )
-            if not fetched.empty:
-                cache.write_player_pool(league_key, pos, stat, fetched)
-            return fetched
-
-        # Each (position, stat) pool is its own cache entry and, when stale, its own
-        # Yahoo call: run them side by side, then merge in the original order so the
-        # same copy of a player wins as before.
-        jobs = [(pos, stat) for pos in fetch_positions for stat in stats if stat in name_to_id]
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            pools = list(pool.map(lambda job: pool_for(*job), jobs))
-        season_pool = pd.DataFrame()
-        for part in pools:
-            season_pool = _merge_pool(season_pool, part)
+        season_pool = _pool_slices(session, league_key, fetch_positions, stats, name_to_id, id_to_name)
+        if rising:
+            # Risers often aren't top 25 on the season yet, so add the top 25 by the last
+            # 30 days for each ranked stat (one call per slice, cached for the day).
+            season_pool = _merge_pool(season_pool, _pool_slices(
+                session, league_key, fetch_positions, stats, name_to_id, id_to_name, sort="recent"))
 
     # ---------------------------------------------------------------------------
     # Last 30 days branch
@@ -297,7 +317,8 @@ def _waiver_post_impl(
         period = SEASON
     has_lastmonth = False
 
-    if period in _LASTMONTH_PERIODS:
+    lm_pool = pd.DataFrame()
+    if period in _LASTMONTH_PERIODS or rising:
         if demo:
             lm_pool = demo_module.load_lastmonth_pool()
         else:
@@ -321,19 +342,19 @@ def _waiver_post_impl(
                     cache.upsert_lastmonth_cache(lm_scope, new_lm)
                     lm_pool = _merge_pool(lm_pool, new_lm)
 
-        if lm_pool.empty:
-            # Fallback: use season stats
-            base_df = season_pool
-        else:
-            # Last-month rows carry stats only; names, team, positions and status
-            # come from the season pool (live and demo alike).
-            meta_cols = ["player_key", "player_name", "team_abbr", "display_position", "status"]
-            season_meta = season_pool[[c for c in meta_cols if c in season_pool.columns]]
-            lm_stats = lm_pool.drop(columns=[c for c in season_meta.columns if c != "player_key" and c in lm_pool.columns])
-            base_df = season_meta.merge(lm_stats, on="player_key", how="inner")
-            has_lastmonth = True
-    else:
+    if period not in _LASTMONTH_PERIODS:
         base_df = season_pool
+    elif lm_pool.empty:
+        # Fallback: use season stats
+        base_df = season_pool
+    else:
+        # Last-month rows carry stats only; names, team, positions and status
+        # come from the season pool (live and demo alike).
+        meta_cols = ["player_key", "player_name", "team_abbr", "display_position", "status"]
+        season_meta = season_pool[[c for c in meta_cols if c in season_pool.columns]]
+        lm_stats = lm_pool.drop(columns=[c for c in season_meta.columns if c != "player_key" and c in lm_pool.columns])
+        base_df = season_meta.merge(lm_stats, on="player_key", how="inner")
+        has_lastmonth = True
 
     # Games remaining this week, and how many land on off-nights, shown in every
     # period. One NHL schedule fetch gives both. If Yahoo's scoreboard or the NHL
@@ -389,6 +410,12 @@ def _waiver_post_impl(
     lm_rows = outlook_data.rows_by_key(lm_pool) if has_lastmonth else {}
     marks = player_marks(pool_players, season_stats, lm_rows, prev_stats, cats,
                          [s for s in stats if s in base_df.columns])
+
+    # Rising: producing more over the last 30 days, and the outlook backs it.
+    if rising and not base_df.empty:
+        risers = rising_players(pool_players, season_stats, outlook_data.rows_by_key(lm_pool),
+                                prev_stats, cats, stats)
+        base_df = base_df[base_df["player_key"].isin(risers)].reset_index(drop=True)
 
     # Rest of week: projected per-game pace x games left. Without last-30 data or games
     # remaining there is nothing to project from, so show last-30 (or season) values
@@ -473,6 +500,7 @@ def _waiver_post_impl(
             "stat_abbrev": stat_abbrev,
             "projection_unavailable": projection_unavailable,
             "moves_on": moves,
+            "rising_on": rising,
             "moves_need_rest_of_week": moves_need_rest_of_week,
             "moves": page_moves,
             "strips": strips,
@@ -494,6 +522,7 @@ def waiver_players(
     period: str = Form("Season"),
     page: int = Form(0),
     moves: str = Form(""),
+    rising: str = Form(""),
     current_user: CurrentUser = Depends(require_user),
     db=Depends(db_dep),
 ):
@@ -509,7 +538,7 @@ def waiver_players(
     return _waiver_post_impl(
         positions, stats, period, page, request,
         demo=False, session=session, league_key=league_key,
-        moves=bool(moves), week_projection_fn=week_projection_fn,
+        moves=bool(moves), week_projection_fn=week_projection_fn, rising=bool(rising),
     )
 
 
@@ -521,10 +550,11 @@ def demo_waiver_players(
     period: str = Form("Season"),
     page: int = Form(0),
     moves: str = Form(""),
+    rising: str = Form(""),
 ):
     return _waiver_post_impl(
         positions, stats, period, page, request,
-        demo=True, moves=bool(moves),
+        demo=True, moves=bool(moves), rising=bool(rising),
         week_projection_fn=lambda: week_projection(demo_matchup_inputs()),
     )
 

@@ -7,7 +7,7 @@
 <main class="max-w-6xl mx-auto px-4 pt-5 pb-10 flex flex-col gap-4">
   <div x-data="{ info: false }">
     <div class="flex items-center gap-2"><h1 class="page-title">Waiver Wire</h1>{{ info_btn("About the Waiver Wire") }}</div>
-    <p class="page-info mt-1" x-show="info" x-cloak>Available players ranked across the categories you pick; lower composite rank is better. Last 30 days separates hot streaks from steady producers. Rest of week projects that pace over the games each player has left. Tap a player to preview adding him.</p>
+    <p class="page-info mt-1" x-show="info" x-cloak>Available players ranked across the categories you pick; lower composite rank is better. Last 30 days separates hot streaks from steady producers. Rest of week projects that pace over the games each player has left. Rising keeps only players producing more lately whose outlook backs it: they have gone on to beat their season pace by about 12 %. Tap a player to preview adding him.</p>
   </div>
 
   {% if not stat_cols %}
@@ -104,11 +104,19 @@
     </fieldset>
     <!-- Week impact: icons for pickups that lift a category this week. They need Rest of
          week numbers, so switching it on also switches the period. -->
+    <div class="wv-togs">
+    <!-- Rising: only players producing more over the last 30 days whose outlook backs it
+         (analysis/rising.py). -->
+    <label class="wv-moves" title="Only players producing more over the last 30 days, where their outlook backs it up">
+      <input type="checkbox" name="rising" value="1" class="sr-only peer"{% if request.query_params.get("rising") %} checked{% endif %}>
+      <span class="wv-tog">{{ icon("trend-up") }}<span>Rising</span></span>
+    </label>
     <label class="wv-moves" title="Mark the pickups that would lift one of your categories in this week's matchup">
       <input type="checkbox" name="moves" value="1" class="sr-only peer"
         onchange="if(this.checked){const r=this.form.querySelector('input[name=period][value=\'Rest of week\']'); if(r) r.checked=true}">
       <span class="wv-tog">{{ icon("shield") }}<span>Week impact</span></span>
     </label>
+    </div>
   </form>
   </div>
 
@@ -144,6 +152,7 @@
         const pos = on("positions").map((i) => i.value).filter((v) => v !== "All");
         const period = on("period").map((i) => i.value)[0] || "Season";
         this.scope = (pos.length ? pos.join(", ") : "All positions") + " · " + period;
+        if (f.querySelector("input[name=rising]")?.checked) this.scope += " · Rising";
         if (f.querySelector("input[name=moves]")?.checked) this.scope += " · Week impact";
         this.cats = on("stats").map((i) => i.nextElementSibling.textContent.trim()).join(" · ");
       },
