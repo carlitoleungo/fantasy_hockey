@@ -310,28 +310,35 @@ def is_stale(league_key: str | None, data_type: str, max_age_hours: float) -> bo
 # 25-row parquet representing the top-25 available players sorted by that stat.
 # The lastmonth cache is a single growing parquet per league, keyed by player_key.
 
-def _pool_key(position: str, stat_name: str) -> str:
+# A second kind of slice, "recent", holds the top 25 by the last 30 days (Yahoo's
+# sort_type=lastmonth; the rows still carry season totals). Only the Rising filter reads it.
+
+def _pool_key(position: str, stat_name: str, sort: str = "season") -> str:
     """Build a safe data_type string for a (position, stat_name) pool."""
     safe_stat = stat_name.replace(" ", "_").replace("/", "_")
     safe_pos = position if position and position != "All" else "All"
-    return f"ww_season__{safe_pos}__{safe_stat}"
+    return f"ww_{sort}__{safe_pos}__{safe_stat}"
 
 
-def read_player_pool(league_key: str, position: str, stat_name: str) -> "pd.DataFrame | None":
-    """Load a cached season pool slice. Returns None if absent."""
-    return read(league_key, _pool_key(position, stat_name))
+def read_player_pool(
+    league_key: str, position: str, stat_name: str, sort: str = "season"
+) -> "pd.DataFrame | None":
+    """Load a cached pool slice ("season" or "recent"). Returns None if absent."""
+    return read(league_key, _pool_key(position, stat_name, sort))
 
 
-def write_player_pool(league_key: str, position: str, stat_name: str, df: "pd.DataFrame") -> None:
-    """Write a season pool slice to disk."""
-    write(league_key, _pool_key(position, stat_name), df)
+def write_player_pool(
+    league_key: str, position: str, stat_name: str, df: "pd.DataFrame", sort: str = "season"
+) -> None:
+    """Write a pool slice ("season" or "recent")."""
+    write(league_key, _pool_key(position, stat_name, sort), df)
 
 
 def is_player_pool_stale(
-    league_key: str, position: str, stat_name: str, max_age_hours: float = 24
+    league_key: str, position: str, stat_name: str, max_age_hours: float = 24, sort: str = "season"
 ) -> bool:
     """True if the pool slice is older than max_age_hours or doesn't exist."""
-    return is_stale(league_key, _pool_key(position, stat_name), max_age_hours)
+    return is_stale(league_key, _pool_key(position, stat_name, sort), max_age_hours)
 
 
 # Last-30-day player stats are the same in every league that scores the same

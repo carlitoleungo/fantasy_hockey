@@ -278,6 +278,21 @@ and, if it needs more than a few sentences, a full entry in the history file.
   expires, since last season can't change. Only players missing from the file are fetched
   (25 per call); players Yahoo has nothing for are stored with 0 games so they aren't asked
   for again. Waiver season totals come free with the pool call.
+- **Rising players on the Waiver Wire** (2026-12-06, Carlin asked for "players on the up").
+  A Rising toggle keeps players whose last-30-day pace across the ranked categories is at
+  least 15 % over their season pace *and* whose projected pace (spec 050) is at or above
+  season pace (`analysis/rising.py`). Backtest on NHL logs 2023-24 and 2024-25, waiver-level
+  skaters (outside the top 170 by reputation, top 75 by projection), next 1 and 3 weeks:
+  those risers beat their season pace by +9.5 to +14 % (rest: about 0 to +3 %), and their
+  projected pace was within 2 % of what they did. Their last-30 pace still overstated them
+  by about 15 %, so Rest of week (projected) is the honest number to rank them by. A surge
+  last season doesn't back fell back to season level, so it's left out. As a list, risers
+  still produce less than the plain top of the pool: Rising is for spotting movers, not a
+  better ranking. Ranking by last-30 pace alone was worse than season pace in every test.
+  Risers are often not top 25 on the season yet, so Rising also fetches the top 25 by the
+  last 30 days per ranked stat (`sort_type=lastmonth`, cache slice `ww_recent__…`, daily),
+  only while the toggle is on. Scripts and results: project files
+  `analysis/rising-backtest/`.
 
 ## Testing
 

@@ -72,6 +72,7 @@ def fetch_season_pool(
     id_to_name: dict,
     position: str | None = None,
     count: int = 25,
+    sort_type: str = "season",
 ) -> pd.DataFrame:
     """
     Fetch the top-`count` available players sorted by sort_stat_id.
@@ -86,10 +87,12 @@ def fetch_season_pool(
     id_to_name   : {stat_id: stat_name} mapping from get_stat_categories().
     position     : Yahoo position code for server-side filtering (e.g. "G", "D").
     count        : Players to fetch (1–25).
+    sort_type    : "season" (default) or "lastmonth": who leads that stat over the last
+                   30 days. Either way the stats returned are season totals.
     """
     rows, _ = _fetch_page_season(
         session, league_key, id_to_name, start=0,
-        position=position, sort_stat_id=sort_stat_id, count=count,
+        position=position, sort_stat_id=sort_stat_id, count=count, sort_type=sort_type,
     )
     return pd.DataFrame(rows)
 
@@ -224,6 +227,7 @@ def _fetch_page_season(
     position: str | None = None,
     sort_stat_id: str = "OR",
     count: int = 25,
+    sort_type: str = "season",
 ) -> tuple[list[dict], list[str]]:
     """
     Fetch one page of available players with season stats inline.
@@ -237,7 +241,7 @@ def _fetch_page_season(
     pos_filter = f";position={position}" if position else ""
     url = (
         f"{BASE_URL}/leagues;league_keys={league_key}/players"
-        f";status=A{pos_filter};sort={sort_stat_id};sort_type=season"
+        f";status=A{pos_filter};sort={sort_stat_id};sort_type={sort_type}"
         f";out=stats;start={start};count={count}"
     )
     data = _get(session, url)

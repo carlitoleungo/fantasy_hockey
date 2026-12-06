@@ -49,6 +49,9 @@ Step-by-step in RUNNING.md "Deploying".
 
 ## Backlog
 
+- [ ] Check the Waiver Rising filter's `sort_type=lastmonth` pool against a live Yahoo response
+      (owner's Mac): it should list players who lead the last 30 days, not the season.
+
 - [ ] Catch players going hot or cold for real (owner, 2026-12-05). Separate from spec 050's
       outlook marks, which flag numbers running above or below a player's usual level. Here the
       goal is a genuine change in skill or role. Spec 050's backtest found that recent form alone
