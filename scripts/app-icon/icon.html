@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- App icon source. Options A-D were shown to the owner on 2026-12-06; render.js picks one. --><html><head><style>
+<!-- App icon source. Options A-D and the all-play tied-chip variants T1-T6 were shown to the owner on 2026-12-06; render.js picks one. --><html><head><style>
 @font-face{font-family:B;font-weight:800;src:url(../../web/static/fonts/bricolage-grotesque-latin-800-normal.woff2)}
 @font-face{font-family:M;font-weight:500;src:url(../../web/static/fonts/dm-mono-latin-500-normal.woff2)}
 html,body{margin:0;background:transparent}
@@ -22,6 +22,7 @@ html,body{margin:0;background:transparent}
 .D .arr{position:absolute;left:50%;top:70px;transform:translateX(-50%);color:#a9b892;font:500 150px/1 M}
 .mask .safe{transform:scale(.8)}
 .round{border-radius:22%}
+.tight .safe{transform:scale(1.4)}
 </style></head><body>
 <div class="i" id="icon"><div class="grain"></div><div class="c safe" id="body"></div></div>
 <script>
@@ -29,7 +30,15 @@ const q=new URLSearchParams(location.search),o=q.get('o');
 const i=document.getElementById('icon'),b=document.getElementById('body');
 i.classList.add(o); if(q.get('m'))i.classList.add('mask');
 if(q.get('r'))i.classList.add('round');
+if(q.get('t'))i.classList.add('tight');
 b.innerHTML={A:'<div class="blk">FH</div>',B:'<div class="puck">FH</div>',
 C:'<div class="card"><div class="p">FH</div><div class="bar">HOCKEY</div></div>',
-D:'<svg width="360" height="360" viewBox="0 0 360 360"><path d="M180 30 L250 130 L110 130 Z" fill="#a9b892"/><path d="M60 210 v50 a120 42 0 0 0 240 0 v-50 Z" fill="#d9cfbf"/><ellipse cx="180" cy="210" rx="120" ry="42" fill="#f6efe2"/></svg>'}[o];
+D:'<svg width="360" height="360" viewBox="0 0 360 360"><path d="M180 30 L250 130 L110 130 Z" fill="#a9b892"/><path d="M60 210 v50 a120 42 0 0 0 240 0 v-50 Z" fill="#d9cfbf"/><ellipse cx="180" cy="210" rx="120" ry="42" fill="#f6efe2"/></svg>',
+T1:'<svg width="512" height="512" viewBox="0 0 512 512" data-bg="#1a1613" style="position:absolute;inset:0"><clipPath id="c1"><rect x="106" y="166" width="300" height="180" rx="16"/></clipPath><path d="M106 166 H346 L166 346 H106 Z" fill="#a9b892" clip-path="url(#c1)"/><rect x="114" y="174" width="284" height="164" rx="10" fill="none" stroke="#a9b892" stroke-width="16"/></svg>',
+T2:'<svg width="512" height="512" viewBox="0 0 512 512" data-bg="#1a1613" style="position:absolute;inset:0"><path d="M0 0 H512 L0 512 Z" fill="#a9b892"/><rect x="96" y="96" width="320" height="320" rx="20" fill="none" stroke="#1a1613" stroke-width="0"/></svg>',
+T3:'<svg width="512" height="512" viewBox="0 0 512 512" data-bg="#1a1613" style="position:absolute;inset:0"><clipPath id="c3"><rect x="126" y="126" width="260" height="260" rx="22"/></clipPath><path d="M126 126 H386 L126 386 Z" fill="#a9b892" clip-path="url(#c3)"/><rect x="135" y="135" width="242" height="242" rx="14" fill="none" stroke="#a9b892" stroke-width="18"/></svg>',
+T4:'<svg width="512" height="512" viewBox="0 0 512 512" data-bg="#1a1613" style="position:absolute;inset:0"><rect x="136" y="322" width="240" height="70" rx="10" fill="#a9b892"/><clipPath id="c4"><rect x="136" y="221" width="240" height="70" rx="10"/></clipPath><path d="M136 221 H291 L221 291 H136 Z" fill="#a9b892" clip-path="url(#c4)"/><rect x="142" y="227" width="228" height="58" rx="6" fill="none" stroke="#a9b892" stroke-width="12"/><rect x="142" y="126" width="228" height="58" rx="6" fill="none" stroke="#9c9080" stroke-width="12" opacity=".6"/></svg>',
+T5:'<svg width="512" height="512" viewBox="0 0 512 512" data-bg="#1a1613" style="position:absolute;inset:0"><clipPath id="c5"><circle cx="256" cy="256" r="150"/></clipPath><path d="M0 0 H512 L0 512 Z" fill="#a9b892" clip-path="url(#c5)"/><circle cx="256" cy="256" r="141" fill="none" stroke="#a9b892" stroke-width="18"/></svg>',
+T6:'<svg width="512" height="512" viewBox="0 0 512 512" data-bg="#f3ead3" style="position:absolute;inset:0"><clipPath id="c6"><rect x="126" y="126" width="260" height="260" rx="22"/></clipPath><path d="M126 126 H386 L126 386 Z" fill="#1b6395" clip-path="url(#c6)"/><rect x="135" y="135" width="242" height="242" rx="14" fill="none" stroke="#1b6395" stroke-width="18"/></svg>'}[o];
+const sv=b.querySelector('svg[data-bg]'); if(sv) i.style.background=sv.dataset.bg;
 </script></body></html>
