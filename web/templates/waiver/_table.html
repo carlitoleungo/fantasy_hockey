@@ -12,8 +12,10 @@
   </p>
 </div>
 {% else %}
-{% set last30 = period in ("Last 30 days", "Rest of week") %}
-{% set projected = period == "Rest of week" and not projection_unavailable %}
+{% set next_week = period == "Next week" %}
+{% set last30 = period in ("Last 30 days", "Rest of week", "Next week") %}
+{% set projected = period in ("Rest of week", "Next week") and not projection_unavailable %}
+{% set gr_title = "Games next week" if next_week else "Games left this week" %}
 {% set has_gr = "games_remaining" in rows.columns %}
 {% set has_off = has_gr and "off_night_games" in rows.columns %}
 {% set strips = strips | default({}) %}
@@ -23,9 +25,9 @@
 {% set any_hot = mark_list | selectattr("hot") | list | length > 0 %}
 {% set any_cold = mark_list | selectattr("cold") | list | length > 0 %}
 {% macro preview_attrs(row) -%}
-  {%- if preview_url %} role="button" tabindex="0" title="Preview adding {{ row.get('player_name', '') }}" hx-get="{{ preview_url }}" hx-target="#pv-body" hx-trigger="click, keyup[key=='Enter']" hx-vals='{{ {"player_key": row.get("player_key", ""), "name": row.get("player_name", ""), "team": row.get("team_abbr", ""), "pos": row.get("display_position", ""), "status": row.get("status", "") or ""} | tojson }}'{% endif -%}
+  {%- if preview_url %} role="button" tabindex="0" title="Preview adding {{ row.get('player_name', '') }}" hx-get="{{ preview_url }}" hx-target="#pv-body" hx-trigger="click, keyup[key=='Enter']" hx-vals='{{ {"player_key": row.get("player_key", ""), "name": row.get("player_name", ""), "team": row.get("team_abbr", ""), "pos": row.get("display_position", ""), "status": row.get("status", "") or "", "h": "nw" if next_week else "tw"} | tojson }}'{% endif -%}
 {%- endmacro %}
-{% set period_label = "projected rest of week" if projected else ("last 30 days" if last30 else "season") %}
+{% set period_label = ("projected next week" if next_week else "projected rest of week") if projected else ("last 30 days" if last30 else "season") %}
 {% macro move_mark(row_moves, stat) -%}
   {%- set mv = row_moves.get(stat) -%}
   {%- if mv %}<span class="lv lv-{{ mv.key }} wv-mv" title="Adding him lifts this category to {{ mv.label | lower }}">{{ icon(mv.icon, "Lifts to " ~ (mv.label | lower)) }}</span>{% endif -%}
@@ -33,9 +35,11 @@
 {% macro stat_value(stat, v, projected) -%}
   {%- if is_rate_stat(stat) %}{{ "%.2f"|format(v) }}{% elif projected %}{{ "%.1f"|format(v) }}{% else %}{{ "%.0f"|format(v) }}{% endif -%}
 {%- endmacro %}
-{% if projection_unavailable %}
+{% if no_next_week | default(false) %}
+<p class="mb-3 text-sm text-muted border border-line bg-panel rounded px-3 py-2">There's no next week in this season. Showing {{ "last 30 days" if "games_played" in rows.columns else "season" }} stats instead.</p>
+{% elif projection_unavailable %}
 <p class="mb-3 text-sm text-dtd border border-line bg-panel rounded px-3 py-2">
-  Can't project the rest of the week right now (games remaining or last-30-day stats are unavailable). Showing {{ "last 30 days" if "games_played" in rows.columns else "season" }} stats instead.
+  Can't project {{ "next week" if next_week else "the rest of the week" }} right now (games remaining or last-30-day stats are unavailable). Showing {{ "last 30 days" if "games_played" in rows.columns else "season" }} stats instead.
 </p>
 {% endif %}
 {% if moves_need_rest_of_week %}
@@ -51,7 +55,7 @@
   {% if strips or any_hot or any_cold %}
   <div class="grid-info" x-show="info" x-cloak>
     {% if strips %}
-      <span class="wk-key" aria-hidden="true"><span class="wk"><i class="g">M</i></span> game <span class="wk"><i class="g o">T</i></span> off-night <span class="wk"><i class="t">W</i></span> today</span>
+      <span class="wk-key" aria-hidden="true"><span class="wk"><i class="g">M</i></span> game <span class="wk"><i class="g o">T</i></span> off-night{% if not next_week %} <span class="wk"><i class="t">W</i></span> today{% endif %}</span>
     {% endif %}
     {% if any_hot or any_cold %}
       <span class="trend-key" data-testid="trend-legend">
@@ -85,8 +89,8 @@
         <tr>
           <th class="l" scope="col" title="Rank">#</th>
           <th class="l sticky-col" scope="col">Player</th>
-          {% if strips %}<th class="l" scope="col" title="This week's games: white = game, green = off-night, outlined = today; then games left">Week</th>
-          {% elif has_gr %}<th scope="col" title="Games remaining this week">GR</th>{% endif %}
+          {% if strips %}<th class="l" scope="col" title="{{ "Next" if next_week else "This" }} week's games: white = game, green = off-night{% if not next_week %}, outlined = today{% endif %}; then {{ "games that week" if next_week else "games left" }}">Week</th>
+          {% elif has_gr %}<th scope="col" title="{{ gr_title }}">{{ "GP" if next_week else "GR" }}</th>{% endif %}
           {% for stat in stats %}
             <th class="ranked" scope="col" title="{{ stat }}">{{ stat_abbrev.get(stat, stat) }}</th>
           {% endfor %}
@@ -113,7 +117,7 @@
             {% if strips %}
               {% set days = strips.get(row.get("team_abbr", "")) %}
               {% set off = row.get("off_night_games") %}
-              <td class="l"><span class="wv-wk">{% if days %}{{ week_strip(days) }}{% endif %}{% if gr_known %}<span class="wv-gr{% if has_off and off and off == off and off > 0 %} off-hit{% endif %}" title="Games left this week{% if has_off and off and off == off and off > 0 %}, {{ off | int }} on off-nights{% endif %}">{{ gr | int }}</span>{% elif not days %}<span class="dash">—</span>{% endif %}</span></td>
+              <td class="l"><span class="wv-wk">{% if days %}{{ week_strip(days, "next week" if next_week else "this week") }}{% endif %}{% if gr_known %}<span class="wv-gr{% if has_off and off and off == off and off > 0 %} off-hit{% endif %}" title="{{ gr_title }}{% if has_off and off and off == off and off > 0 %}, {{ off | int }} on off-nights{% endif %}">{{ gr | int }}</span>{% elif not days %}<span class="dash">—</span>{% endif %}</span></td>
             {% elif has_gr %}
               <td>{% if gr_known %}{{ gr | int }}{% else %}<span class="dash">—</span>{% endif %}</td>
             {% endif %}
@@ -150,7 +154,7 @@
           <span class="flex-none">{{ pos_chips(row.get("display_position", "")) }}</span>
           <span class="ml-auto flex-none flex items-center gap-2">
             {% if days %}
-            {{ week_strip(days) }}
+            {{ week_strip(days, "next week" if next_week else "this week") }}
             {% else %}
             {% set gp = row.get("games_played") %}
             {% set gr = row.get("games_remaining") %}
@@ -159,9 +163,9 @@
               <span class="font-mono text-[11px] text-muted whitespace-nowrap">
                 {%- if last30 %}<span title="Games played, last 30 days">{% if gp is not none and gp == gp %}{{ gp | int }}{% else %}–{% endif %} GP</span>{% endif %}
                 {%- if last30 and gr_known %} · {% endif %}
-                {%- if gr_known %}<span title="Games remaining this week" class="text-fg">{{ gr | int }} left</span>{% endif -%}
+                {%- if gr_known %}<span title="{{ gr_title }}" class="text-fg">{{ gr | int }} {{ "games" if next_week else "left" }}</span>{% endif -%}
                 {%- set off = row.get("off_night_games") -%}
-                {%- if gr_known and has_off and off is not none and off == off and off > 0 %} · <span title="Games left on off-nights, when fewer than half the NHL plays" class="text-accent font-semibold">{{ off | int }} off</span>{% endif -%}
+                {%- if gr_known and has_off and off is not none and off == off and off > 0 %} · <span title="{{ "Games" if next_week else "Games left" }} on off-nights, when fewer than half the NHL plays" class="text-accent font-semibold">{{ off | int }} off</span>{% endif -%}
               </span>
             {% endif %}
             {% endif %}

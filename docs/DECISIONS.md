@@ -341,6 +341,12 @@ and, if it needs more than a few sentences, a full entry in the history file.
   Waiver's opening categories nor Projection's Find pickups include them
   (`player_groups.RANDOM_CATEGORIES`); you can still pick the chip by hand, and Projection
   still highlights it as a weak spot.
+- **Waiver "Next week" ranks on projected pace x games next week, with no opponent
+  lookup** (2026-12-06). It reuses Rest of week's maths (`project_rest_of_week`) over next
+  week's NHL schedule. Next week's dates come from one scoreboard call for current week + 1,
+  kept in memory for the day (none past `end_week`). Week impact stays on Rest of week,
+  because next week's impact needs the next opponent (the add/drop preview's Next week does
+  that, and a tap from the Next week table opens the preview there).
 
 ## Testing
 

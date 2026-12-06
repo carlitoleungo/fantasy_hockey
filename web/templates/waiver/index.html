@@ -7,7 +7,7 @@
 <main class="max-w-6xl mx-auto px-4 pt-5 pb-10 flex flex-col gap-4">
   <div x-data="{ info: false }">
     <div class="flex items-center gap-2"><h1 class="page-title">Waiver Wire</h1>{{ info_btn("About the Waiver Wire") }}</div>
-    <p class="page-info mt-1" x-show="info" x-cloak>Available players ranked across the categories you pick; lower composite rank is better. Skaters and goalies are ranked separately, and players not on an active roster (NA, IR-NR) are left out. Last 30 days separates hot streaks from steady producers. Rest of week projects that pace over the games each player has left. Rising keeps only players producing more lately whose outlook backs it: they have gone on to beat their season pace by about 12 %. Tap a player to preview adding him.</p>
+    <p class="page-info mt-1" x-show="info" x-cloak>Available players ranked across the categories you pick; lower composite rank is better. Skaters and goalies are ranked separately, and players not on an active roster (NA, IR-NR) are left out. Last 30 days separates hot streaks from steady producers. Rest of week projects that pace over the games each player has left; Next week over his games next week. Rising keeps only players producing more lately whose outlook backs it: they have gone on to beat their season pace by about 12 %. Tap a player to preview adding him.</p>
   </div>
 
   {% if not stat_cols %}
@@ -27,7 +27,7 @@
   {% set pre_stats = asked if asked else (default_stats | default([]) if by_default else []) %}
   {% set pre_group = default_group(pre_stats, request.query_params.get("group")) %}
   {% set pre_period = request.query_params.get("period") %}
-  {% set pre_period = pre_period if pre_period in ["Season", "Last 30 days", "Rest of week"] else ("Rest of week" if by_default else "Season") %}
+  {% set pre_period = pre_period if pre_period in ["Season", "Last 30 days", "Rest of week", "Next week"] else ("Rest of week" if by_default else "Season") %}
   <div class="contents" x-data="waiverFilters('{{ pre_group }}')" @keydown.escape.window="open = false">
   <button type="button" class="wf-sum md:hidden" data-testid="waiver-filter-summary"
     @click="open = true" :aria-expanded="open.toString()" aria-controls="waiver-filters">
@@ -90,11 +90,12 @@
       <legend class="sr-only">Rank by period</legend>
       <span class="label-cond flabel text-[11px] text-muted" aria-hidden="true">Period</span>
       <div class="seg">
-        {% for period in ["Season", "Last 30 days", "Rest of week"] %}
+        {# Phones get short labels so all four fit on one row of the filter sheet. #}
+        {% for period, short in [("Season", "Season"), ("Last 30 days", "Last 30"), ("Rest of week", "This week"), ("Next week", "Next week")] %}
           <label>
             <input type="radio" name="period" value="{{ period }}" class="sr-only peer"
               {% if period == pre_period %}checked{% endif %}>
-            <span class="seg-opt">{{ period }}</span>
+            <span class="seg-opt">{% if short != period %}<span class="md:hidden">{{ short }}</span><span class="hidden md:block">{{ period }}</span>{% else %}{{ period }}{% endif %}</span>
           </label>
         {% endfor %}
       </div>

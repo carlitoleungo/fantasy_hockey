@@ -59,13 +59,13 @@
 {# Week strip: one lettered box per day of the fantasy week. White = a game, green = a
    game on an off-night, dashed = no game, faded = already played, dark outline = today.
    `days` comes from analysis.off_nights.week_strip. docs/design-system.md "Week strip". #}
-{% macro week_strip(days) -%}
+{% macro week_strip(days, when="this week") -%}
   {%- set games = days | selectattr("game") | list -%}
   {%- set today = days | selectattr("today") | list -%}
   {%- set plays_today = today and today[0].game -%}
   <span class="wk{% if plays_today %} wk-today{% endif %}" role="img" data-testid="week-strip"
-    aria-label="{{ games | length }} game{{ '' if games | length == 1 else 's' }} this week{% if plays_today %}, plays today{% endif %}"
-    title="This week: {% for d in days %}{{ d.letter }}{{ '●' if d.game else '·' }}{{ ' ' if not loop.last }}{% endfor %}{% if plays_today %} · plays today{% endif %}">
+    aria-label="{{ games | length }} game{{ '' if games | length == 1 else 's' }} {{ when }}{% if plays_today %}, plays today{% endif %}"
+    title="{{ when | capitalize }}: {% for d in days %}{{ d.letter }}{{ '●' if d.game else '·' }}{{ ' ' if not loop.last }}{% endfor %}{% if plays_today %} · plays today{% endif %}">
     {%- for d in days -%}
       <i class="{{ 'g' if d.game }}{{ ' o' if d.off }}{{ ' p' if d.past }}{{ ' t' if d.today }}{{ ' s' if d.sit }}"{% if d.sit %} title="Lineup full: sits"{% endif %}>{{ d.letter }}</i>
     {%- endfor -%}

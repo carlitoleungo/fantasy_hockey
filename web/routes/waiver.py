@@ -55,28 +55,35 @@ PAGE_SIZE = 25
 SEASON = "Season"
 LAST_30 = "Last 30 days"
 REST_OF_WEEK = "Rest of week"
-PERIODS = (SEASON, LAST_30, REST_OF_WEEK)
-# Periods built from the last-30-day pool (Rest of week projects from it).
-_LASTMONTH_PERIODS = (LAST_30, REST_OF_WEEK)
+NEXT_WEEK = "Next week"
+PERIODS = (SEASON, LAST_30, REST_OF_WEEK, NEXT_WEEK)
+# Periods built from the last-30-day pool (the projections start from it).
+_LASTMONTH_PERIODS = (LAST_30, REST_OF_WEEK, NEXT_WEEK)
+# Periods that project projected pace over a week's games.
+_PROJECTED_PERIODS = (REST_OF_WEEK, NEXT_WEEK)
 
-# league_key -> (cached_on, week_start, week_end). This week's dates change at most once a
-# day, so keep them in memory instead of asking Yahoo's scoreboard on every filter change.
-# Per copy of the app (CLAUDE.md rule 5): a cold start or another copy just asks again.
-_week_dates_cache: dict[str, tuple[date, date, date]] = {}
+# (league_key, weeks ahead) -> (cached_on, week_start, week_end), or None dates when the
+# season has no such week. A week's dates change at most once a day, so keep them in
+# memory instead of asking Yahoo's scoreboard on every filter change. Per copy of the
+# app (CLAUDE.md rule 5): a cold start or another copy just asks again.
+_week_dates_cache: dict[tuple[str, int], tuple[date, tuple[date, date] | None]] = {}
 
 
-def _current_week_dates(session, league_key: str) -> tuple[date, date] | None:
-    """Return (week_start, week_end) of the current fantasy week, cached for the day."""
+def _current_week_dates(session, league_key: str, ahead: int = 0) -> tuple[date, date] | None:
+    """Return (week_start, week_end) of the current fantasy week (or `ahead` weeks
+    later), cached for the day. None when the season ends before that week."""
     today = date.today()
-    hit = _week_dates_cache.get(league_key)
+    hit = _week_dates_cache.get((league_key, ahead))
     if hit and hit[0] == today:
-        return hit[1], hit[2]
-    current_week = get_league_settings(session, league_key)["current_week"]
-    matchup = get_current_matchup(session, league_key, current_week)
-    start = date.fromisoformat(matchup["week_start"])
-    end = date.fromisoformat(matchup["week_end"])
-    _week_dates_cache[league_key] = (today, start, end)
-    return start, end
+        return hit[1]
+    settings = get_league_settings(session, league_key)
+    week = int(settings["current_week"]) + ahead
+    dates = None
+    if week <= int(settings.get("end_week") or week):
+        matchup = get_current_matchup(session, league_key, week)
+        dates = date.fromisoformat(matchup["week_start"]), date.fromisoformat(matchup["week_end"])
+    _week_dates_cache[(league_key, ahead)] = (today, dates)
+    return dates
 
 router = APIRouter()
 public_router = APIRouter()
@@ -400,13 +407,22 @@ def _waiver_post_impl(
     # schedule fails or returns something unexpected, fall back to empty maps
     # (em dashes in GR and OFF) rather than failing the whole table.
     team_abbrs = base_df["team_abbr"].unique().tolist() if "team_abbr" in base_df.columns else []
+    next_week = period == NEXT_WEEK
     slates = None
     week = None
+    no_next_week = False
     if demo:
-        slates, week = demo_module.load_week_slates(), demo_module.DEMO_WEEK
+        if next_week:
+            # The snapshot has no next week: the demo week's schedule a week later
+            # (same as the add/drop preview's Next week).
+            full, start, end = demo_module.load_next_week_slate()
+            slates, week = {"full": full, "remaining": full}, (start, end)
+        else:
+            slates, week = demo_module.load_week_slates(), demo_module.DEMO_WEEK
     else:
         try:
-            week = _current_week_dates(session, league_key)
+            week = _current_week_dates(session, league_key, ahead=1 if next_week else 0)
+            no_next_week = next_week and week is None
             if week and team_abbrs:
                 slates = get_week_slates(week[0], week[1])
         except (requests.RequestException, ValueError, KeyError):
@@ -460,7 +476,7 @@ def _waiver_post_impl(
     # remaining there is nothing to project from, so show last-30 (or season) values
     # and say so.
     projection_unavailable = False
-    if period == REST_OF_WEEK:
+    if period in _PROJECTED_PERIODS:
         if has_lastmonth and games_remaining_map:
             base_df = _with_pace(base_df, paced_for_roster(lm_rows, pool_players, season_stats, prev_stats, cats))
             base_df = project_rest_of_week(base_df, [s for s in stats if s in base_df.columns], games_remaining_map)
@@ -538,6 +554,7 @@ def _waiver_post_impl(
             "shades": page_shades,
             "stat_abbrev": stat_abbrev,
             "projection_unavailable": projection_unavailable,
+            "no_next_week": no_next_week,
             "moves_on": moves,
             "rising_on": rising,
             "moves_need_rest_of_week": moves_need_rest_of_week,
