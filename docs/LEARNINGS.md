@@ -172,6 +172,14 @@ shared season cache (`web/outlook.live_season_stats`) for the pool's skaters. Wi
 Waiver page had no projected pace and no marks at all (2026-12-05). The fixture
 `players_page_season.json` does carry stat 0, so tests didn't catch it.
 
+### Cell-by-cell pandas access is slow enough to show on every page
+
+`df.at[row, col]` costs about 25 µs. The all-play record compared every pair of teams on
+every category that way: about 190,000 lookups for a 12-team, 14-week season, 1.4 s per call,
+and the Overview called it three times (3.6-4 s per page on Vercel, 2026-12-06). Over numpy
+arrays (`analysis/season.all_play`) it takes about 5 ms. Loop over plain arrays or vectorise
+whenever a loop is nested over teams, weeks or categories.
+
 ## Styles and demo data
 
 - **Demo season totals are 2025-26 through 2026-03-31, not the demo week.** The snapshot's
