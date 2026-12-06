@@ -8,13 +8,14 @@ const OPTION = process.argv[2] || 'A';
 const SRC = 'file://' + path.join(__dirname, 'icon.html');
 const OUT = path.join(__dirname, '..', '..', 'web', 'static', 'icons');
 
-// [file, size, query]: r = rounded corners (transparent), m = maskable safe zone
+// [file, size, query]: r = rounded corners (transparent), m = maskable safe zone, t = tight crop
+// Then: convert web/static/icons/favicon-32.png web/static/icons/favicon.ico (ImageMagick)
 const ICONS = [
   ['icon-192.png', 192, 'r=1'],
   ['icon-512.png', 512, 'r=1'],
   ['icon-maskable-512.png', 512, 'm=1'],
   ['apple-touch-icon.png', 180, ''], // iOS rounds the corners itself and wants it opaque
-  ['favicon-32.png', 32, 'r=1'],
+  ['favicon-32.png', 32, 'r=1&t=1'], // t = mark enlarged so it reads at tab size
 ];
 
 (async () => {
