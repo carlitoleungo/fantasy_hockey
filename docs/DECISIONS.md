@@ -170,6 +170,8 @@ and, if it needs more than a few sentences, a full entry in the history file.
   (signed in = league picker, signed out = landing). Icons in `web/static/icons/` are rendered
   from `scripts/app-icon/icon.html` by `node scripts/app-icon/render.js <option>` (dev-only,
   needs Playwright); `/favicon.ico` is served from the root for browsers that ask for it.
+  The icon is an all-play column: lost, tied, won chips (Carlin, 2026-12-06, option T4): sport-neutral, because the app may
+  grow to cover other fantasy sports.
 
 ## Analysis
 
