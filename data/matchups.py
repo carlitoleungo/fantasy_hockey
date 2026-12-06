@@ -22,10 +22,15 @@ and the previous week once a day for late games and stat corrections.
 from __future__ import annotations
 
 from datetime import date as _date
+from datetime import datetime, timezone
 
 import pandas as pd
 
 from data import cache, client
+
+# How long a refresh of the current week counts as live. Stats move only as games
+# are played, so a few minutes' lag is invisible next to the time saved per page.
+FRESH_SECONDS = 180
 
 
 def get_matchups(session, league_key: str) -> pd.DataFrame | None:
@@ -35,6 +40,14 @@ def get_matchups(session, league_key: str) -> pd.DataFrame | None:
     Columns: team_key, team_name, week, games_played, {stat_name...}
     Returns None if there is no data (e.g. season hasn't started yet).
     """
+    # A refresh in the last few minutes is fresh enough: page-to-page navigation then
+    # skips the two Yahoo calls (settings + this week's totals) and the cache rewrite.
+    lu = cache.last_updated(league_key, "matchups")
+    if lu is not None and (datetime.now(timezone.utc) - lu).total_seconds() < FRESH_SECONDS:
+        cached = get_cached_matchups(league_key)
+        if cached is not None:
+            return cached
+
     settings, stat_categories = client.get_settings_and_categories(session, league_key)
     current_week = settings["current_week"]
     start_week = settings["start_week"]

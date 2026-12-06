@@ -17,6 +17,7 @@ Definitions (docs/DECISIONS.md, "Season leaderboard"):
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from analysis.team_scores import LOWER_IS_BETTER, category_winner, stat_columns
@@ -40,10 +41,10 @@ def _season_means(df: pd.DataFrame, weeks: list[int]) -> pd.DataFrame:
 
 
 def _rank_table(means: pd.DataFrame, lower_is_better: frozenset[str]) -> pd.DataFrame:
-    ranks = pd.DataFrame(index=means.index)
-    for col in means.columns:
-        ranks[col] = means[col].rank(method="min", ascending=col in lower_is_better)
-    return ranks
+    return pd.DataFrame(
+        {col: means[col].rank(method="min", ascending=col in lower_is_better) for col in means.columns},
+        index=means.index,
+    )
 
 
 def _positions(avg_rank: pd.Series) -> pd.Series:
@@ -107,29 +108,27 @@ def all_play(
     if weeks is None:
         weeks = completed_weeks(df)
     cols = stat_columns(df)
+    # Vectorised over all team pairs: the per-cell loop this replaces took over a
+    # second per call on a 12-team season and ran several times per Overview render.
+    # NaN compares False both ways, so it ties, as in category_winner.
+    lower = np.array([c in lower_is_better for c in cols])
     rows = []
     for week in weeks:
-        wk = df[df["week"] == week].set_index("team_name")
-        teams = list(wk.index)
-        for a in teams:
-            w = l = t = 0
-            for b in teams:
-                if a == b:
-                    continue
-                a_cats = b_cats = 0
-                for col in cols:
-                    res = category_winner(wk.at[a, col], wk.at[b, col], col in lower_is_better)
-                    if res == "a":
-                        a_cats += 1
-                    elif res == "b":
-                        b_cats += 1
-                if a_cats > b_cats:
-                    w += 1
-                elif a_cats < b_cats:
-                    l += 1
-                else:
-                    t += 1
-            rows.append({"team_name": a, "week": int(week), "w": w, "l": l, "t": t})
+        wk = df[df["week"] == week]
+        teams = list(wk["team_name"])
+        vals = wk[cols].to_numpy(dtype=float, na_value=np.nan)
+        a, b = vals[:, None, :], vals[None, :, :]
+        a_beats = np.where(lower, a < b, a > b)
+        b_beats = np.where(lower, b < a, b > a)
+        diff = a_beats.sum(axis=2) - b_beats.sum(axis=2)
+        np.fill_diagonal(diff, 0)
+        off_diag = ~np.eye(len(teams), dtype=bool)
+        wins = ((diff > 0) & off_diag).sum(axis=1)
+        losses = ((diff < 0) & off_diag).sum(axis=1)
+        ties = ((diff == 0) & off_diag).sum(axis=1)
+        for i, name in enumerate(teams):
+            rows.append({"team_name": name, "week": int(week),
+                         "w": int(wins[i]), "l": int(losses[i]), "t": int(ties[i])})
     return pd.DataFrame(rows, columns=["team_name", "week", "w", "l", "t"])
 
 
