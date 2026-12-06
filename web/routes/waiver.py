@@ -1,6 +1,7 @@
 import logging
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 import pandas as pd
@@ -264,24 +265,28 @@ def _waiver_post_impl(
         # selection ⇒ fetch the combined "All" pool as before.
         fetch_positions = selected if selected else ["All"]
 
+        def pool_for(pos: str, stat: str) -> pd.DataFrame:
+            if not cache.is_player_pool_stale(league_key, pos, stat):
+                cached = cache.read_player_pool(league_key, pos, stat)
+                if cached is not None:
+                    return cached
+            fetched = fetch_season_pool(
+                session, league_key, name_to_id[stat], id_to_name,
+                position=None if pos == "All" else pos,
+            )
+            if not fetched.empty:
+                cache.write_player_pool(league_key, pos, stat, fetched)
+            return fetched
+
+        # Each (position, stat) pool is its own cache entry and, when stale, its own
+        # Yahoo call: run them side by side, then merge in the original order so the
+        # same copy of a player wins as before.
+        jobs = [(pos, stat) for pos in fetch_positions for stat in stats if stat in name_to_id]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            pools = list(pool.map(lambda job: pool_for(*job), jobs))
         season_pool = pd.DataFrame()
-        for pos in fetch_positions:
-            api_position = None if pos == "All" else pos
-            for stat in stats:
-                if stat not in name_to_id:
-                    continue
-                if not cache.is_player_pool_stale(league_key, pos, stat):
-                    cached = cache.read_player_pool(league_key, pos, stat)
-                    if cached is not None:
-                        season_pool = _merge_pool(season_pool, cached)
-                        continue
-                sort_id = name_to_id[stat]
-                fetched = fetch_season_pool(
-                    session, league_key, sort_id, id_to_name, position=api_position
-                )
-                if not fetched.empty:
-                    cache.write_player_pool(league_key, pos, stat, fetched)
-                season_pool = _merge_pool(season_pool, fetched)
+        for part in pools:
+            season_pool = _merge_pool(season_pool, part)
 
     # ---------------------------------------------------------------------------
     # Last 30 days branch

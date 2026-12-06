@@ -43,6 +43,13 @@ def isolated_cache(tmp_path, monkeypatch):
     monkeypatch.setattr(cache, "CACHE_DIR", str(tmp_path))
 
 
+@pytest.fixture(autouse=True)
+def no_fresh_window(monkeypatch):
+    """These tests are about the delta fetch, so every call goes to Yahoo. The
+    recent-refresh shortcut has its own tests at the end of the file."""
+    monkeypatch.setattr(matchups, "FRESH_SECONDS", 0)
+
+
 def make_settings(current_week: int, start_week: int = 1) -> dict:
     return {"current_week": current_week, "start_week": start_week, "end_week": 25}
 
@@ -420,3 +427,45 @@ def test_pre_existing_bloated_parquet_self_heals_on_next_write(tmp_path, monkeyp
     assert not on_disk.duplicated(subset=["team_key", "week"]).any()
     assert len(on_disk) == 4    # weeks 1 and 2 × 2 teams
     assert len(result) == 4
+
+
+# ---------------------------------------------------------------------------
+# Recent refresh: page-to-page navigation skips Yahoo
+# ---------------------------------------------------------------------------
+
+def _count_calls(monkeypatch) -> dict:
+    calls = {"settings": 0, "week": 0}
+
+    def settings(s, k):
+        calls["settings"] += 1
+        return make_settings(current_week=3), STAT_CATEGORIES
+
+    def week_stats(*a):
+        calls["week"] += 1
+        return fake_all_teams_week_stats(*a)
+
+    monkeypatch.setattr(client, "get_settings_and_categories", settings)
+    monkeypatch.setattr(client, "get_all_teams_week_stats", week_stats)
+    return calls
+
+
+def test_refresh_within_fresh_window_reads_cache_only(monkeypatch):
+    monkeypatch.setattr(matchups, "FRESH_SECONDS", 180)
+    calls = _count_calls(monkeypatch)
+    first = matchups.get_matchups(None, LEAGUE_KEY)
+    before = dict(calls)
+    second = matchups.get_matchups(None, LEAGUE_KEY)
+    assert calls == before  # no Yahoo call the second time
+    pd.testing.assert_frame_equal(first, second)
+
+
+def test_refresh_after_fresh_window_calls_yahoo(monkeypatch):
+    monkeypatch.setattr(matchups, "FRESH_SECONDS", 180)
+    calls = _count_calls(monkeypatch)
+    matchups.get_matchups(None, LEAGUE_KEY)
+    later = datetime.now(timezone.utc) + timedelta(minutes=4)
+    monkeypatch.setattr(matchups, "datetime", type("D", (), {"now": staticmethod(lambda tz=None: later)}))
+    before_week = calls["week"]
+    matchups.get_matchups(None, LEAGUE_KEY)
+    assert calls["settings"] == 2
+    assert calls["week"] > before_week

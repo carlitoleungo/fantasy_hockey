@@ -87,6 +87,16 @@ and, if it needs more than a few sentences, a full entry in the history file.
 - **One `/settings` call per page**: `get_settings_and_categories()` when both the weeks and
   the categories are needed, and pass the categories down instead of re-fetching
   (2026-12-02).
+- **The weekly totals count as fresh for 3 minutes after a refresh** (`data/matchups.py`
+  `FRESH_SECONDS`, 2026-12-06, page speed). Within that window `get_matchups()` reads the
+  cache and skips both Yahoo calls (`/settings` and this week's totals), so moving between
+  pages doesn't wait on Yahoo. The check is the cache entry's `updated_at`, shared by every
+  copy of the app. `current_week` can be up to 3 minutes late at a week's rollover.
+- **Independent Yahoo calls in one request run side by side** (2026-12-06, page speed). The
+  Projection inputs run in rounds (settings and teams, then this week's scoreboard, totals and
+  your roster, then the opponent's roster and the NHL schedule, then the player stats); the
+  Waiver pool fetches its (position, stat) pools at once. Same calls as before, at most 4 at
+  a time; the request waits for the slowest call of a round, not their sum.
 
 ## Web layer
 
@@ -164,6 +174,9 @@ and, if it needs more than a few sentences, a full entry in the history file.
   declutter audit D6). Weak = bottom third over the completed weeks, from cached weekly
   totals. Owner accepted that this loads the table (and its Yahoo calls on a cold cache)
   on every plain visit, instead of an empty page waiting for a pick.
+- **Phones navigate with a bottom tab bar, not a hamburger menu** (owner, 2026-12-06;
+  declutter audit D1). The three pages sit at the thumb and are always one tap away, which
+  suits the installed app (PR #45). Desktop keeps the top nav.
 - **Head-to-Head is a sheet on the Overview, not a page** (owner, 2026-12-05; declutter audit
   D2). Every leaderboard row opens it, so comparing starts from the team you're looking at.
   It keeps every option the page had: both teams, quick ranges (Season / Last 4 / This
