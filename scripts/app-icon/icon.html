@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<!-- App icon source. Options A-D were shown to the owner on 2026-12-06; render.js picks one. --><html><head><style>
+@font-face{font-family:B;font-weight:800;src:url(../../web/static/fonts/bricolage-grotesque-latin-800-normal.woff2)}
+@font-face{font-family:M;font-weight:500;src:url(../../web/static/fonts/dm-mono-latin-500-normal.woff2)}
+html,body{margin:0;background:transparent}
+.i{width:512px;height:512px;position:relative;overflow:hidden;background:#1a1613}
+.grain{position:absolute;inset:0;background-image:radial-gradient(rgba(246,239,226,.06) 1.2px,transparent 1.3px);background-size:9px 9px}
+.c{position:absolute;inset:0;display:grid;place-items:center}
+/* A: header block */
+.A .blk{background:#f6efe2;color:#1a1613;font:500 172px/1 M;letter-spacing:-.02em;padding:34px 38px 30px;border-radius:14px}
+/* B: sage puck */
+.B .puck{width:300px;height:300px;border-radius:50%;background:#a9b892;color:#1a1613;display:grid;place-items:center;font:500 128px/1 M;letter-spacing:-.04em;box-shadow:0 0 0 14px #1a1613,0 0 0 22px #f6efe2}
+/* C: card */
+.C{background:#f3ead3}
+.C .card{position:absolute;inset:92px 112px;background:#fefaf1;border:12px solid #073642;border-radius:14px}
+.C .bar{position:absolute;left:0;right:0;bottom:36px;height:70px;background:#073642;color:#f5edd8;font:800 46px/70px B;text-align:center;letter-spacing:-.01em}
+.C .p{position:absolute;left:50%;top:44px;transform:translateX(-50%);width:150px;height:150px;border-radius:50%;background:#1b6395;color:#fefaf1;display:grid;place-items:center;font:500 76px/1 M}
+/* D: puck + arrow */
+.D .puck2{width:330px;height:150px;border-radius:50%/50%;background:#f6efe2;position:relative;margin-top:110px}
+.D .puck2:before{content:"";position:absolute;left:0;right:0;top:-50px;height:150px;border-radius:50%;background:#f6efe2;box-shadow:inset 0 -10px 0 #d9cfbf}
+.D .top{position:absolute;left:0;right:0;top:-50px;height:150px;border-radius:50%;background:#2c2f22;transform:scale(.86)}
+.D .arr{position:absolute;left:50%;top:70px;transform:translateX(-50%);color:#a9b892;font:500 150px/1 M}
+.mask .safe{transform:scale(.8)}
+.round{border-radius:22%}
+</style></head><body>
+<div class="i" id="icon"><div class="grain"></div><div class="c safe" id="body"></div></div>
+<script>
+const q=new URLSearchParams(location.search),o=q.get('o');
+const i=document.getElementById('icon'),b=document.getElementById('body');
+i.classList.add(o); if(q.get('m'))i.classList.add('mask');
+if(q.get('r'))i.classList.add('round');
+b.innerHTML={A:'<div class="blk">FH</div>',B:'<div class="puck">FH</div>',
+C:'<div class="card"><div class="p">FH</div><div class="bar">HOCKEY</div></div>',
+D:'<svg width="360" height="360" viewBox="0 0 360 360"><path d="M180 30 L250 130 L110 130 Z" fill="#a9b892"/><path d="M60 210 v50 a120 42 0 0 0 240 0 v-50 Z" fill="#d9cfbf"/><ellipse cx="180" cy="210" rx="120" ry="42" fill="#f6efe2"/></svg>'}[o];
+</script></body></html>

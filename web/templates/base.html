@@ -6,6 +6,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Fantasy Hockey{% endblock %}</title>
+  {# Installable app (PWA): manifest, icons and the bar colour. See docs/DECISIONS.md. #}
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="icon" href="/static/icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#211c18" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#fbf6ea" media="(prefers-color-scheme: light)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Hockey">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="stylesheet" href="/static/app.css?v={{ static_version }}">
   <script src="/static/vendor/htmx-2.0.4.min.js"></script>
   <script src="/static/vendor/alpinejs-3.17.5.min.js" defer></script>
