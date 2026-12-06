@@ -46,3 +46,26 @@ def test_all_play_nan_and_lower_is_better_tie_like_category_winner():
     pd.testing.assert_frame_equal(got, _reference(df, [1], LOWER_IS_BETTER), check_dtype=False)
     a = got[got["team_name"] == "A"].iloc[0]
     assert (a["w"], a["l"], a["t"]) == (1, 0, 1)  # beats B; ties C (NaN goals, equal GAA)
+
+
+def test_cache_round_trips_without_pyarrow(tmp_path):
+    """The cache and demo snapshot use fastparquet (2026-12-06): pyarrow was most of the
+    Vercel bundle and slowed cold starts. Text columns come back as `str`, as before."""
+    import importlib.util
+    import io
+
+    from data import parquet
+
+    assert importlib.util.find_spec("pyarrow") is None
+    df = pd.DataFrame({"team_name": ["A", None], "week": [1, 2], "Goals": [1.5, np.nan],
+                       "games_played": pd.array([3, None], dtype="Int64")})
+    buf = io.BytesIO()
+    parquet.write(df, buf)
+    buf.seek(0)
+    pd.testing.assert_frame_equal(parquet.read(buf), df)
+
+
+def test_demo_snapshot_written_by_pyarrow_reads_back():
+    df = demo.get_matchups()
+    assert str(df["team_name"].dtype) == "str"
+    assert len(df) > 0

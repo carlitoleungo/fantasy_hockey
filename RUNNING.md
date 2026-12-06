@@ -93,8 +93,8 @@ docs/DECISIONS.md, 2026-12-05.
    - `YAHOO_CLIENT_ID`, `YAHOO_CLIENT_SECRET` = from your local `.env`
    - `YAHOO_REDIRECT_URI` = `https://hockey.carlinleung.com/auth/callback`
    - `HTTPS_ONLY` = `true`
-   - `VERCEL_SUPPORT_LARGE_FUNCTIONS` = `1` (the app is ~285 MB with pandas and pyarrow,
-     over the standard function size; new projects usually have this on already)
+   - `VERCEL_SUPPORT_LARGE_FUNCTIONS` = `1` (harmless to keep; the app was ~285 MB with pyarrow,
+     and is about half that since the cache moved to fastparquet)
    Then redeploy so the variables take effect.
 3. **Domain.** In the Vercel project, *Settings → Domains → Add* `hockey.carlinleung.com`.
    carlinleung.com's DNS is on **Cloudflare**, so add a record there: type `CNAME`, name

@@ -25,7 +25,7 @@ and, if it needs more than a few sentences, a full entry in the history file.
   ones via `constraint-dependencies`); `uv.lock` is the full lock, which Vercel installs;
   `requirements-web.txt` is exported from it for the Dockerfile and local venvs;
   `requirements-dev.txt` adds pinned pytest and httpx. A deploy can no longer pick up a newer
-  pandas or pyarrow than the tests ran on. Python is 3.12 (Vercel's default).
+  pandas or fastparquet than the tests ran on. Python is 3.12 (Vercel's default).
 
 ## Auth and sessions
 
@@ -43,6 +43,9 @@ and, if it needs more than a few sentences, a full entry in the history file.
 - **The parquet cache stays keyed by league, not user** (2026-07-23). It holds no user-private
   data, and per-user keys would multiply Yahoo calls. Locally, writes use temp-file +
   `os.replace()` and read-modify-write paths take a per-league `threading.Lock`.
+- **Parquet goes through fastparquet, not pyarrow** (2026-12-06, Carlin's OK, cold starts).
+  `data/parquet.py` is the one place that reads and writes it. Same file format, so no
+  migration; pyarrow was ~150 MB of the bundle.
 - **In production the cache is a Postgres table behind a pluggable store** (2026-12-05).
   `data/cache.py` keeps the parquet format, keys and staleness rules and stays DB-free;
   `db/postgres.py` `PostgresCacheStore` stores the parquet bytes per (scope, data_type) in

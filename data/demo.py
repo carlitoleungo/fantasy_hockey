@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from data import parquet
+
 _DATA_DIR = Path(__file__).parent.parent / "demo" / "data"
 
 DEMO_LEAGUE_KEY = "demo.l.000000"
@@ -65,7 +67,7 @@ def get_matchups() -> pd.DataFrame:
     path = _DATA_DIR / "matchups.parquet"
     if not path.exists():
         return pd.DataFrame()
-    return pd.read_parquet(path)
+    return parquet.read(path)
 
 
 # ---------------------------------------------------------------------------
@@ -86,7 +88,7 @@ def load_season_pool() -> pd.DataFrame:
     path = _DATA_DIR / "players_season.parquet"
     if not path.exists():
         return pd.DataFrame()
-    return pd.read_parquet(path)
+    return parquet.read(path)
 
 
 def load_lastmonth_pool() -> pd.DataFrame:
@@ -94,7 +96,7 @@ def load_lastmonth_pool() -> pd.DataFrame:
     path = _DATA_DIR / "players_lastmonth.parquet"
     if not path.exists():
         return pd.DataFrame()
-    return pd.read_parquet(path)
+    return parquet.read(path)
 
 
 def load_prev_season_pool() -> pd.DataFrame:
@@ -106,7 +108,7 @@ def load_prev_season_pool() -> pd.DataFrame:
     path = _DATA_DIR / "players_prev_season.parquet"
     if not path.exists():
         return pd.DataFrame()
-    return pd.read_parquet(path)
+    return parquet.read(path)
 
 
 # ---------------------------------------------------------------------------
